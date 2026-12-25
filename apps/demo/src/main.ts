@@ -1,10 +1,10 @@
-import { exportDocx, importDocx } from '@my-editor/docx';
-import { OfficeEditor, toEml } from '@my-editor/ui';
+import { exportDocx, importDocx } from '@neo-editor/docx';
+import { NeoEditor, toEml } from '@neo-editor/ui';
 import { createSample } from './sample';
 
 const LOST = { images: '그림', shapes: '도형', notes: '각주', equations: '수식' };
-const editor = OfficeEditor.create('#editor', {
-  toolbar: [...OfficeEditor.defaultToolbar, '|', 'custom:openDocx', 'custom:saveDocx'],
+const editor = NeoEditor.create('#editor', {
+  toolbar: [...NeoEditor.defaultToolbar, '|', 'custom:openDocx', 'custom:saveDocx'],
   characterCount: true,
   trackChanges: { author: '데모 사용자' },
   customTools: {
@@ -29,7 +29,7 @@ const editor = OfficeEditor.create('#editor', {
     saveDocx: {
       label: 'Word 저장',
       icon: '<svg viewBox="0 0 24 24"><path d="M14 3v5h5M6 3h8l5 5v13H6z"/><path d="M12.5 12v6M10 15.5l2.5 2.5 2.5-2.5"/></svg>',
-      run: async () => save(await exportDocx(editor.getHTML({ changes: 'accept' })), 'my-editor.docx'),
+      run: async () => save(await exportDocx(editor.getHTML({ changes: 'accept' })), 'neo-editor.docx'),
     },
   },
 });
@@ -63,8 +63,8 @@ click('preview', async () => {
 
 click('eml', async () => {
   const mail = await editor.exportEmail();
-  const blob = new Blob([toEml(mail, { subject: 'my-editor 메일 확인', draft: true })], { type: 'message/rfc822' });
-  save(blob, 'my-editor-test.eml');
+  const blob = new Blob([toEml(mail, { subject: 'Neo Editor 메일 확인', draft: true })], { type: 'message/rfc822' });
+  save(blob, 'neo-editor-test.eml');
   result.replaceChildren(...mail.warnings.map(paragraph));
 });
 

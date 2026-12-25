@@ -1,16 +1,16 @@
-import { bindValue, OfficeEditor as Editor, type OfficeEditorOptions } from '@my-editor/ui';
+import { bindValue, NeoEditor as Editor, type NeoEditorOptions } from '@neo-editor/ui';
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, watch, type PropType } from 'vue';
 
 /**
- * <OfficeEditor v-model="html" :options="{ height: 400 }" />
+ * <NeoEditor v-model="html" :options="{ height: 400 }" />
  * options는 처음 만들 때만 쓰인다. 바꾸려면 key를 바꿔 새로 만든다.
  */
-export const OfficeEditor = defineComponent({
-  name: 'OfficeEditor',
+export const NeoEditor = defineComponent({
+  name: 'NeoEditor',
   props: {
     modelValue: { type: String, default: '' },
     readOnly: { type: Boolean, default: false },
-    options: { type: Object as PropType<Omit<OfficeEditorOptions, 'content' | 'readOnly'>>, default: () => ({}) },
+    options: { type: Object as PropType<Omit<NeoEditorOptions, 'content' | 'readOnly'>>, default: () => ({}) },
   },
   emits: {
     'update:modelValue': (_html: string) => true,
@@ -39,5 +39,5 @@ export const OfficeEditor = defineComponent({
   },
 });
 
-export type { OfficeEditorOptions } from '@my-editor/ui';
+export type { NeoEditorOptions } from '@neo-editor/ui';
 export type EditorInstance = Editor;

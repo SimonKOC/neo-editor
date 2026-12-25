@@ -152,7 +152,7 @@ async function embedImages(body: HTMLElement, warnings: string[]): Promise<Email
       if (data.contentType === 'image/webp') warnings.push('WebP 이미지는 구형 Outlook에서 보이지 않습니다.');
       const n = bySource.size + 1;
       const ext = data.contentType.split('/')[1].replace('jpeg', 'jpg').replace(/\W.*/, '');
-      item = { cid: `image${n}.${uniqueId()}@my-editor`, filename: `image${n}.${ext}`, ...data };
+      item = { cid: `image${n}.${uniqueId()}@neo-editor`, filename: `image${n}.${ext}`, ...data };
       bySource.set(src, item);
     }
     img.setAttribute('src', `cid:${item.cid}`);

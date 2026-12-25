@@ -1,4 +1,4 @@
-import { parseStyle, wrapEmail } from '@my-editor/email';
+import { parseStyle, wrapEmail } from '@neo-editor/email';
 import sanitizeHtml from 'sanitize-html';
 
 export class MailError extends Error {

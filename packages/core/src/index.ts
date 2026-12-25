@@ -22,7 +22,7 @@ export interface EditorCoreOptions {
   placeholder?: string;
   /** 변경 기록에 남길 이름. enabled면 처음부터 변경을 추적한다. */
   trackChanges?: { author: string; enabled?: boolean };
-  /** @my-editor/collab의 createCollaboration() 결과. 이때 content는 쓰지 않는다. */
+  /** @neo-editor/collab의 createCollaboration() 결과. 이때 content는 쓰지 않는다. */
   collaboration?: { extensions: Extensions };
   /** CSP에서 인라인 스타일에 nonce가 필요할 때 */
   nonce?: string;

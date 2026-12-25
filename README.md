@@ -1,4 +1,4 @@
-# my-editor
+# Neo Editor
 
 표와 이미지를 편집하고, HTML로 저장하고, 메일용으로 내보낼 수 있는 웹 오피스 에디터 라이브러리입니다.
 React나 Vue 없이 동작합니다.
@@ -67,13 +67,13 @@ corepack pnpm dev
 
 `corepack pnpm build`를 실행하면 `packages/ui/dist/`에 다음 파일이 생깁니다.
 
-- `office-editor.js`: CSS까지 들어 있는 단일 파일
+- `neo-editor.js`: CSS까지 들어 있는 단일 파일
 - `THIRD-PARTY-LICENSES.txt`: 포함된 오픈소스의 라이선스. 배포할 때 함께 넣어 주세요.
 
 JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 
 ```html
-<script src="office-editor.js"></script>
+<script src="neo-editor.js"></script>
 
 <form method="post">
   <textarea id="body" name="body"></textarea>
@@ -81,7 +81,7 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 </form>
 
 <script>
-  var editor = OfficeEditor.create('#body', { height: 400 });
+  var editor = NeoEditor.create('#body', { height: 400 });
 </script>
 ```
 
@@ -105,7 +105,7 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 | `collaboration` | 없음 | 공동 편집 연결. 아래 [공동 편집](#공동-편집) 참고 |
 | `nonce` | 없음 | CSP를 쓰는 페이지의 스타일 nonce |
 
-도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `table` `symbol` `find` `track` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. 기본 배열은 `OfficeEditor.defaultToolbar`에 있습니다.
+도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `table` `symbol` `find` `track` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
 
 ### 메서드
 
@@ -121,7 +121,7 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 | `print()` | 인쇄 창 열기 |
 | `core.getChanges()`, `core.acceptChange(id)`, `core.rejectChange(id)`, `core.setTracking(true)` | 변경 추적. `id`를 생략하면 모든 변경에 적용 |
 | `exportEmail()` | `Promise<{ html, text, attachments, warnings }>` |
-| `OfficeEditor.toEml(mail, { subject })` | `exportEmail()` 결과를 `.eml` 문자열로 변환 |
+| `NeoEditor.toEml(mail, { subject })` | `exportEmail()` 결과를 `.eml` 문자열로 변환 |
 | `destroy()` | 편집기를 없애고 `textarea`를 원래대로 되돌림 |
 
 ### 저장한 HTML 보여주기
@@ -139,17 +139,17 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 ## React와 Vue
 
 ```jsx
-import { OfficeEditor } from '@my-editor/react';
+import { NeoEditor } from '@neo-editor/react';
 
-<OfficeEditor value={html} onChange={setHtml} height={400} uploadImage={upload} ref={editorRef} />
+<NeoEditor value={html} onChange={setHtml} height={400} uploadImage={upload} ref={editorRef} />
 ```
 
 ```vue
 <script setup>
-import { OfficeEditor } from '@my-editor/vue';
+import { NeoEditor } from '@neo-editor/vue';
 </script>
 
-<OfficeEditor v-model="html" :options="{ height: 400, uploadImage: upload }" />
+<NeoEditor v-model="html" :options="{ height: 400, uploadImage: upload }" />
 ```
 
 값은 입력이 잠깐 멈추거나 편집기를 벗어날 때 전달됩니다. 바로 저장해야 하면 편집기의 `getHTML()`을 부르세요. `value`와 `readOnly` 외의 옵션을 바꾸려면 `key`를 바꿔 새로 만듭니다.
@@ -157,7 +157,7 @@ import { OfficeEditor } from '@my-editor/vue';
 ## Word 파일
 
 ```js
-import { exportDocx, importDocx } from '@my-editor/docx';
+import { exportDocx, importDocx } from '@neo-editor/docx';
 
 const { html, lost } = await importDocx(file); // lost: 옮기지 못한 그림, 도형, 각주, 수식의 개수
 editor.setHTML(html);
@@ -179,13 +179,13 @@ corepack pnpm dev
 <http://localhost:5173/collab.html>을 창 두 개로 엽니다. (5173, 5174 포트만 허용합니다.)
 
 ```js
-import { createCollaboration } from '@my-editor/collab';
+import { createCollaboration } from '@neo-editor/collab';
 import { WebsocketProvider } from 'y-websocket';
 import * as Y from 'yjs';
 
 const doc = new Y.Doc();
 const provider = new WebsocketProvider('wss://example.com/collab', '문서-1', doc);
-OfficeEditor.create('#editor', {
+NeoEditor.create('#editor', {
   collaboration: createCollaboration({ document: doc, awareness: provider.awareness, user: { name: '홍길동' } }),
 });
 ```
@@ -197,7 +197,7 @@ OfficeEditor.create('#editor', {
 `packages/mail-server`는 Node용 발송 모듈입니다. 인증은 반드시 직접 구현해야 합니다.
 
 ```js
-import { createMailServer } from '@my-editor/mail-server';
+import { createMailServer } from '@neo-editor/mail-server';
 
 const mail = createMailServer({
   transport: process.env.SMTP_URL,          // smtps://계정:비밀번호@smtp.example.com

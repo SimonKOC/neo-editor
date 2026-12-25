@@ -1,4 +1,4 @@
-import { EditorCore } from '@my-editor/core';
+import { EditorCore } from '@neo-editor/core';
 import { afterEach, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { createCollaboration } from '../src';

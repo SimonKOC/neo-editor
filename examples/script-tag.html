@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>script 태그로 사용하기</title>
     <!-- corepack pnpm build를 먼저 실행하세요 -->
-    <script src="../packages/ui/dist/office-editor.js"></script>
+    <script src="../packages/ui/dist/neo-editor.js"></script>
   </head>
   <body>
     <h1>글쓰기</h1>
@@ -19,8 +19,8 @@
     <div id="small"></div>
 
     <script>
-      var editor = OfficeEditor.create('#body', { height: 300 });
-      var small = OfficeEditor.create('#small', {
+      var editor = NeoEditor.create('#body', { height: 300 });
+      var small = NeoEditor.create('#small', {
         language: 'en',
         height: 160,
         placeholder: 'Write a comment',

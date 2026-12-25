@@ -1,12 +1,12 @@
 {
-  "name": "@my-editor/docx",
+  "name": "@neo-editor/docx",
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "exports": {
     ".": {
-      "@my-editor/source": "./src/index.ts",
+      "@neo-editor/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
@@ -15,7 +15,7 @@
     "dist"
   ],
   "dependencies": {
-    "@my-editor/email": "workspace:*",
+    "@neo-editor/email": "workspace:*",
     "docx": "^9.21.0",
     "fflate": "^0.8.3"
   }

@@ -1,4 +1,4 @@
-import type { EditorCore } from '@my-editor/core';
+import type { EditorCore } from '@neo-editor/core';
 import { format, type Messages } from './i18n';
 
 /** 본문 위에 붙는 찾기/바꾸기 막대 */

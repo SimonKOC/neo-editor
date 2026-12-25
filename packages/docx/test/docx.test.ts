@@ -1,4 +1,4 @@
-import { EditorCore } from '@my-editor/core';
+import { EditorCore } from '@neo-editor/core';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { expect, it, vi } from 'vitest';
 import { DocxError, exportDocx, importDocx } from '../src';

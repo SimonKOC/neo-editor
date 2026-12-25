@@ -43,7 +43,7 @@ my-editor/
 
 ## 공개 API
 
-사용법과 옵션은 `README.md`에 있다. `OfficeEditor`는 임시 이름이다. 설계에서 지킬 점:
+사용법과 옵션은 `README.md`에 있다. 설계에서 지킬 점:
 
 - `setHTML()`은 문서를 새로 여는 것이다. 실행 취소 기록을 새로 시작하고 `change`를 내지 않는다. 사용자 편집에 해당하는 교체(소스 보기)는 내부의 `replaceHTML()`을 쓴다.
 - 빈 문서의 `getHTML()`은 빈 문자열이다.
@@ -70,7 +70,7 @@ my-editor/
 
 ## 패키지 해석
 
-저장소 안에서는 `@my-editor/source` 조건으로 다른 패키지의 소스를 바로 쓰고, 배포본에서는 `dist`를 쓴다. 설정은 `scripts/conditions.ts`에 있다. 새 패키지의 `package.json`에도 같은 `exports`를 넣어야 한다.
+저장소 안에서는 `@neo-editor/source` 조건으로 다른 패키지의 소스를 바로 쓰고, 배포본에서는 `dist`를 쓴다. 설정은 `scripts/conditions.ts`에 있다. 새 패키지의 `package.json`에도 같은 `exports`를 넣어야 한다.
 
 ## 위험 요소
 

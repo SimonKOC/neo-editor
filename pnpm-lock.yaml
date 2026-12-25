@@ -11,34 +11,34 @@ importers:
       '@axe-core/playwright':
         specifier: ^4.10.0
         version: 4.14.1(playwright-core@1.66.1)
-      '@my-editor/collab':
+      '@neo-editor/collab':
         specifier: workspace:*
         version: link:packages/collab
-      '@my-editor/collab-server':
+      '@neo-editor/collab-server':
         specifier: workspace:*
         version: link:packages/collab-server
-      '@my-editor/core':
+      '@neo-editor/core':
         specifier: workspace:*
         version: link:packages/core
-      '@my-editor/docx':
+      '@neo-editor/docx':
         specifier: workspace:*
         version: link:packages/docx
-      '@my-editor/email':
+      '@neo-editor/email':
         specifier: workspace:*
         version: link:packages/email
-      '@my-editor/mail-server':
+      '@neo-editor/mail-server':
         specifier: workspace:*
         version: link:packages/mail-server
-      '@my-editor/paste':
+      '@neo-editor/paste':
         specifier: workspace:*
         version: link:packages/paste
-      '@my-editor/react':
+      '@neo-editor/react':
         specifier: workspace:*
         version: link:packages/react
-      '@my-editor/ui':
+      '@neo-editor/ui':
         specifier: workspace:*
         version: link:packages/ui
-      '@my-editor/vue':
+      '@neo-editor/vue':
         specifier: workspace:*
         version: link:packages/vue
       '@playwright/test':
@@ -68,7 +68,7 @@ importers:
 
   apps/demo:
     dependencies:
-      '@my-editor/ui':
+      '@neo-editor/ui':
         specifier: workspace:*
         version: link:../../packages/ui
 
@@ -163,7 +163,7 @@ importers:
 
   packages/docx:
     dependencies:
-      '@my-editor/email':
+      '@neo-editor/email':
         specifier: workspace:*
         version: link:../email
       docx:
@@ -177,7 +177,7 @@ importers:
 
   packages/mail-server:
     dependencies:
-      '@my-editor/email':
+      '@neo-editor/email':
         specifier: workspace:*
         version: link:../email
       nodemailer:
@@ -202,13 +202,13 @@ importers:
 
   packages/paste:
     dependencies:
-      '@my-editor/email':
+      '@neo-editor/email':
         specifier: workspace:*
         version: link:../email
 
   packages/react:
     dependencies:
-      '@my-editor/ui':
+      '@neo-editor/ui':
         specifier: workspace:*
         version: link:../ui
     devDependencies:
@@ -227,13 +227,13 @@ importers:
 
   packages/ui:
     dependencies:
-      '@my-editor/core':
+      '@neo-editor/core':
         specifier: workspace:*
         version: link:../core
-      '@my-editor/email':
+      '@neo-editor/email':
         specifier: workspace:*
         version: link:../email
-      '@my-editor/paste':
+      '@neo-editor/paste':
         specifier: workspace:*
         version: link:../paste
     devDependencies:
@@ -243,7 +243,7 @@ importers:
 
   packages/vue:
     dependencies:
-      '@my-editor/ui':
+      '@neo-editor/ui':
         specifier: workspace:*
         version: link:../ui
     devDependencies:

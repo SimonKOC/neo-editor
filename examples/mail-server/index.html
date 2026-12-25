@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>메일 보내기 예제</title>
     <link rel="icon" href="data:," />
-    <script src="/office-editor.js"></script>
+    <script src="/neo-editor.js"></script>
     <style>
       body { max-width: 960px; margin: 24px auto; padding: 0 16px; font-family: 'Malgun Gothic', sans-serif; }
       form > label { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
@@ -21,7 +21,7 @@
       <p><button>보내기</button> <span id="status" role="status"></span></p>
     </form>
     <script>
-      var editor = OfficeEditor.create('#body', { height: 360 });
+      var editor = NeoEditor.create('#body', { height: 360 });
       var message = document.getElementById('status');
       document.getElementById('form').addEventListener('submit', async function (event) {
         event.preventDefault();

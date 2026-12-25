@@ -1,22 +1,22 @@
 {
-  "name": "@my-editor/ui",
+  "name": "@neo-editor/ui",
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "exports": {
     ".": {
-      "@my-editor/source": "./src/index.ts",
+      "@neo-editor/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./content.css": "./dist/content.css",
-    "./office-editor.js": "./dist/office-editor.js"
+    "./neo-editor.js": "./dist/neo-editor.js"
   },
   "dependencies": {
-    "@my-editor/core": "workspace:*",
-    "@my-editor/email": "workspace:*",
-    "@my-editor/paste": "workspace:*"
+    "@neo-editor/core": "workspace:*",
+    "@neo-editor/email": "workspace:*",
+    "@neo-editor/paste": "workspace:*"
   },
   "files": [
     "dist"

@@ -9,6 +9,7 @@
 - 표와 이미지를 지원하고, HTML로 저장하며, 메일로 보낼 수 있다.
 - 기존 나모 문서를 불러올 필요는 없다.
 - 프로젝트 폴더는 `C:\MyCoding\my-editor`이다.
+- 정식 이름은 **Neo Editor**이다 (2026-12-26). 패키지는 `@neo-editor/...`, 코드에서는 `NeoEditor`를 쓴다. 폴더 이름과 CSS 접두사 `oe-`는 그대로 둔다.
 - 누구나 사용할 수 있는 라이선스로 공개한다. 이에 맞춰 MIT를 적용했다.
 
 ## 제안한 설계 (0단계에서 검증)
@@ -48,7 +49,7 @@
 
 ## 아직 정하지 않은 것
 
-- 라이브러리와 npm 패키지의 정식 이름 (`OfficeEditor`는 임시)
-- `LICENSE`의 저작권자 표기 (현재 `my-editor contributors`)
+- npm의 `neo-editor` 조직을 만들 수 있는지와 `Neo Editor` 상표 확인 (배포 전에 필요)
+- `LICENSE`의 저작권자 표기 (현재 `Neo Editor contributors`)
 - 지원할 브라우저와 최소 버전
 - 메일 수신 확인용 테스트 계정

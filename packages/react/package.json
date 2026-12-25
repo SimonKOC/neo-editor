@@ -1,17 +1,17 @@
 {
-  "name": "@my-editor/react",
+  "name": "@neo-editor/react",
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "exports": {
     ".": {
-      "@my-editor/source": "./src/index.ts",
+      "@neo-editor/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
   },
-  "dependencies": { "@my-editor/ui": "workspace:*" },
+  "dependencies": { "@neo-editor/ui": "workspace:*" },
   "peerDependencies": { "react": ">=18", "react-dom": ">=18" },
   "devDependencies": { "react": "^19.3.1", "react-dom": "^19.3.1", "@types/react": "^19.3.4", "@types/react-dom": "^19.0.0" },
   "files": ["dist"]

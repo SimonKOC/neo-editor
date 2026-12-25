@@ -1,4 +1,4 @@
-import type { BorderLine, BorderMode, EditorCore } from '@my-editor/core';
+import type { BorderLine, BorderMode, EditorCore } from '@neo-editor/core';
 import { format, type Messages } from './i18n';
 import { drawIcon, ICONS, type Icon } from './icons';
 
@@ -51,7 +51,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   const unknown = items.filter(
     (item) => item !== '|' && !ITEMS.includes(item as ItemName) && !(item.startsWith('custom:') && actions.custom[item.slice(7)]),
   );
-  if (unknown.length) throw new Error(`OfficeEditor: unknown toolbar item: ${unknown.join(', ')}`);
+  if (unknown.length) throw new Error(`NeoEditor: unknown toolbar item: ${unknown.join(', ')}`);
   const engine = core.engine;
   const element = document.createElement('div');
   element.className = 'oe-toolbar';

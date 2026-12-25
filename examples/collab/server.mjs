@@ -10,7 +10,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { createCollabServer } from '@my-editor/collab-server';
+import { createCollabServer } from '@neo-editor/collab-server';
 
 const PORT = Number(process.env.PORT ?? 5190);
 // 문서 이름을 그대로 파일 이름으로 쓰면 다른 폴더에 쓸 수 있으므로 해시로 바꾼다.

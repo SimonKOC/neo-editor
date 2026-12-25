@@ -1,4 +1,4 @@
-/** <script>용 진입점. window.OfficeEditor가 된다. */
-import { OfficeEditor } from './index';
+/** <script>용 진입점. window.NeoEditor가 된다. */
+import { NeoEditor } from './index';
 
-export default OfficeEditor;
+export default NeoEditor;

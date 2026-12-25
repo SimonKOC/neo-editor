@@ -16,7 +16,7 @@ const COLORS = ['#c0392b', '#1f6fb2', '#1e7f4f', '#8e44ad', '#b9590b', '#00707a'
 /**
  * const doc = new Y.Doc();
  * const provider = new WebsocketProvider('wss://example.com/collab', '문서-1', doc);
- * OfficeEditor.create('#editor', {
+ * NeoEditor.create('#editor', {
  *   collaboration: createCollaboration({ document: doc, awareness: provider.awareness, user: { name: '홍길동' } }),
  * });
  */

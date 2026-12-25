@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
-import { OfficeEditor, type EditorInstance } from '../src';
+import { NeoEditor, type EditorInstance } from '../src';
 
 it('v-model, 읽기 전용, 해제가 동작한다', async () => {
   const host = document.body.appendChild(document.createElement('div'));
@@ -8,7 +8,7 @@ it('v-model, 읽기 전용, 해제가 동작한다', async () => {
   let editor!: EditorInstance;
   const app = createApp({
     render: () =>
-      h(OfficeEditor, {
+      h(NeoEditor, {
         modelValue: state.html,
         'onUpdate:modelValue': (v: string) => (state.html = v),
         readOnly: state.readOnly,

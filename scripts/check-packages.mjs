@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const dir = mkdtempSync(join(tmpdir(), 'my-editor-check-'));
+const dir = mkdtempSync(join(tmpdir(), 'neo-editor-check-'));
 const sh = (command, cwd = dir) => execSync(command, { cwd, stdio: 'pipe', encoding: 'utf8' });
 const own = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).devDependencies;
 try {
@@ -14,8 +14,8 @@ try {
   const tarballs = {};
   for (const name of names) {
     sh(`corepack pnpm pack --pack-destination "${dir}"`, join(root, 'packages', name));
-    const file = readdirSync(dir).find((f) => f.startsWith(`my-editor-${name}-`));
-    tarballs[`@my-editor/${name}`] = `file:./${file}`;
+    const file = readdirSync(dir).find((f) => f.startsWith(`neo-editor-${name}-`));
+    tarballs[`@neo-editor/${name}`] = `file:./${file}`;
   }
   const versions = { react: '^19.3.1', 'react-dom': '^19.3.1', '@types/react': '^19.3.4', '@types/react-dom': '^19.0.0', vue: '^3.5.48', '@types/node': own['@types/node'], '@types/nodemailer': '^8.0.2' };
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'check', private: true, type: 'module', dependencies: { ...tarballs, ...versions, vite: own.vite, typescript: own.typescript }, overrides: tarballs }));
@@ -23,19 +23,19 @@ try {
 
   mkdirSync(join(dir, 'src'));
   writeFileSync(join(dir, 'src/main.tsx'), `
-import { OfficeEditor } from '@my-editor/react';
-import { OfficeEditor as VueEditor } from '@my-editor/vue';
-import { OfficeEditor as Plain, type ToolbarItem } from '@my-editor/ui';
-import '@my-editor/ui/content.css';
+import { NeoEditor } from '@neo-editor/react';
+import { NeoEditor as VueEditor } from '@neo-editor/vue';
+import { NeoEditor as Plain, type ToolbarItem } from '@neo-editor/ui';
+import '@neo-editor/ui/content.css';
 const toolbar: ToolbarItem[] = ['bold', '|', 'table'];
-export const a = <OfficeEditor value="" toolbar={toolbar} onChange={(html) => html.length} ref={(e) => { e?.getHTML(); }} />;
+export const a = <NeoEditor value="" toolbar={toolbar} onChange={(html) => html.length} ref={(e) => { e?.getHTML(); }} />;
 export const b = VueEditor;
 Plain.create('#app', { toolbar }).on('change', () => {});
 // @ts-expect-error 잘못된 도구 이름은 타입 오류여야 한다
 Plain.create('#app', { toolbar: ['bolt'] });
 `);
   writeFileSync(join(dir, 'src/server.ts'), `
-import { createMailServer } from '@my-editor/mail-server';
+import { createMailServer } from '@neo-editor/mail-server';
 export const mail = createMailServer({ transport: 'smtp://localhost', from: 'a@example.com', authorize: () => null });
 `);
   writeFileSync(join(dir, 'index.html'), '<div id="app"></div><script type="module" src="/src/main.tsx"></script>');
@@ -49,7 +49,7 @@ export const mail = createMailServer({ transport: 'smtp://localhost', from: 'a@e
   sh('npx vite build --logLevel error');
   console.log('번들 통과');
   // Next.js, Nuxt처럼 서버에서 먼저 읽어도 오류가 나지 않아야 한다.
-  execFileSync(process.execPath, ['--input-type=module', '-e', names.map((n) => `await import('@my-editor/${n}');`).join('')], { cwd: dir, stdio: 'pipe' });
+  execFileSync(process.execPath, ['--input-type=module', '-e', names.map((n) => `await import('@neo-editor/${n}');`).join('')], { cwd: dir, stdio: 'pipe' });
   console.log('서버에서 import 통과');
 } catch (error) {
   console.error(error.stdout || '', error.stderr || error.message);

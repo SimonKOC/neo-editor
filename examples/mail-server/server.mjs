@@ -38,7 +38,7 @@ const mail = createMailServer({
 
 const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
-  '/office-editor.js': ['../../packages/ui/dist/office-editor.js', 'text/javascript; charset=utf-8'],
+  '/neo-editor.js': ['../../packages/ui/dist/neo-editor.js', 'text/javascript; charset=utf-8'],
 };
 
 createServer(async (req, res) => {

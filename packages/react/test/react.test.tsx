@@ -1,26 +1,26 @@
 import { act, createElement, createRef, StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import { OfficeEditor, type EditorInstance, type OfficeEditorProps } from '../src';
+import { NeoEditor, type EditorInstance, type NeoEditorProps } from '../src';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let unmount = () => {};
 afterEach(() => act(() => unmount()));
 
-async function mount(props: OfficeEditorProps) {
+async function mount(props: NeoEditorProps) {
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
   unmount = () => root.unmount();
   const ref = createRef<EditorInstance>();
   const changes: string[] = [];
-  let update!: (p: OfficeEditorProps) => void;
+  let update!: (p: NeoEditorProps) => void;
   function App() {
     const [state, setState] = useState(props);
     update = (next) => setState((old) => ({ ...old, ...next }));
-    return createElement(OfficeEditor, { ref, ...state, onChange: (value) => (changes.push(value), setState((old) => ({ ...old, value }))) });
+    return createElement(NeoEditor, { ref, ...state, onChange: (value) => (changes.push(value), setState((old) => ({ ...old, value }))) });
   }
   await act(async () => root.render(createElement(StrictMode, null, createElement(App))));
-  return { host, ref, changes, update: (p: OfficeEditorProps) => act(async () => update(p)) };
+  return { host, ref, changes, update: (p: NeoEditorProps) => act(async () => update(p)) };
 }
 
 it('StrictMode에서도 편집기가 하나만 있고 값이 양방향으로 오간다', async () => {

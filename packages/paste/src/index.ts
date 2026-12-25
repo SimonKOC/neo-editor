@@ -1,4 +1,4 @@
-import { parseStyle } from '@my-editor/email';
+import { parseStyle } from '@neo-editor/email';
 import { extractRtfImages } from './rtf';
 
 export type OfficeSource = 'word' | 'excel' | 'hwp';

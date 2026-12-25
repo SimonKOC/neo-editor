@@ -12,6 +12,6 @@ export default defineConfig({
       url: 'http://127.0.0.1:5199',
       reuseExistingServer: true,
     },
-    { command: 'node --conditions=@my-editor/source examples/collab/server.mjs', url: 'http://127.0.0.1:5190', reuseExistingServer: true },
+    { command: 'node --conditions=@neo-editor/source examples/collab/server.mjs', url: 'http://127.0.0.1:5190', reuseExistingServer: true },
   ],
 });

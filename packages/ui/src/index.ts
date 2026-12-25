@@ -5,22 +5,22 @@ import {
   type EditorCoreOptions,
   type EditorEvent,
   type SetHTMLResult,
-} from '@my-editor/core';
-import { toEmail, toEml, type EmailContent } from '@my-editor/email';
-import { cleanOfficeHTML } from '@my-editor/paste';
+} from '@neo-editor/core';
+import { toEmail, toEml, type EmailContent } from '@neo-editor/email';
+import { cleanOfficeHTML } from '@neo-editor/paste';
 import { createFindBar } from './find';
 import { format, MESSAGES, type Language, type Messages } from './i18n';
 import contentCss from './content.css?inline';
 import css from './style.css?inline';
 import { createToolbar, DEFAULT_TOOLBAR, type ToolbarItem } from './toolbar';
 
-export { toEml } from '@my-editor/email';
+export { toEml } from '@neo-editor/email';
 export { bindValue } from './binding';
-export type { EmailContent } from '@my-editor/email';
-export type { EditorEvent, SetHTMLResult, TrackedChange } from '@my-editor/core';
+export type { EmailContent } from '@neo-editor/email';
+export type { EditorEvent, SetHTMLResult, TrackedChange } from '@neo-editor/core';
 export type { ToolbarItem } from './toolbar';
 
-export interface OfficeEditorOptions extends Omit<EditorCoreOptions, 'onError' | 'transformPaste'> {
+export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 'transformPaste'> {
   language?: Language;
   /** 보여줄 도구와 순서. '|'는 구분선, false는 툴바 없음 */
   toolbar?: ToolbarItem[] | false;
@@ -39,13 +39,13 @@ export interface CustomTool {
   title?: string;
   /** `<svg>` 문자열. 넣으면 label 대신 보인다. 그대로 화면에 넣으므로 사용자 입력을 쓰지 않는다. */
   icon?: string;
-  run: (editor: OfficeEditor) => void;
+  run: (editor: NeoEditor) => void;
 }
 
 export type EditorView = 'edit' | 'source' | 'preview';
 
 /** 툴바를 포함한 완성형 편집기 */
-export class OfficeEditor {
+export class NeoEditor {
   static readonly defaultToolbar: readonly ToolbarItem[] = DEFAULT_TOOLBAR;
   static readonly toEml = toEml;
 
@@ -68,13 +68,13 @@ export class OfficeEditor {
   private destroyed = false;
 
   /** textarea를 주면 그 자리를 대신하고, 폼을 보낼 때 HTML을 넣는다. */
-  static create(target: string | HTMLElement, options: OfficeEditorOptions = {}): OfficeEditor {
+  static create(target: string | HTMLElement, options: NeoEditorOptions = {}): NeoEditor {
     const element = typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target;
-    if (!element) throw new Error(`OfficeEditor: element not found: ${target}`);
-    return new OfficeEditor(element, options);
+    if (!element) throw new Error(`NeoEditor: element not found: ${target}`);
+    return new NeoEditor(element, options);
   }
 
-  private constructor(element: HTMLElement, options: OfficeEditorOptions) {
+  private constructor(element: HTMLElement, options: NeoEditorOptions) {
     const { language = 'ko', tabs = true, height, customTools = {}, characterCount = false, ...rest } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
     const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], ...coreOptions } = rest;
@@ -414,9 +414,9 @@ export class OfficeEditor {
 
 /** 호스트 페이지가 덮어쓸 수 있도록 head의 맨 앞에 한 번만 넣는다. */
 function injectStyle(nonce?: string): void {
-  if (document.querySelector('style[data-office-editor]')) return;
+  if (document.querySelector('style[data-neo-editor]')) return;
   const style = document.createElement('style');
-  style.setAttribute('data-office-editor', '');
+  style.setAttribute('data-neo-editor', '');
   if (nonce) style.nonce = nonce;
   style.textContent = contentCss + css;
   document.head.prepend(style);

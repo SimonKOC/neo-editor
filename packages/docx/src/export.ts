@@ -1,4 +1,4 @@
-import { toHex } from '@my-editor/email';
+import { toHex } from '@neo-editor/email';
 import {
   AlignmentType, BorderStyle, Document, ExternalHyperlink, HeadingLevel, ImageRun, LevelFormat, LineRuleType, Packer,
   Paragraph, ShadingType, Table, TableCell, TableLayoutType, TableRow, TextRun, VerticalAlign, WidthType,

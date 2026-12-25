@@ -18,7 +18,7 @@ test('script 한 줄로 두 편집기가 서로 독립적으로 동작한다', a
   await page.keyboard.type('hello');
   await expect(second.locator('.oe-content strong')).toHaveText('hello');
   await expect(first.locator('.oe-content')).not.toContainText('hello');
-  expect(await page.locator('style[data-office-editor]').count()).toBe(1);
+  expect(await page.locator('style[data-neo-editor]').count()).toBe(1);
 });
 
 test('textarea를 대신해 폼으로 전송되고, 없애면 원래대로 돌아온다', async ({ page }) => {
@@ -38,7 +38,7 @@ test('읽기 전용에서는 편집할 수 없고, 풀면 열 너비도 조절�
   const result = await page.evaluate(() => {
     const host = document.body.appendChild(document.createElement('div'));
     host.id = 'ro';
-    (window as any).ro = (window as any).OfficeEditor.create(host, {
+    (window as any).ro = (window as any).NeoEditor.create(host, {
       readOnly: true,
       content: '<table><tbody><tr><td colwidth="200"><p>a</p></td><td colwidth="200"><p>b</p></td></tr></tbody></table>',
     });
@@ -79,7 +79,7 @@ test('호스트 페이지의 거친 CSS에도 모양을 유지한다', async ({ 
 test('잘못된 툴바 이름은 바로 알려준다', async ({ page }) => {
   const message = await page.evaluate(() => {
     try {
-      (window as any).OfficeEditor.create(document.body.appendChild(document.createElement('div')), { toolbar: ['bolt'] });
+      (window as any).NeoEditor.create(document.body.appendChild(document.createElement('div')), { toolbar: ['bolt'] });
     } catch (error) {
       return (error as Error).message;
     }

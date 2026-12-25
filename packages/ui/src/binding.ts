@@ -1,10 +1,10 @@
-import type { OfficeEditor } from './index';
+import type { NeoEditor } from './index';
 
 /**
  * 값과 편집기를 양방향으로 묶는다. React/Vue 래퍼가 함께 쓴다.
  * 입력할 때마다 문서 전체를 HTML로 바꾸면 느리므로 잠깐 모았다가 알리고, 편집기를 벗어나면 바로 알린다.
  */
-export function bindValue(editor: OfficeEditor, onChange: (html: string) => void, delay = 150) {
+export function bindValue(editor: NeoEditor, onChange: (html: string) => void, delay = 150) {
   let last = editor.getHTML();
   let timer: ReturnType<typeof setTimeout> | undefined;
 

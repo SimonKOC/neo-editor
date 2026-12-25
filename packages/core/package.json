@@ -1,12 +1,12 @@
 {
-  "name": "@my-editor/core",
+  "name": "@neo-editor/core",
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "exports": {
     ".": {
-      "@my-editor/source": "./src/index.ts",
+      "@neo-editor/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }

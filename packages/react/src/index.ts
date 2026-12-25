@@ -1,10 +1,10 @@
-import { bindValue, OfficeEditor as Editor, type OfficeEditorOptions } from '@my-editor/ui';
+import { bindValue, NeoEditor as Editor, type NeoEditorOptions } from '@neo-editor/ui';
 import { createElement, forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, type CSSProperties } from 'react';
 
 // 부모가 ref를 쓰기 전에 편집기가 있어야 하므로 layout effect에서 만든다. 서버에서는 경고가 나지 않게 바꾼다.
 const useSetupEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
-export interface OfficeEditorProps extends Omit<OfficeEditorOptions, 'content'> {
+export interface NeoEditorProps extends Omit<NeoEditorOptions, 'content'> {
   value?: string;
   /** 입력이 잠깐 멈추거나 편집기를 벗어날 때 불린다. */
   onChange?: (html: string) => void;
@@ -17,7 +17,7 @@ export interface OfficeEditorProps extends Omit<OfficeEditorOptions, 'content'> 
  * value와 readOnly는 바꾸면 바로 반영된다. 나머지 옵션은 처음 만들 때만 쓰이므로,
  * 바꾸려면 key를 바꿔 새로 만든다.
  */
-export const OfficeEditor = forwardRef<Editor | null, OfficeEditorProps>(function OfficeEditor(props, ref) {
+export const NeoEditor = forwardRef<Editor | null, NeoEditorProps>(function NeoEditor(props, ref) {
   const { value = '', onChange, onReady, className, style, readOnly = false, ...options } = props;
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<Editor | null>(null);
@@ -50,5 +50,5 @@ export const OfficeEditor = forwardRef<Editor | null, OfficeEditorProps>(functio
   return createElement('div', { ref: host, className, style });
 });
 
-export type { OfficeEditorOptions } from '@my-editor/ui';
+export type { NeoEditorOptions } from '@neo-editor/ui';
 export type EditorInstance = Editor;

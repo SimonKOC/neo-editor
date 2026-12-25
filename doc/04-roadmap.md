@@ -12,7 +12,7 @@
 
 ## 1단계 결과
 
-- `<script>` 하나로 쓰는 `office-editor.js` (CSS 포함, 약 520KB)와 `THIRD-PARTY-LICENSES.txt`
+- `<script>` 하나로 쓰는 `neo-editor.js` (CSS 포함, 약 520KB)와 `THIRD-PARTY-LICENSES.txt`
 - 공개 API: 불러오기/저장, 텍스트, 빈 문서 확인, 읽기 전용, 이벤트, 툴바 구성, 높이, 안내 문구, 한국어/영어
 - `textarea`를 대신하고 폼 전송에 HTML을 넣는 기능
 - 들여쓰기/내어쓰기, 양쪽 정렬, 링크를 남기는 서식 지우기

@@ -41,8 +41,8 @@ export default defineConfig({
   resolve: { conditions: sourceConditions },
   build: {
     emptyOutDir: false,
-    lib: { entry: 'src/script.ts', name: 'OfficeEditor', formats: ['iife'], fileName: () => 'office-editor.js' },
+    lib: { entry: 'src/script.ts', name: 'NeoEditor', formats: ['iife'], fileName: () => 'neo-editor.js' },
     chunkSizeWarningLimit: 700,
-    rollupOptions: { output: { banner: '/*! my-editor | MIT | see THIRD-PARTY-LICENSES.txt */' } },
+    rollupOptions: { output: { banner: '/*! Neo Editor | MIT | see THIRD-PARTY-LICENSES.txt */' } },
   },
 });

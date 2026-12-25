@@ -3,7 +3,7 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "customConditions": ["@my-editor/source"],
+    "customConditions": ["@neo-editor/source"],
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"],
     "allowImportingTsExtensions": true,

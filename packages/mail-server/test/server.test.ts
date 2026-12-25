@@ -57,14 +57,14 @@ describe('발송', () => {
     const result = await post({
       ...base,
       bcc: ['hidden@example.com'],
-      html: '<p style="color:#ff0000">본문</p><img src="cid:image1@my-editor">',
-      attachments: [{ cid: 'image1@my-editor', filename: 'image1.png', contentType: 'image/png', content: PNG }],
+      html: '<p style="color:#ff0000">본문</p><img src="cid:image1@neo-editor">',
+      attachments: [{ cid: 'image1@neo-editor', filename: 'image1.png', contentType: 'image/png', content: PNG }],
     });
     expect(result).toMatchObject({ status: 200, body: { ok: true } });
     const mail = received.at(-1)!;
     expect(mail.to).toEqual(['a@example.com', 'hidden@example.com']);
     expect(mail.raw).not.toContain('hidden@');
-    expect(mail.raw).toMatch(/^Content-ID: <image1@my-editor>/im);
+    expect(mail.raw).toMatch(/^Content-ID: <image1@neo-editor>/im);
     expect(mail.raw).toContain('multipart/related');
     expect(mail.raw).toMatch(/^Subject: =\?UTF-8\?/m);
   });
