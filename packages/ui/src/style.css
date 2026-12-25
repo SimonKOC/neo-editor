@@ -64,3 +64,11 @@
 .oe-content .oe-match.oe-current { background: #ff9d3c; }
 .oe-content .oe-uploading { display: inline-block; width: 16px; height: 16px; margin: 0 4px; border: 2px solid #c9ced6; border-top-color: #3c82e6; border-radius: 50%; vertical-align: middle; animation: oe-spin 0.8s linear infinite; }
 @keyframes oe-spin { to { transform: rotate(360deg); } }
+.oe-root .oe-tracking { background: #fde8c8; border-color: #e0a24a; }
+.oe-changes { width: 300px; text-align: left; }
+.oe-changes > label { display: flex; align-items: center; gap: 6px; padding: 4px; }
+.oe-changes ul { max-height: 300px; margin: 6px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.oe-changes li { padding: 6px 4px; border-top: 1px solid #e2e5ea; overflow-wrap: anywhere; }
+.oe-changes small { color: #5b636d; }
+.oe-content .collaboration-carets__caret { position: relative; margin: 0 -1px; border-left: 1px solid; border-right: 1px solid; pointer-events: none; word-break: normal; }
+.oe-content .collaboration-carets__label { position: absolute; top: -1.4em; left: -1px; padding: 0 4px; border-radius: 3px 3px 3px 0; color: #fff; font: 12px/1.4 'Malgun Gothic', sans-serif; white-space: nowrap; user-select: none; }

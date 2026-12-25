@@ -1,0 +1,32 @@
+{
+  "name": "@my-editor/collab",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@my-editor/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-collaboration": "3.35.3",
+    "@tiptap/extension-collaboration-caret": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/y-tiptap": "^3.3.3",
+    "y-protocols": "^1.0.7"
+  },
+  "peerDependencies": {
+    "yjs": "^13.6.0"
+  },
+  "devDependencies": {
+    "yjs": "^13.6.33",
+    "y-websocket": "^3.1.0"
+  }
+}

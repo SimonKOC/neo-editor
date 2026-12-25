@@ -10,6 +10,8 @@ import { StarterKit } from '@tiptap/starter-kit';
 import { Cell, CellCommands, HeaderCell } from './cells';
 import { OfficeFormatting } from './formatting';
 import { Search } from './search';
+import { safeCss } from './safe-css';
+import { allowBlockChanges, trackExtensions } from './track';
 import { Uploads } from './uploads';
 
 declare module '@tiptap/core' {
@@ -31,7 +33,7 @@ const BlockLineHeight = Extension.create({
           lineHeight: {
             default: null,
             parseHTML: (el) => /^[\d.]+(px|pt|em|%)?$/.exec(getStyleProperty(el, 'line-height') ?? '')?.[0] ?? null,
-            renderHTML: (attrs) => (attrs.lineHeight ? { style: `line-height: ${attrs.lineHeight}` } : {}),
+            renderHTML: (attrs) => (safeCss(attrs.lineHeight) ? { style: `line-height: ${attrs.lineHeight}` } : {}),
           },
         },
       },
@@ -89,9 +91,17 @@ const OfficeImage = Image.extend({
   },
 });
 
-export function createExtensions(placeholder = ''): Extensions {
-  return [
+export interface ExtensionOptions {
+  placeholder?: string;
+  author?: string;
+  /** 공동 편집 확장. 있으면 실행 취소도 이 확장이 맡는다. */
+  collaboration?: Extensions;
+}
+
+export function createExtensions({ placeholder = '', author = '', collaboration }: ExtensionOptions = {}): Extensions {
+  const extensions: Extensions = [
     StarterKit.configure({
+      ...(collaboration ? { undoRedo: false } : {}),
       heading: { levels: [1, 2, 3, 4] },
       link: { openOnClick: false, autolink: true },
       // 표나 이미지처럼 뒤에 커서를 둘 수 없는 블록 뒤에만 빈 문단을 둔다.
@@ -112,5 +122,8 @@ export function createExtensions(placeholder = ''): Extensions {
     OfficeImage,
     Uploads,
     Search,
+    ...trackExtensions(author),
+    ...(collaboration ?? []),
   ];
+  return allowBlockChanges(extensions);
 }

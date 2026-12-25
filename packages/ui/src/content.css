@@ -14,3 +14,6 @@
 .oe-content table { table-layout: fixed; }
 .oe-content td, .oe-content th { position: relative; overflow-wrap: anywhere; }
 .oe-content img { max-width: 100%; }
+.oe-content ins { background: #dff5e3; color: #14692b; text-decoration: underline; }
+.oe-content del[data-id] { background: #fde4e1; color: #a32116; text-decoration: line-through; }
+.oe-content [data-type='modification'] { background: #fff3d6; }

@@ -17,15 +17,23 @@ import { createToolbar, DEFAULT_TOOLBAR, type ToolbarItem } from './toolbar';
 export { toEml } from '@my-editor/email';
 export { bindValue } from './binding';
 export type { EmailContent } from '@my-editor/email';
-export type { EditorEvent, SetHTMLResult } from '@my-editor/core';
+export type { EditorEvent, SetHTMLResult, TrackedChange } from '@my-editor/core';
 export type { ToolbarItem } from './toolbar';
 
 export interface OfficeEditorOptions extends Omit<EditorCoreOptions, 'onError' | 'transformPaste'> {
   language?: Language;
   /** 보여줄 도구와 순서. '|'는 구분선, false는 툴바 없음 */
   toolbar?: ToolbarItem[] | false;
+  /** toolbar에서 'custom:이름'으로 넣을 버튼 */
+  customTools?: Record<string, CustomTool>;
   /** 본문 높이. 숫자는 px. 생략하면 내용에 맞춰 늘어난다. */
   height?: number | string;
+}
+
+export interface CustomTool {
+  label: string;
+  title?: string;
+  run: (editor: OfficeEditor) => void;
 }
 
 /** 툴바를 포함한 완성형 편집기 */
@@ -52,7 +60,7 @@ export class OfficeEditor {
   }
 
   private constructor(element: HTMLElement, options: OfficeEditorOptions) {
-    const { language = 'ko', toolbar = DEFAULT_TOOLBAR, height, ...coreOptions } = options;
+    const { language = 'ko', toolbar = DEFAULT_TOOLBAR, height, customTools = {}, ...coreOptions } = options;
     this.messages = MESSAGES[language] ?? MESSAGES.ko;
     injectStyle(options.nonce);
 
@@ -91,6 +99,10 @@ export class OfficeEditor {
         toggleSource: () => this.toggleSource(),
         openFind: () => this.findBar.open(),
         showError: (error) => this.showError(error),
+        print: () => void this.print(),
+        custom: Object.fromEntries(
+          Object.entries(customTools).map(([name, tool]) => [name, { ...tool, run: () => tool.run(this) }]),
+        ),
       });
     } catch (error) {
       this.core.destroy();
@@ -119,10 +131,13 @@ export class OfficeEditor {
     else element.append(this.root);
   }
 
-  /** 소스 보기 중이면 편집 중인 소스를 먼저 반영한다. */
-  getHTML(): string {
+  /**
+   * 소스 보기 중이면 편집 중인 소스를 먼저 반영한다.
+   * 추적 중인 변경을 뺀 최종본이 필요하면 { changes: 'accept' }를 준다.
+   */
+  getHTML(options?: { changes?: 'keep' | 'accept' | 'reject' }): string {
     this.applySource();
-    return this.core.getHTML();
+    return this.core.getHTML(options);
   }
 
   /** 문서를 불러온다. 실행 취소 기록은 새로 시작하고 change는 발생하지 않는다. */
@@ -160,8 +175,35 @@ export class OfficeEditor {
     this.toolbar.element.hidden = readOnly || !this.toolbar.hasItems;
   }
 
+  /** 추적 중인 변경은 모두 적용한 상태로 바꾼다. */
   exportEmail(): Promise<EmailContent> {
-    return toEmail(this.getHTML());
+    return toEmail(this.getHTML({ changes: 'accept' }));
+  }
+
+  /** 인쇄용 HTML 문서. 추적 중인 변경은 모두 적용한 상태다. */
+  getPrintHTML(): string {
+    const page = '@page{margin:15mm}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0}tr,img{break-inside:avoid}h1,h2,h3,h4{break-after:avoid}.oe-content{overflow:visible}';
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${document.title.replace(/[<>&]/g, '')}</title><style>${contentCss}${page}</style></head><body><div class="oe-content">${this.getHTML({ changes: 'accept' })}</div></body></html>`;
+  }
+
+  /** 인쇄 창을 연다. 여기서 'PDF로 저장'을 고르면 PDF가 된다. */
+  async print(): Promise<void> {
+    // 인쇄가 끝난 것을 알려주지 않는 브라우저에서도 하나만 남게 한다.
+    document.querySelectorAll('iframe[data-oe-print]').forEach((old) => old.remove());
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden';
+    frame.setAttribute('aria-hidden', 'true');
+    frame.dataset.oePrint = '';
+    // 본문 속 스크립트는 실행되지 않게 한다.
+    frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
+    const loaded = new Promise((resolve) => (frame.onload = resolve));
+    frame.srcdoc = this.getPrintHTML();
+    document.body.append(frame);
+    await loaded;
+    const target = frame.contentWindow!;
+    target.addEventListener('afterprint', () => setTimeout(() => frame.remove()));
+    target.focus();
+    target.print();
   }
 
   /** 반환된 함수를 부르면 해제된다. */
@@ -214,6 +256,8 @@ export class OfficeEditor {
   private fillSource(): void {
     this.sourceBefore = formatSource(this.core.getHTML());
     this.source.value = this.sourceBefore;
+    // 소스에서 고친 것은 변경 기록으로 남길 수 없다.
+    this.source.readOnly = this.core.isTracking();
   }
 
   private applySource(): void {

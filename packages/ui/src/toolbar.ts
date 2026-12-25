@@ -5,6 +5,8 @@ interface Actions {
   toggleSource: () => void;
   openFind: () => void;
   showError: (error: unknown) => void;
+  print: () => void;
+  custom: Record<string, { label: string; title?: string; run: () => void }>;
 }
 
 const FONTS: [string, string][] = [
@@ -22,16 +24,16 @@ const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 const ITEMS = [
   'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'clear',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'bulletList', 'orderedList', 'outdent', 'indent',
-  'quote', 'hr', 'link', 'image', 'table', 'symbol', 'find', 'source',
+  'quote', 'hr', 'link', 'image', 'table', 'symbol', 'find', 'track', 'print', 'source',
 ] as const;
 type ItemName = (typeof ITEMS)[number];
-export type ToolbarItem = ItemName | '|';
+export type ToolbarItem = ItemName | '|' | `custom:${string}`;
 
 export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', '|', 'block', 'font', 'size', '|',
   'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'clear', '|',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', '|',
-  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'table', 'symbol', '|', 'find', 'source',
+  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'table', 'symbol', '|', 'find', 'track', 'print', 'source',
 ];
 
 const SYMBOLS = [
@@ -42,7 +44,9 @@ const SYMBOLS = [
 ] as const;
 
 export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Messages, actions: Actions) {
-  const unknown = items.filter((item) => item !== '|' && !ITEMS.includes(item));
+  const unknown = items.filter(
+    (item) => item !== '|' && !ITEMS.includes(item as ItemName) && !(item.startsWith('custom:') && actions.custom[item.slice(7)]),
+  );
   if (unknown.length) throw new Error(`OfficeEditor: unknown toolbar item: ${unknown.join(', ')}`);
   const engine = core.engine;
   const element = document.createElement('div');
@@ -191,6 +195,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     table: tablePicker,
     symbol: symbolPicker,
     find: () => button(t.findLabel, t.find, actions.openFind),
+    track: trackPicker,
+    print: () => button(t.printLabel, t.print, actions.print),
     source: () => button('HTML', t.source, actions.toggleSource),
   };
 
@@ -198,7 +204,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   let current: HTMLElement[] = [];
   for (const item of [...items, '|' as const]) {
     if (item !== '|') {
-      const el = builders[item]();
+      const tool = item.startsWith('custom:') ? actions.custom[item.slice(7)] : null;
+      const el = tool ? button(tool.label, tool.title ?? tool.label, tool.run) : builders[item as ItemName]();
       if (item === 'source') sourceButton = el;
       current.push(el);
     } else if (current.length) {
@@ -269,6 +276,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       panel.hidden = !panel.hidden;
       toggle.setAttribute('aria-expanded', String(!panel.hidden));
       if (panel.hidden) return;
+      panel.dispatchEvent(new Event('oe-open'));
       // 편집기 오른쪽 밖으로 나가지 않게 민다.
       panel.style.left = '0px';
       const over = panel.getBoundingClientRect().right - element.getBoundingClientRect().right + 6;
@@ -348,6 +356,58 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         panel.append(title, grid);
       }
     });
+  }
+
+  function trackPicker() {
+    const wrap = popup(t.track, t.trackTitle, (panel) => {
+      panel.classList.add('oe-changes');
+      const toggle = document.createElement('label');
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.onchange = () => core.setTracking(box.checked);
+      toggle.append(box, t.trackOn);
+      const acceptAll = button(t.acceptAll, t.acceptAll, () => core.acceptChange());
+      const rejectAll = button(t.rejectAll, t.rejectAll, () => core.rejectChange());
+      const bar = document.createElement('div');
+      bar.className = 'oe-group';
+      bar.append(acceptAll, rejectAll);
+      const list = document.createElement('ul');
+      const names = { insert: t.changeInsert, delete: t.changeDelete, format: t.changeFormat };
+      let shown: unknown = null;
+      const render = () => {
+        box.checked = core.isTracking();
+        if (panel.hidden || shown === engine.state.doc) return;
+        shown = engine.state.doc;
+        const changes = core.getChanges();
+        acceptAll.disabled = rejectAll.disabled = !changes.length;
+        list.replaceChildren(
+          ...changes.slice(0, 200).map((change) => {
+            const li = document.createElement('li');
+            const text = document.createElement('div');
+            text.textContent = `${names[change.type]}: ${change.text.slice(0, 60) || '¶'}`;
+            const who = document.createElement('small');
+            who.textContent = [change.author, change.at?.toLocaleString()].filter(Boolean).join(' · ');
+            const label = (action: string) => `${action}: ${text.textContent}`;
+            const actionsRow = document.createElement('div');
+            const accept = button(t.accept, label(t.accept), () => core.acceptChange(change.id));
+            const reject = button(t.reject, label(t.reject), () => core.rejectChange(change.id));
+            actionsRow.append(accept, reject);
+            li.append(text, who, actionsRow);
+            return li;
+          }),
+        );
+        if (!changes.length) list.append(Object.assign(document.createElement('li'), { textContent: t.noChanges }));
+      };
+      updaters.push(render);
+      panel.addEventListener('oe-open', () => {
+        shown = null;
+        render();
+      });
+      panel.append(toggle, bar, list);
+    });
+    const opener = wrap.querySelector('button')!;
+    updaters.push(() => opener.classList.toggle('oe-tracking', core.isTracking()));
+    return wrap;
   }
 
   function borderPicker() {

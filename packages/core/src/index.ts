@@ -1,22 +1,28 @@
-import { Editor } from '@tiptap/core';
-import { DOMParser as SchemaParser } from '@tiptap/pm/model';
+import { Editor, type Extensions } from '@tiptap/core';
+import { DOMParser as SchemaParser, DOMSerializer } from '@tiptap/pm/model';
 import { EditorState, TextSelection } from '@tiptap/pm/state';
 import { createExtensions } from './extensions';
 import { fromStorageHTML, toStorageHTML } from './html';
 import { findRemoved, sanitizeHTML } from './sanitize';
 import { searchStatus, type SearchStatus } from './search';
+import { isSuggestChangesEnabled, listChanges, resolvedDoc, suggestChangesKey, trackCommands, type TrackedChange } from './track';
 import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from './uploads';
 
 export { formatSource } from './html';
 export { sanitizeHTML } from './sanitize';
 export type { BorderLine, BorderMode } from './cells';
 export type { SearchStatus } from './search';
+export type { TrackedChange } from './track';
 export type { Editor } from '@tiptap/core';
 
 export interface EditorCoreOptions {
   content?: string;
   readOnly?: boolean;
   placeholder?: string;
+  /** 변경 기록에 남길 이름. enabled면 처음부터 변경을 추적한다. */
+  trackChanges?: { author: string; enabled?: boolean };
+  /** @my-editor/collab의 createCollaboration() 결과. 이때 content는 쓰지 않는다. */
+  collaboration?: { extensions: Extensions };
   /** CSP에서 인라인 스타일에 nonce가 필요할 때 */
   nonce?: string;
   /** 이미지 저장 위치는 사용하는 쪽이 정한다. 없으면 base64로 문서에 넣는다. */
@@ -59,8 +65,12 @@ export class EditorCore {
     this.engine = new Editor({
       element,
       injectNonce: options.nonce,
-      extensions: createExtensions(options.placeholder),
-      content: prepare(options.content ?? ''),
+      extensions: createExtensions({
+        placeholder: options.placeholder,
+        author: options.trackChanges?.author,
+        collaboration: options.collaboration?.extensions,
+      }),
+      content: options.collaboration ? undefined : prepare(options.content ?? ''),
       editorProps: {
         attributes: { class: 'oe-content', spellcheck: 'false' },
         handleDOMEvents: {
@@ -86,28 +96,42 @@ export class EditorCore {
     });
     // 읽기 전용으로 만들면 열 너비 조절 플러그인이 빠져 나중에 켤 수 없으므로, 만든 뒤에 바꾼다.
     if (options.readOnly) this.setReadOnly(true);
+    if (options.trackChanges?.enabled) this.setTracking(true);
   }
 
-  /** 빈 문서는 빈 문자열이다. */
-  getHTML(): string {
-    return this.isEmpty() ? '' : toStorageHTML(this.engine.getHTML());
+  /**
+   * 빈 문서는 빈 문자열이다. 추적 중인 변경은 <ins>, <del>로 함께 저장된다.
+   * changes를 주면 모두 적용하거나 취소한 결과를 얻는다. 편집 중인 문서는 바뀌지 않는다.
+   */
+  getHTML(options: { changes?: 'keep' | 'accept' | 'reject' } = {}): string {
+    const { changes = 'keep' } = options;
+    if (this.isEmpty()) return '';
+    if (changes === 'keep') return toStorageHTML(this.engine.getHTML());
+    const { schema } = this.engine;
+    const box = document.implementation.createHTMLDocument('').createElement('div');
+    DOMSerializer.fromSchema(schema).serializeFragment(resolvedDoc(this.engine.state, changes).content, { document: box.ownerDocument }, box);
+    return toStorageHTML(box.innerHTML);
   }
 
   /** 문서를 새로 불러온다. 실행 취소 기록도 새로 시작한다. */
   setHTML(html: string): SetHTMLResult {
+    // 함께 편집하는 문서는 상태를 새로 만들면 연결이 끊기므로 내용만 바꾼다.
+    if (this.options.collaboration) return this.replaceHTML(html);
     const { engine } = this;
+    const tracking = this.isTracking();
     const container = document.createElement('template');
     container.innerHTML = prepare(html);
     const doc = SchemaParser.fromSchema(engine.schema).parse(container.content);
     engine.view.updateState(EditorState.create({ doc, plugins: engine.state.plugins }));
     // 툴바가 새 상태를 읽도록 빈 트랜잭션을 보낸다.
     engine.view.dispatch(engine.state.tr.setMeta('addToHistory', false).setMeta('preventUpdate', true));
+    if (tracking) this.setTracking(true);
     return { removed: findRemoved(html, this.getHTML()) };
   }
 
   /** 사용자의 편집으로 문서를 바꾼다. 실행 취소할 수 있고 change가 발생한다. */
   replaceHTML(html: string): SetHTMLResult {
-    this.engine.commands.setContent(prepare(html));
+    this.engine.chain().setMeta(suggestChangesKey, { skip: true }).setContent(prepare(html)).run();
     return { removed: findRemoved(html, this.getHTML()) };
   }
 
@@ -119,6 +143,34 @@ export class EditorCore {
     const { doc } = this.engine.state;
     const only = doc.firstChild;
     return doc.childCount === 1 && only?.type.name === 'paragraph' && only.childCount === 0;
+  }
+
+  isTracking(): boolean {
+    return isSuggestChangesEnabled(this.engine.state);
+  }
+
+  /** 켜면 이후의 편집이 바로 반영되지 않고 변경 기록으로 남는다. */
+  setTracking(enabled: boolean): void {
+    const { state, view } = this.engine;
+    view.dispatch(state.tr.setMeta(suggestChangesKey, { skip: true, enabled }));
+  }
+
+  getChanges(): TrackedChange[] {
+    return listChanges(this.engine.state.doc);
+  }
+
+  /** id를 생략하면 모든 변경을 적용한다. */
+  acceptChange(id?: string): void {
+    this.runTrack(id === undefined ? trackCommands.applySuggestions : trackCommands.applySuggestion(id));
+  }
+
+  /** id를 생략하면 모든 변경을 취소하고 원래대로 되돌린다. */
+  rejectChange(id?: string): void {
+    this.runTrack(id === undefined ? trackCommands.revertSuggestions : trackCommands.revertSuggestion(id));
+  }
+
+  private runTrack(command: typeof trackCommands.applySuggestions): void {
+    command(this.engine.state, (tr) => this.engine.view.dispatch(tr.setMeta(suggestChangesKey, { skip: true })));
   }
 
   focus(): void {

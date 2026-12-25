@@ -5,7 +5,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: 4,
   timeout: 30_000,
-  use: { baseURL: 'http://127.0.0.1:5199', channel: 'chrome', viewport: { width: 1280, height: 900 } },
+  use: { baseURL: 'http://127.0.0.1:5199', channel: 'chrome', actionTimeout: 5_000, viewport: { width: 1280, height: 900 } },
   webServer: {
     command: 'node node_modules/vite/bin/vite.js preview apps/demo --host 127.0.0.1 --port 5199 --strictPort',
     url: 'http://127.0.0.1:5199',

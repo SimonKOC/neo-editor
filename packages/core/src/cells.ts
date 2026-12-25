@@ -1,6 +1,7 @@
 import { Extension, getStyleProperty } from '@tiptap/core';
 import { TableCell, TableHeader } from '@tiptap/extension-table';
 import { isInTable, selectedRect } from '@tiptap/pm/tables';
+import { safeCss } from './safe-css';
 
 export type BorderMode = 'all' | 'outer' | 'inner' | 'none';
 export interface BorderLine {
@@ -35,7 +36,7 @@ const cellAttributes = {
       return /^(#[\da-f]{3,8}|[a-z]+|(rgb|hsl)a?\([\d.,%\s/]+\))$/i.test(value) ? value : null;
     },
     renderHTML: (attrs: Record<string, any>) =>
-      attrs.backgroundColor ? { style: `background-color: ${attrs.backgroundColor}` } : {},
+      safeCss(attrs.backgroundColor) ? { style: `background-color: ${attrs.backgroundColor}` } : {},
   },
   borders: {
     default: null,
@@ -54,7 +55,7 @@ const cellAttributes = {
     },
     // 저장된 HTML만으로도 표가 보이도록 테두리를 인라인으로 넣는다.
     renderHTML: (attrs: Record<string, any>) => ({
-      style: attrs.borders
+      style: attrs.borders && SIDES.every((side) => safeCss(attrs.borders[side]))
         ? SIDES.map((side) => `border-${side}: ${attrs.borders[side]}`).join('; ')
         : `border: ${DEFAULT_LINE}`,
     }),
@@ -65,7 +66,9 @@ const cellAttributes = {
       const value = el.style.verticalAlign || el.getAttribute('valign') || '';
       return ['middle', 'bottom'].includes(value) ? value : 'top';
     },
-    renderHTML: (attrs: Record<string, any>) => ({ style: `vertical-align: ${attrs.verticalAlign}` }),
+    renderHTML: (attrs: Record<string, any>) => ({
+      style: `vertical-align: ${['middle', 'bottom'].includes(attrs.verticalAlign) ? attrs.verticalAlign : 'top'}`,
+    }),
   },
 };
 

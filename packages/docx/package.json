@@ -1,0 +1,22 @@
+{
+  "name": "@my-editor/docx",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@my-editor/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@my-editor/email": "workspace:*",
+    "docx": "^9.21.0",
+    "fflate": "^0.8.3"
+  }
+}

@@ -2,7 +2,7 @@ import { addStyle, expandBorders, parseStyle, writeStyle } from './style';
 import { toPlainText } from './text';
 
 export { toEml, type EmlOptions } from './eml';
-export { parseStyle } from './style';
+export { parseStyle, toHex } from './style';
 
 export interface EmailAttachment {
   cid: string;

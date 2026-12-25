@@ -1,0 +1,74 @@
+import { EditorCore } from '@my-editor/core';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { expect, it, vi } from 'vitest';
+import { DocxError, exportDocx, importDocx } from '../src';
+
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const bytes = async (blob: Blob) => new Uint8Array(await new Promise<ArrayBuffer>((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result as ArrayBuffer); r.readAsArrayBuffer(blob); }));
+function normalize(html: string) {
+  const editor = new EditorCore(document.createElement('div'), { content: html });
+  const out = editor.getHTML();
+  editor.destroy();
+  return out;
+}
+/** 편집기 → Word → 편집기 */
+async function roundTrip(html: string) {
+  const { html: back, lost } = await importDocx(await bytes(await exportDocx(html)));
+  expect(lost).toEqual({});
+  return normalize(back);
+}
+const docx = (body: string, extra: Record<string, string> = {}) =>
+  zipSync(Object.fromEntries(Object.entries({
+    'word/document.xml': `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body}</w:body></w:document>`,
+    ...extra,
+  }).map(([k, v]) => [k, strToU8(v)])));
+
+it.each([
+  ['글자 서식', '<p>보통 <strong>굵게</strong> <em>기울임</em> <u>밑줄</u> <s>취소</s> x<sup>2</sup> H<sub>2</sub>O <span style="color: #cc0000; font-size: 16pt; font-family: \'바탕\'; background-color: #ffff00">색</span></p>'],
+  ['제목, 정렬, 줄간격, 들여쓰기', '<h1>하나</h1><h2 style="text-align: center">둘</h2><h4>넷</h4><p style="text-align: right">오른쪽</p><p style="line-height: 1.8">줄간격</p><p style="margin-left: 64px">들여쓰기</p>'],
+  ['공백, 줄바꿈, 빈 문단', '<p>가&nbsp; &nbsp;나<br>다</p><p><br></p><p>끝</p>'],
+  ['목록', '<ul><li><p>하나</p><ol><li><p>안쪽</p></li><li><p>둘</p></li></ol></li><li><p>다음</p></li></ul><p>사이</p><ol><li><p>새 번호</p></li></ol><p>사이</p><ol start="5"><li><p>다섯</p></li></ol>'],
+  ['링크와 구분선', '<p>앞 <a href="https://example.com/?a=1&amp;b=2">링크</a> 뒤</p><hr><p>끝</p>'],
+  ['병합된 표', '<table><tbody><tr><th colspan="2" colwidth="100,150"><p>제목</p></th><th colwidth="80"><p>C</p></th></tr><tr><td rowspan="2" colwidth="100" style="background-color: #ddeeff; vertical-align: middle"><p>세로</p></td><td colwidth="150" style="border-top: 2px dashed #ff0000; border-right: none; border-bottom: 1px solid #000000; border-left: 3px dotted #0000ff"><p>1</p></td><td colwidth="80"><p>2</p></td></tr><tr><td colwidth="150"><p>3</p><p>4</p></td><td colwidth="80"><p><br></p></td></tr></tbody></table><p>끝</p>'],
+  ['이미지', `<img src="data:image/png;base64,${PNG}" alt="그림 &quot;하나&quot;" width="120" height="60" data-align="center"><p>끝</p>`],
+])('%s: Word로 저장했다가 열어도 같다', async (_name, html) => {
+  const source = normalize(html);
+  expect(await roundTrip(source)).toBe(source);
+});
+
+it('가져온 이미지는 주소로 읽고, 실패하면 대체 텍스트를 남긴다', async () => {
+  const loadImage = vi.fn(async (url: string) => (url.includes('ok') ? Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0)) : Promise.reject(new Error('CORS'))));
+  const file = await bytes(await exportDocx('<img src="https://x.test/ok.png"><img src="https://x.test/no.png" alt="실패한 그림">', { loadImage }));
+  const { html } = await importDocx(file);
+  expect(html).toContain('data:image/png');
+  expect(html).toContain('실패한 그림');
+});
+
+it('추적 중인 변경은 적용한 상태로 내보내고, Word의 변경 기록도 적용해 읽는다', async () => {
+  const file = await bytes(await exportDocx('<p>가<del data-id="&quot;1&quot;">나</del><ins data-id="&quot;1&quot;">다</ins></p>'));
+  expect((await importDocx(file)).html).toBe('<p>가다</p>');
+  const word = docx('<w:p><w:ins><w:r><w:t>추가</w:t></w:r></w:ins><w:del><w:r><w:delText>삭제</w:delText></w:r></w:del></w:p>');
+  expect((await importDocx(word)).html).toBe('<p>추가</p>');
+});
+
+it('작성자나 프로그램 사용자의 이름을 파일에 남기지 않는다', async () => {
+  const files = unzipSync(await bytes(await exportDocx('<p>가</p>')));
+  const core = strFromU8(files['docProps/core.xml']);
+  expect(core).not.toMatch(/<(dc:creator|cp:lastModifiedBy)>[^<]/);
+});
+
+it('Word 필드 링크를 읽고 위험한 링크와 글자는 실행되지 않게 한다', async () => {
+  const field = (url: string) => `<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> HYPERLINK "${url}" </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>글</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>`;
+  const { html } = await importDocx(docx(field('https://example.com') + field('javascript:alert(1)') + '<w:p><w:r><w:rPr><w:rFonts w:ascii="x&quot; onclick=&quot;a"/></w:rPr><w:t>&lt;img src=x onerror=alert(1)&gt;</w:t></w:r></w:p>'));
+  expect(html).toContain('<a href="https://example.com">글</a>');
+  expect(html).not.toMatch(/javascript|<img|onclick="/);
+});
+
+it('옮기지 못한 항목을 세고, 읽을 수 없는 파일은 이유를 알려준다', async () => {
+  const { html, lost } = await importDocx(docx('<w:p><w:r><w:t>글</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r><w:r><w:drawing/></w:r></w:p>'));
+  expect(html).toBe('<p>글</p>');
+  expect(lost).toEqual({ notes: 1, shapes: 1 });
+  await expect(importDocx(strToU8('\xd0\xcf\x11\xe0'))).rejects.toMatchObject({ code: 'not-docx' });
+  await expect(importDocx(strToU8('PK 깨진 파일'))).rejects.toBeInstanceOf(DocxError);
+  await expect(importDocx(docx('<w:p>').slice())).rejects.toMatchObject({ code: 'broken' });
+});

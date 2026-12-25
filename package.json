@@ -25,6 +25,13 @@
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
     "@my-editor/mail-server": "workspace:*",
-    "@axe-core/playwright": "^4.10.0"
+    "@axe-core/playwright": "^4.10.0",
+    "@my-editor/react": "workspace:*",
+    "@my-editor/vue": "workspace:*",
+    "@my-editor/docx": "workspace:*",
+    "@my-editor/collab": "workspace:*",
+    "@my-editor/collab-server": "workspace:*",
+    "yjs": "^13.6.33",
+    "y-websocket": "^3.1.0"
   }
 }

@@ -22,7 +22,8 @@
     "@tiptap/extensions": "3.35.3",
     "@tiptap/pm": "3.35.3",
     "@tiptap/starter-kit": "3.35.3",
-    "dompurify": "^3.5.2"
+    "dompurify": "^3.5.2",
+    "@handlewithcare/prosemirror-suggest-changes": "0.1.8"
   },
   "files": [
     "dist"

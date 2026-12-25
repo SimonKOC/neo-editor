@@ -24,6 +24,8 @@ export const Uploads = Extension.create({
             const action = tr.getMeta(uploadKey) as Action | undefined;
             let next = slots;
             if (tr.docChanged && slots.length) {
+              const remote = tr.getMeta('y-sync$')?.isChangeOrigin ? mapByDiff(tr.before, tr.doc) : null;
+              if (remote) return slots.map(({ id, pos }) => ({ id, pos: remote(pos) }));
               next = slots.flatMap(({ id, pos }) => {
                 const mapped = tr.mapping.mapResult(pos, 1);
                 // 사용자가 그 자리를 지우면 취소한다. 앞선 이미지가 빈 문단을 대체한 경우는 유지한다.
@@ -52,6 +54,16 @@ export const Uploads = Extension.create({
     ];
   },
 });
+
+/** 공동 편집은 상대의 수정을 문서 전체 교체로 적용하므로, 실제로 달라진 범위를 찾아 위치를 옮긴다. */
+function mapByDiff(before: Node, after: Node): (pos: number) => number {
+  const start = before.content.findDiffStart(after.content);
+  if (start === null) return (pos) => pos;
+  const end = before.content.findDiffEnd(after.content)!;
+  const overlap = Math.max(0, start - Math.min(end.a, end.b));
+  const [a, b] = [end.a + overlap, end.b + overlap];
+  return (pos) => (pos <= start ? pos : pos >= a ? pos + b - a : start);
+}
 
 /** 글자 위치 at에 블록을 넣고, 넣은 블록의 끝 위치를 돌려준다. 다음 블록은 그 자리에 이어 넣으면 된다. */
 export function insertBlock(tr: Transaction, at: number, node: Node): number {

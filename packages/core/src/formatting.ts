@@ -31,7 +31,7 @@ export const OfficeFormatting = Extension.create({
               const px = /^[\d.]+px$/.test(el.style.marginLeft) ? parseFloat(el.style.marginLeft) : 0;
               return Math.min(MAX_LEVEL, Math.round(px / STEP));
             },
-            renderHTML: (attrs) => (attrs.indent ? { style: `margin-left: ${attrs.indent * STEP}px` } : {}),
+            renderHTML: (attrs) => (Number(attrs.indent) > 0 ? { style: `margin-left: ${Math.min(MAX_LEVEL, Number(attrs.indent)) * STEP}px` } : {}),
           },
         },
       },
