@@ -6,6 +6,7 @@ import { fromStorageHTML, toStorageHTML } from './html';
 import { findRemoved, sanitizeHTML } from './sanitize';
 import { searchStatus, type SearchStatus } from './search';
 import { isSuggestChangesEnabled, listChanges, resolvedDoc, suggestChangesKey, trackCommands, type TrackedChange } from './track';
+import { columnWidths, equalWidths, fitWidths, setColumnWidths, tableAt } from './table-width';
 import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from './uploads';
 
 export { formatSource } from './html';
@@ -195,7 +196,9 @@ export class EditorCore {
   /** 현재 편집 폭에 맞춰 같은 너비의 열을 가진 표를 넣는다. */
   insertTable(rows: number, cols: number, withHeaderRow = false): void {
     const { state, view } = this.engine;
-    const colwidth = [Math.max(32, Math.floor(this.contentWidth() / cols))];
+    const { node } = view.domAtPos(state.selection.from);
+    const start = node instanceof Element ? node : node.parentElement;
+    const colwidth = equalWidths(this.contentWidth(start?.closest('td, th, li, blockquote')), cols).slice(0, 1);
     const row = (type: string) => ({
       type: 'tableRow',
       content: Array.from({ length: cols }, () => ({
@@ -212,7 +215,41 @@ export class EditorCore {
     const tr = state.tr.replaceSelectionWith(table);
     tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(offset, tr.doc.content.size)))).scrollIntoView();
     view.dispatch(tr);
+    // 표가 들어가 세로 스크롤바가 생기면 본문이 좁아지므로 실제 너비로 다시 맞춘다.
+    const inserted = tableAt(this.engine.state.selection.$from);
+    if (inserted) {
+      const widths = equalWidths(this.tableSpace(inserted.pos), cols);
+      if (widths[0] < colwidth[0]) {
+        const fit = this.engine.state.tr.setMeta(suggestChangesKey, { skip: true });
+        setColumnWidths(fit, inserted, widths);
+        view.dispatch(fit);
+      }
+    }
     view.focus();
+  }
+
+  /** 열을 추가한다. 본문 안에 있던 표는 다른 열을 줄여 계속 본문 안에 있게 한다. */
+  addColumn(side: 'before' | 'after'): void {
+    const { engine } = this;
+    const table = tableAt(engine.state.selection.$from);
+    if (!table) return;
+    const space = this.tableSpace(table.pos);
+    const inside = columnWidths(table.node).reduce((a, b) => a + b, 0) <= space;
+    const chain = engine.chain().focus();
+    (side === 'before' ? chain.addColumnBefore() : chain.addColumnAfter())
+      .command(({ tr }) => {
+        // 추적 중에는 너비 변경까지 기록에 남아 번거로우므로 열만 추가한다.
+        const changed = inside && !this.isTracking() && tableAt(tr.selection.$from);
+        if (changed) setColumnWidths(tr, changed, fitWidths(columnWidths(changed.node), space));
+        return true;
+      })
+      .run();
+  }
+
+  /** 표가 놓인 자리의 너비 */
+  private tableSpace(pos: number): number {
+    const dom = this.engine.view.nodeDOM(pos);
+    return this.contentWidth(dom?.parentElement);
   }
 
   /** 지금 커서 위치에 넣는다. 업로드하는 동안 편집하거나 커서를 옮겨도 원래 자리에 들어간다. */
@@ -266,8 +303,8 @@ export class EditorCore {
     this.engine.destroy();
   }
 
-  private contentWidth(): number {
-    const dom = this.engine.view.dom;
+  private contentWidth(container?: Element | null): number {
+    const dom = container ?? this.engine.view.dom;
     const style = getComputedStyle(dom);
     const width = dom.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
     return width > 0 ? width : 640;

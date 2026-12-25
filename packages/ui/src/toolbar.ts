@@ -248,8 +248,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   );
   group(
     tableRow,
-    button(ICONS.colBefore, t.colBefore, () => chain().addColumnBefore().run()),
-    button(ICONS.colAfter, t.colAfter, () => chain().addColumnAfter().run()),
+    button(ICONS.colBefore, t.colBefore, () => core.addColumn('before')),
+    button(ICONS.colAfter, t.colAfter, () => core.addColumn('after')),
     button(ICONS.colDelete, t.colDelete, () => chain().deleteColumn().run()),
   );
   group(

@@ -51,12 +51,15 @@
 .oe-preview-open .oe-preview { display: block; }
 .oe-root.oe-source-open .oe-source { display: block; }
 .oe-fixed .oe-area { height: var(--oe-height); overflow-y: auto; }
+/* 글이 길어져 스크롤바가 생겨도 본문 너비가 바뀌지 않게 한다. */
+.oe-fixed .oe-area, .oe-fullscreen .oe-area { scrollbar-gutter: stable; }
 .oe-fixed .oe-source, .oe-fixed .oe-preview { height: var(--oe-height); min-height: 0; }
 .oe-fixed .oe-area .oe-content { min-height: 100%; }
 
 .oe-area .oe-content { min-height: 460px; padding: 24px 28px; outline: 0; }
 .oe-content > .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: #7b838d; pointer-events: none; }
-.oe-content .tableWrapper { margin: 4px 0; overflow-x: auto; }
+/* 표의 바깥 테두리는 너비 밖으로 조금 나가므로 여유를 둔다. 없으면 테두리가 잘리고 스크롤이 생긴다. */
+.oe-content .tableWrapper { margin: 4px -4px 4px 0; overflow-x: auto; }
 .oe-content .selectedCell::after { content: ''; position: absolute; inset: 0; background: rgb(60 130 230 / 20%); pointer-events: none; }
 .oe-content .column-resize-handle { position: absolute; top: 0; right: -2px; bottom: 0; width: 4px; background: #3c82e6; pointer-events: none; }
 .oe-content.resize-cursor { cursor: col-resize; }
