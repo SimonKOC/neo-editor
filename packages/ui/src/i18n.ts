@@ -1,0 +1,54 @@
+const ko = {
+  toolbar: '편집 도구', editorArea: '본문 편집', htmlSource: 'HTML 소스', close: '닫기',
+  undo: '실행 취소 (Ctrl+Z)', redo: '다시 실행 (Ctrl+Y)',
+  block: '문단 종류', paragraph: '본문', heading: '제목 {0}',
+  font: '글꼴', defaultFont: '기본 글꼴', size: '글자 크기', defaultSize: '크기',
+  bold: '굵게 (Ctrl+B)', italic: '기울임 (Ctrl+I)', underline: '밑줄 (Ctrl+U)', strike: '취소선', letter: '가',
+  color: '글자색', background: '글자 배경색', backgroundLabel: '배경색', clear: '서식 지우기',
+  alignLeft: '왼쪽 정렬', alignCenter: '가운데 정렬', alignRight: '오른쪽 정렬', alignJustify: '양쪽 정렬',
+  left: '왼쪽', center: '가운데', right: '오른쪽', justify: '양쪽',
+  lineHeight: '줄간격',
+  bulletList: '글머리 기호', bulletLabel: '• 목록', orderedList: '번호 목록', orderedLabel: '1. 목록',
+  indent: '들여쓰기 (Ctrl+])', indentLabel: '들여쓰기', outdent: '내어쓰기 (Ctrl+[)', outdentLabel: '내어쓰기',
+  quote: '인용', hr: '구분선',
+  link: '링크', linkPrompt: '링크 주소 (비우면 링크 해제)', image: '이미지 넣기', imageLabel: '이미지',
+  table: '표 넣기', tableLabel: '표', tablePick: '표 크기 선택', tableSize: '{0}행 × {1}열', tableInsert: '{0}행 {1}열 표 넣기',
+  source: 'HTML 소스 보기',
+  rowBefore: '위에 행', rowAfter: '아래에 행', rowDelete: '행 삭제',
+  colBefore: '왼쪽에 열', colAfter: '오른쪽에 열', colDelete: '열 삭제',
+  merge: '셀 병합', split: '셀 분할', headerRow: '제목 행', cellColor: '셀 배경', tableDelete: '표 삭제',
+  removed: '지원하지 않는 항목을 정리했습니다: {0}',
+  'unsupported-image': '지원하지 않는 이미지 형식입니다: {0}',
+};
+
+export type Messages = typeof ko;
+
+const en: Messages = {
+  toolbar: 'Editing tools', editorArea: 'Document body', htmlSource: 'HTML code', close: 'Close',
+  undo: 'Undo (Ctrl+Z)', redo: 'Redo (Ctrl+Y)',
+  block: 'Paragraph style', paragraph: 'Body', heading: 'Heading {0}',
+  font: 'Font', defaultFont: 'Default font', size: 'Font size', defaultSize: 'Size',
+  bold: 'Bold (Ctrl+B)', italic: 'Italic (Ctrl+I)', underline: 'Underline (Ctrl+U)', strike: 'Strikethrough', letter: 'A',
+  color: 'Text color', background: 'Highlight color', backgroundLabel: 'Highlight', clear: 'Clear formatting',
+  alignLeft: 'Align left', alignCenter: 'Align center', alignRight: 'Align right', alignJustify: 'Justify',
+  left: 'Left', center: 'Center', right: 'Right', justify: 'Justify',
+  lineHeight: 'Line spacing',
+  bulletList: 'Bulleted list', bulletLabel: '• List', orderedList: 'Numbered list', orderedLabel: '1. List',
+  indent: 'Increase indent (Ctrl+])', indentLabel: 'Indent', outdent: 'Decrease indent (Ctrl+[)', outdentLabel: 'Outdent',
+  quote: 'Quote', hr: 'Divider',
+  link: 'Link', linkPrompt: 'Link address (leave empty to remove)', image: 'Insert image', imageLabel: 'Image',
+  table: 'Insert table', tableLabel: 'Table', tablePick: 'Choose a size', tableSize: '{0} × {1}', tableInsert: 'Insert {0} by {1} table',
+  source: 'View HTML source',
+  rowBefore: 'Row above', rowAfter: 'Row below', rowDelete: 'Delete row',
+  colBefore: 'Column left', colAfter: 'Column right', colDelete: 'Delete column',
+  merge: 'Merge cells', split: 'Split cell', headerRow: 'Header row', cellColor: 'Cell color', tableDelete: 'Delete table',
+  removed: 'Unsupported content was removed: {0}',
+  'unsupported-image': 'Unsupported image format: {0}',
+};
+
+export type Language = 'ko' | 'en';
+export const MESSAGES: Record<Language, Messages> = { ko, en };
+
+export function format(template: string, ...values: (string | number)[]): string {
+  return template.replace(/\{(\d)\}/g, (_all, i) => String(values[Number(i)] ?? ''));
+}

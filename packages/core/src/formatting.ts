@@ -1,0 +1,80 @@
+import { Extension } from '@tiptap/core';
+
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    officeFormatting: {
+      /** 목록에서는 단계를, 문단에서는 들여쓰기를 바꾼다. */
+      indent: () => ReturnType;
+      outdent: () => ReturnType;
+      /** 링크는 남기고 글자 서식만 지운다. */
+      clearFormatting: () => ReturnType;
+    };
+  }
+}
+
+const STEP = 32;
+const MAX_LEVEL = 10;
+const BLOCKS = ['paragraph', 'heading'];
+const FORMAT_MARKS = ['bold', 'italic', 'underline', 'strike', 'code', 'textStyle'];
+
+export const OfficeFormatting = Extension.create({
+  name: 'officeFormatting',
+
+  addGlobalAttributes() {
+    return [
+      {
+        types: BLOCKS,
+        attributes: {
+          indent: {
+            default: 0,
+            parseHTML: (el) => {
+              const px = /^[\d.]+px$/.test(el.style.marginLeft) ? parseFloat(el.style.marginLeft) : 0;
+              return Math.min(MAX_LEVEL, Math.round(px / STEP));
+            },
+            renderHTML: (attrs) => (attrs.indent ? { style: `margin-left: ${attrs.indent * STEP}px` } : {}),
+          },
+        },
+      },
+    ];
+  },
+
+  addCommands() {
+    const shift =
+      (delta: 1 | -1) =>
+      () =>
+      ({ state, tr, dispatch, commands }: any) => {
+        const { $from } = state.selection;
+        for (let depth = $from.depth; depth > 0; depth--) {
+          const name = $from.node(depth).type.name;
+          if (name === 'listItem') return delta > 0 ? commands.sinkListItem(name) : commands.liftListItem(name);
+          if (name === 'tableCell' || name === 'tableHeader') break; // 목록 안의 표는 셀 안 문단을 바꾼다
+        }
+        let changed = false;
+        for (const range of state.selection.ranges) {
+          state.doc.nodesBetween(range.$from.pos, range.$to.pos, (node: any, pos: number) => {
+            if (!BLOCKS.includes(node.type.name)) return;
+            const indent = Math.max(0, Math.min(MAX_LEVEL, node.attrs.indent + delta));
+            if (indent === node.attrs.indent) return;
+            changed = true;
+            if (dispatch) tr.setNodeAttribute(pos, 'indent', indent);
+          });
+        }
+        return changed;
+      };
+    return {
+      indent: shift(1),
+      outdent: shift(-1),
+      clearFormatting:
+        () =>
+        ({ chain }) =>
+          FORMAT_MARKS.reduce((c, mark) => c.unsetMark(mark), chain()).run(),
+    };
+  },
+
+  addKeyboardShortcuts() {
+    return {
+      'Mod-]': () => this.editor.commands.indent(),
+      'Mod-[': () => this.editor.commands.outdent(),
+    };
+  },
+});

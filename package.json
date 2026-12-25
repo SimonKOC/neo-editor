@@ -1,0 +1,26 @@
+{
+  "name": "my-editor",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "scripts": {
+    "dev": "vite apps/demo",
+    "build": "vite build packages/ui --config packages/ui/vite.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "vite build packages/ui --config packages/ui/vite.config.ts --logLevel warn && vite build apps/demo --logLevel error && playwright test",
+    "build:demo": "vite build apps/demo"
+  },
+  "devDependencies": {
+    "@my-editor/core": "workspace:*",
+    "@my-editor/ui": "workspace:*",
+    "@my-editor/email": "workspace:*",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.0.0",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

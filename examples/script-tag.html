@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>script 태그로 사용하기</title>
+    <!-- corepack pnpm build를 먼저 실행하세요 -->
+    <script src="../packages/ui/dist/office-editor.js"></script>
+  </head>
+  <body>
+    <h1>글쓰기</h1>
+    <form id="form">
+      <textarea id="body" name="body">&lt;p&gt;폼 안의 &lt;strong&gt;textarea&lt;/strong&gt;를 편집기로 바꿉니다.&lt;/p&gt;</textarea>
+      <p><button>전송할 내용 보기</button></p>
+    </form>
+    <pre id="output" style="white-space: pre-wrap"></pre>
+
+    <h2>필요한 도구만, 영어로</h2>
+    <div id="small"></div>
+
+    <script>
+      var editor = OfficeEditor.create('#body', { height: 300 });
+      var small = OfficeEditor.create('#small', {
+        language: 'en',
+        height: 160,
+        placeholder: 'Write a comment',
+        toolbar: ['bold', 'italic', '|', 'link', 'bulletList'],
+      });
+      document.getElementById('form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        document.getElementById('output').textContent = new FormData(event.target).get('body');
+      });
+    </script>
+  </body>
+</html>

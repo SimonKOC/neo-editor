@@ -1,0 +1,214 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { EditorCore, formatSource } from '../src';
+
+const editors: EditorCore[] = [];
+function open(html = '') {
+  const el = document.createElement('div');
+  document.body.append(el);
+  const editor = new EditorCore(el, { content: html });
+  editors.push(editor);
+  return editor;
+}
+afterEach(() => editors.splice(0).forEach((e) => e.destroy()));
+
+/** 저장 -> 새 편집기에서 열기 -> 저장 */
+function expectStable(input: string) {
+  const first = open();
+  first.setHTML(input);
+  const saved = first.getHTML();
+  const second = open();
+  const { removed } = second.setHTML(saved);
+  expect(second.getHTML()).toBe(saved);
+  expect(removed).toEqual([]);
+  return saved;
+}
+
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+describe('저장/복원', () => {
+  it('글자 서식을 유지한다', () => {
+    const saved = expectStable(
+      `<p>한글 <strong>굵게</strong> <em>기울임</em> <u>밑줄</u> <s>취소</s> <span style="color: #c00000; background-color: rgb(255, 255, 0); font-size: 18px; font-family: '맑은 고딕', sans-serif">색과 글꼴</span></p>`,
+    );
+    for (const part of ['<strong>굵게', '<em>기울임', '<u>밑줄', '<s>취소', 'color: rgb(192, 0, 0)', '18px', '맑은 고딕']) {
+      expect(saved).toContain(part);
+    }
+  });
+
+  it('정렬, 줄간격, 제목, 목록, 인용, 링크를 유지한다', () => {
+    const saved = expectStable(
+      '<h2 style="text-align: center">제목</h2><p style="text-align: right; line-height: 1.8">본문</p>' +
+        '<ul><li><p>하나</p><ol><li><p>안쪽</p></li></ol></li></ul><blockquote><p>인용</p></blockquote><hr>' +
+        '<p><a href="https://example.com/?a=1&amp;b=2">링크</a></p>',
+    );
+    expect(saved).toContain('line-height: 1.8');
+    expect(saved).toContain('text-align: center');
+    expect(saved).toContain('https://example.com/?a=1&amp;b=2');
+  });
+
+  it('연속 공백, 앞뒤 공백, 빈 문단을 유지한다', () => {
+    const editor = open();
+    editor.engine.commands.setContent({
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: '  앞  중간   셋 ' }] },
+        { type: 'paragraph' },
+        { type: 'paragraph', content: [{ type: 'text', text: '굵 ', marks: [{ type: 'bold' }] }, { type: 'text', text: ' 뒤' }] },
+      ],
+    });
+    const saved = expectStable(editor.getHTML());
+    expect(saved).toBe(editor.getHTML());
+    const again = open(saved);
+    expect(again.engine.state.doc.childCount).toBe(3);
+    expect(again.engine.state.doc.child(0).textContent.replace(/\u00a0/g, ' ')).toBe('  앞  중간   셋 ');
+    expect(again.engine.state.doc.child(1).childCount).toBe(0);
+    expect(again.engine.state.doc.child(2).textContent.replace(/\u00a0/g, ' ')).toBe('굵  뒤');
+  });
+
+  it('병합 셀, 열 너비, 셀 배경을 유지한다', () => {
+    const saved = expectStable(
+      '<table><tbody>' +
+        '<tr><td colspan="2" colwidth="120,200" style="background-color: #ddeeff"><p>가로 병합</p></td><td rowspan="2" colwidth="80"><p>세로</p></td></tr>' +
+        '<tr><td colwidth="120"><p>1</p></td><td colwidth="200"><p>2</p></td></tr></tbody></table><p>끝</p>',
+    );
+    expect(saved).toContain('colspan="2"');
+    expect(saved).toContain('rowspan="2"');
+    expect(saved).toContain('colwidth="120,200"');
+    expect(saved).toContain('width: 400px');
+    expect(saved).toContain('background-color: rgb(221, 238, 255)');
+  });
+
+  it('이미지 크기, 정렬, 대체 텍스트를 유지한다', () => {
+    const saved = expectStable(`<img src="${PNG}" alt="그림 > 1" width="240" height="160" data-align="center"><p>끝</p>`);
+    expect(saved).toContain('width="240"');
+    expect(saved).toContain('height="160"');
+    expect(saved).toContain('data-align="center"');
+    expect(saved).toContain(PNG);
+  });
+
+  it('소스 보기의 줄바꿈이 내용을 바꾸지 않는다', () => {
+    const saved = expectStable(
+      '<h1>가</h1><ul><li><p>나</p></li></ul><table><tbody><tr><td><p>다</p></td></tr></tbody></table><pre><code>a\n  b</code></pre><p>라 <strong>마</strong></p>',
+    );
+    const editor = open();
+    editor.setHTML(formatSource(saved));
+    expect(editor.getHTML()).toBe(saved);
+  });
+});
+
+describe('문서 API', () => {
+  const type = (editor: EditorCore, text: string) => editor.engine.commands.insertContent(text);
+
+  it('빈 문서는 빈 문자열이고, 빈 문단이 둘이면 유지한다', () => {
+    const editor = open();
+    expect(editor.isEmpty()).toBe(true);
+    expect(editor.getHTML()).toBe('');
+    editor.setHTML('<p><br></p><p><br></p>');
+    expect(editor.getHTML()).toBe('<p><br></p><p><br></p>');
+  });
+
+  it('setHTML은 실행 취소할 수 없고 change를 내지 않는다', () => {
+    const editor = open('<p>처음</p>');
+    let changes = 0;
+    let selections = 0;
+    const off = editor.on('change', () => changes++);
+    editor.on('selection', () => selections++);
+    type(editor, 'x');
+    expect(changes).toBe(1);
+    editor.setHTML('<table><tbody><tr><td><p>불러옴</p></td></tr></tbody></table>');
+    expect(changes).toBe(1);
+    expect(selections).toBe(2);
+    expect(editor.engine.can().undo()).toBe(false);
+    type(editor, 'y');
+    expect(changes).toBe(2);
+    editor.engine.commands.undo();
+    expect(editor.getText().trim()).toBe('불러옴');
+    off();
+    type(editor, 'z');
+    expect(changes).toBe(3);
+  });
+
+  it('replaceHTML은 실행 취소할 수 있다', () => {
+    const editor = open('<p>처음</p>');
+    editor.replaceHTML('<p>바뀜</p>');
+    editor.engine.commands.undo();
+    expect(editor.getHTML()).toBe('<p>처음</p>');
+  });
+
+  it('읽기 전용을 켜고 끈다', () => {
+    const editor = open();
+    let changes = 0;
+    editor.on('change', () => changes++);
+    editor.setReadOnly(true);
+    expect(editor.engine.view.editable).toBe(false);
+    editor.setReadOnly(false);
+    expect(editor.engine.view.editable).toBe(true);
+    expect(changes).toBe(0);
+  });
+});
+
+describe('문단 명령', () => {
+  it('여러 문단을 들여쓰고 저장 후에도 유지한다', () => {
+    const editor = open('<p>가</p><h2>나</h2>');
+    editor.engine.commands.selectAll();
+    editor.engine.commands.indent();
+    editor.engine.commands.indent();
+    expect(editor.getHTML()).toBe('<p style="margin-left: 64px;">가</p><h2 style="margin-left: 64px;">나</h2>');
+    expectStable(editor.getHTML());
+    editor.engine.commands.outdent();
+    editor.engine.commands.outdent();
+    expect(editor.engine.commands.outdent()).toBe(false);
+    expect(editor.getHTML()).toBe('<p>가</p><h2>나</h2>');
+  });
+
+  it('목록에서는 단계를 바꾼다', () => {
+    const editor = open('<ul><li><p>가</p></li><li><p>나</p></li></ul>');
+    editor.engine.commands.setTextSelection(8);
+    editor.engine.commands.indent();
+    expect(editor.getHTML()).toBe('<ul><li><p>가</p><ul><li><p>나</p></li></ul></li></ul>');
+    editor.engine.commands.outdent();
+    expect(editor.getHTML()).toBe('<ul><li><p>가</p></li><li><p>나</p></li></ul>');
+  });
+
+  it('서식 지우기는 링크를 남긴다', () => {
+    const editor = open('<p><a href="https://example.com"><strong><span style="color: red">가</span></strong></a></p>');
+    editor.engine.commands.selectAll();
+    editor.engine.commands.clearFormatting();
+    expect(editor.getHTML()).toContain('href="https://example.com"');
+    expect(editor.getHTML()).not.toMatch(/strong|color/);
+  });
+});
+
+describe('표 명령', () => {
+  it('병합하고 다시 분할한다', () => {
+    const editor = open();
+    editor.insertTable(2, 3);
+    const cells: number[] = [];
+    editor.engine.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'tableCell') cells.push(pos);
+    });
+    expect(cells).toHaveLength(6);
+    editor.engine.commands.setCellSelection({ anchorCell: cells[0], headCell: cells[4] });
+    editor.engine.commands.mergeCells();
+    expect(editor.getHTML()).toContain('colspan="2" rowspan="2"');
+    expectStable(editor.getHTML());
+    editor.engine.commands.splitCell();
+    expect(editor.getHTML().match(/<td/g)).toHaveLength(6);
+  });
+});
+
+describe('보안과 정리 알림', () => {
+  it('스크립트, 이벤트 속성, 위험한 링크를 제거한다', () => {
+    const editor = open();
+    editor.setHTML(
+      '<p onclick="x()">글<script>x()</script></p><img src="x" onerror="x()"><p><a href="javascript:x()">링크</a><a href=" jav&#x09;ascript:x()">둘</a></p><iframe src="https://example.com"></iframe><svg onload="x()"></svg>',
+    );
+    expect(editor.getHTML()).not.toMatch(/script|onclick|onerror|onload|iframe|svg/i);
+    expect(editor.getHTML()).toContain('링크');
+  });
+
+  it('지원하지 않는 항목을 알려준다', () => {
+    const { removed } = open().setHTML('<section class="a"><p class="b" style="letter-spacing: 2px">글 <b>굵게</b></p></section>');
+    expect(removed).toEqual(['<section>', 'p[class]', 'style: letter-spacing']);
+  });
+});

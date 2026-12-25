@@ -1,0 +1,38 @@
+# my-editor
+
+나모 크로스에디터와 비슷한 웹 오피스 에디터를 **라이브러리**로 만드는 프로젝트.
+표와 이미지를 편집하고, HTML로 저장하며, 메일로 보낼 수 있어야 한다.
+
+## 현재 상태
+
+- 0단계 시제품과 1단계(코어, 공개 API, `<script>` 단일 파일) 구현 완료 (2026-12-25). 로컬 git 저장소만 있고 원격은 없음
+- 남은 0단계 확인: 실제 한글 키보드 입력, 메일 프로그램과 Gmail/Outlook/네이버 수신 화면 (사용자와 함께)
+- 다음 작업은 `doc/04-roadmap.md`의 2단계
+
+## 명령
+
+pnpm은 전역 설치하지 않고 corepack으로 실행한다. 현재 corepack이 pnpm 12를 실행하지 못해 10으로 고정했다.
+
+- `corepack pnpm install`
+- `corepack pnpm dev`: 데모 페이지
+- `corepack pnpm build`: `packages/ui/dist/office-editor.js` 생성. `examples/script-tag.html`에서 사용
+- `corepack pnpm typecheck`, `corepack pnpm test`, `corepack pnpm e2e` (e2e는 라이브러리와 데모를 빌드한 뒤 설치된 Chrome으로 실행. 서로 독립적이라 동시에 실행 가능)
+
+## 문서
+
+작업 전에 관련 문서를 읽을 것.
+
+- `doc/01-features.md`: 기능 리스트와 우선순위
+- `doc/02-architecture.md`: 기술 선택, 패키지 구조, 공개 API, HTML 규칙, 보안
+- `doc/03-email.md`: 메일용 HTML 변환과 발송
+- `doc/04-roadmap.md`: 단계별 작업과 완료 기준
+- `doc/05-decisions.md`: 결정된 것, 가정한 것, 미결 사항
+
+## 지켜야 할 원칙
+
+- 이 폴더가 프로젝트 루트. 별도의 하위 프로젝트 폴더를 만들지 않는다.
+- 기존 나모 문서 호환은 범위 밖이다.
+- `core`는 UI에 의존하지 않고, `core`와 `ui`는 React/Vue에 의존하지 않는다.
+- 저장용 HTML과 메일용 HTML은 분리한다.
+- 외부에 배포할 수 있는 라이선스의 패키지만 쓴다. 추가할 때 라이선스를 확인한다.
+- 설계가 바뀌면 `doc/`의 해당 문서와 `05-decisions.md`를 함께 고친다.

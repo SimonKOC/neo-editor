@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { toEmail, toEml } from '../src';
+import { parseStyle, toHex } from '../src/style';
+
+const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+
+describe('스타일', () => {
+  it('따옴표와 괄호 안의 세미콜론을 나누지 않는다', () => {
+    const style = parseStyle(`font-family: "a;b", serif; background: url(data:x;y); color: red`);
+    expect([...style]).toEqual([['font-family', '"a;b", serif'], ['background', 'url(data:x;y)'], ['color', 'red']]);
+  });
+  it('rgb를 hex로 바꾸고 반투명은 흰색에 합성한다', () => {
+    expect(toHex('rgb(192, 0, 10)')).toBe('#c0000a');
+    expect(toHex('1px solid rgba(0, 0, 0, 0.5)')).toBe('1px solid #808080');
+  });
+});
+
+describe('메일용 HTML', () => {
+  it('병합된 표의 모든 셀에 올바른 너비를 준다', async () => {
+    const { html } = await toEmail(
+      '<table><tbody><tr><td rowspan="2" colwidth="80"><p>a</p></td><td colspan="2" colwidth="120,200"><p>b</p></td></tr>' +
+        '<tr><td colwidth="120"><p>c</p></td><td colwidth="200" style="background-color: rgb(255, 0, 0)"><p>d</p></td></tr></tbody></table>',
+    );
+    const table = parse(html).querySelector('table')!;
+    expect(table.getAttribute('width')).toBe('400');
+    expect([...table.querySelectorAll('td')].map((c) => c.getAttribute('width'))).toEqual(['80', '320', '120', '200']);
+    expect([...table.querySelectorAll('col')].map((c) => c.getAttribute('width'))).toEqual(['80', '120', '200']);
+    expect(table.querySelectorAll('td')[3].getAttribute('bgcolor')).toBe('#ff0000');
+    expect(html).not.toContain('colwidth');
+  });
+
+  it('너비가 없는 열은 본문 폭을 나눠 갖는다', async () => {
+    const { html } = await toEmail('<table><tbody><tr><td><p>a</p></td><td colwidth="200"><p>b</p></td></tr></tbody></table>');
+    expect([...parse(html).querySelectorAll('td')].map((c) => c.getAttribute('width'))).toEqual(['440', '200']);
+  });
+
+  it('base64 이미지는 CID로 한 번만 첨부하고 정렬을 유지한다', async () => {
+    const mail = await toEmail(
+      `<img src="${PNG}" width="100" height="50" data-align="center"><img src="${PNG}"><img src="https://example.com/a.png">`,
+    );
+    const imgs = [...parse(mail.html).querySelectorAll('img')];
+    expect(mail.attachments).toHaveLength(1);
+    expect(imgs[0].getAttribute('src')).toBe(`cid:${mail.attachments[0].cid}`);
+    expect(imgs[1].getAttribute('src')).toBe(imgs[0].getAttribute('src'));
+    expect(imgs[2].getAttribute('src')).toBe('https://example.com/a.png');
+    expect(imgs[0].parentElement!.getAttribute('align')).toBe('center');
+    expect(mail.html).not.toContain('data:');
+  });
+
+  it('줄간격, 글꼴, 빈 문단, 인용을 메일용으로 바꾼다', async () => {
+    const { html } = await toEmail(
+      '<p style="line-height: 1.8"><span style="font-family: 궁서">가</span></p><p><br></p><blockquote><p>인용</p></blockquote>',
+    );
+    expect(html).toContain('line-height:27px');
+    expect(html).toContain("궁서,'Malgun Gothic'");
+    expect(parse(html).querySelectorAll('p')[1].textContent).toBe('\u00a0');
+    expect(html).not.toContain('<blockquote');
+  });
+
+  it('문단 들여쓰기를 유지한다', async () => {
+    const { html } = await toEmail('<p style="margin-left: 64px">가</p>');
+    expect(html).toContain('margin:0;');
+    expect(html).toMatch(/margin:0;.*margin-left:64px/);
+  });
+
+  it('줄간격은 문단에서 가장 큰 글자를 기준으로 px로 바꾼다', async () => {
+    const { html } = await toEmail('<p style="line-height: 2">가<span style="font-size: 15pt">나</span></p>');
+    expect(html).toContain('mso-line-height-rule:at-least;line-height:40px');
+  });
+
+  it('텍스트 본문을 만든다', async () => {
+    const { text } = await toEmail(
+      '<h1>제목</h1><ol><li><p>하나</p><ul><li><p>안쪽</p></li></ul></li><li><p>둘</p></li></ol>' +
+        '<table><tbody><tr><td><p>a</p></td><td><p>b</p></td></tr></tbody></table><p><a href="https://example.com">링크</a></p>',
+    );
+    expect(text).toBe('제목\n1. 하나\n   - 안쪽\n2. 둘\na\tb\n링크 (https://example.com)\n');
+  });
+
+  it('큰 본문과 읽을 수 없는 이미지를 경고한다', async () => {
+    const { warnings } = await toEmail(`<img src="data:broken"><p>${'가'.repeat(40000)}</p>`);
+    expect(warnings).toHaveLength(2);
+  });
+});
+
+describe('eml', () => {
+  it('ASCII만 쓰고, 한글 제목과 본문을 복원할 수 있다', async () => {
+    const mail = await toEmail(`<p>안녕하세요 😀</p><img src="${PNG}">`);
+    const subject = '아주 긴 한글 제목으로 인코딩 단위가 나뉘는지 확인합니다 😀';
+    const eml = toEml(mail, { subject, from: '홍길동 <a@example.com>', to: 'b@example.com', draft: true });
+    expect(eml).toMatch(/^[\x00-\x7f]*$/);
+    expect(eml.split('\r\n').every((line) => line.length <= 78 || /boundary|cid|Content-ID/i.test(line))).toBe(true);
+    const decode = (b64: string) => Buffer.from(b64, 'base64').toString('utf8');
+    const raw = /Subject: ([\s\S]*?)\r\nDate:/.exec(eml)![1];
+    expect(raw.split('\r\n ').map((w) => decode(w.slice(10, -2))).join('')).toBe(subject);
+    expect(eml).toMatch(/^From: =\?UTF-8\?B\?.+\?= <a@example.com>/);
+    const htmlPart = /Content-Type: text\/html[\s\S]*?\r\n\r\n([\s\S]*?)\r\n--/.exec(eml)![1];
+    expect(decode(htmlPart)).toBe(mail.html);
+    expect(eml).toContain(`Content-ID: <${mail.attachments[0].cid}>`);
+  });
+
+  it('제목의 줄바꿈으로 헤더를 추가할 수 없다', async () => {
+    const eml = toEml(await toEmail('<p>a</p>'), { subject: 'x\r\nBcc: evil@example.com' });
+    expect(eml).not.toMatch(/^Bcc:/m);
+  });
+});

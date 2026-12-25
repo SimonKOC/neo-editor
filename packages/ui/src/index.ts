@@ -1,0 +1,214 @@
+import {
+  EditorCore,
+  EditorError,
+  formatSource,
+  type EditorCoreOptions,
+  type EditorEvent,
+  type SetHTMLResult,
+} from '@my-editor/core';
+import { toEmail, toEml, type EmailContent } from '@my-editor/email';
+import { format, MESSAGES, type Language, type Messages } from './i18n';
+import css from './style.css?inline';
+import { createToolbar, DEFAULT_TOOLBAR, type ToolbarItem } from './toolbar';
+
+export { toEml } from '@my-editor/email';
+export type { EmailContent } from '@my-editor/email';
+export type { EditorEvent, SetHTMLResult } from '@my-editor/core';
+export type { ToolbarItem } from './toolbar';
+
+export interface OfficeEditorOptions extends Omit<EditorCoreOptions, 'onError'> {
+  language?: Language;
+  /** 보여줄 도구와 순서. '|'는 구분선, false는 툴바 없음 */
+  toolbar?: ToolbarItem[] | false;
+  /** 본문 높이. 숫자는 px. 생략하면 내용에 맞춰 늘어난다. */
+  height?: number | string;
+}
+
+/** 툴바를 포함한 완성형 편집기 */
+export class OfficeEditor {
+  static readonly defaultToolbar: readonly ToolbarItem[] = DEFAULT_TOOLBAR;
+  static readonly toEml = toEml;
+
+  readonly core: EditorCore;
+  private readonly messages: Messages;
+  private readonly root = document.createElement('div');
+  private readonly source = document.createElement('textarea');
+  private readonly notice = document.createElement('div');
+  private readonly toolbar: ReturnType<typeof createToolbar>;
+  private readonly releaseField: () => void;
+  private sourceBefore: string | null = null;
+  private destroyed = false;
+
+  /** textarea를 주면 그 자리를 대신하고, 폼을 보낼 때 HTML을 넣는다. */
+  static create(target: string | HTMLElement, options: OfficeEditorOptions = {}): OfficeEditor {
+    const element = typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target;
+    if (!element) throw new Error(`OfficeEditor: element not found: ${target}`);
+    return new OfficeEditor(element, options);
+  }
+
+  private constructor(element: HTMLElement, options: OfficeEditorOptions) {
+    const { language = 'ko', toolbar = DEFAULT_TOOLBAR, height, ...coreOptions } = options;
+    this.messages = MESSAGES[language] ?? MESSAGES.ko;
+    injectStyle(options.nonce);
+
+    this.root.className = 'oe-root';
+    const area = document.createElement('div');
+    area.className = 'oe-area';
+    this.source.className = 'oe-source';
+    this.source.spellcheck = false;
+    this.source.setAttribute('aria-label', this.messages.htmlSource);
+    this.notice.className = 'oe-notice';
+    this.notice.setAttribute('role', 'status');
+    this.notice.hidden = true;
+    if (height !== undefined) {
+      this.root.classList.add('oe-fixed');
+      this.root.style.setProperty('--oe-height', typeof height === 'number' ? `${height}px` : height);
+    }
+
+    const field = element instanceof HTMLTextAreaElement ? element : null;
+    this.core = new EditorCore(area, {
+      ...coreOptions,
+      content: options.content ?? field?.value,
+      onError: (error) => this.showError(error),
+    });
+    const body = this.core.engine.view.dom;
+    body.setAttribute('role', 'textbox');
+    body.setAttribute('aria-multiline', 'true');
+    body.setAttribute('aria-label', this.messages.editorArea);
+    try {
+      this.toolbar = createToolbar(this.core, toolbar || [], this.messages, {
+        toggleSource: () => this.toggleSource(),
+        showError: (error) => this.showError(error),
+      });
+    } catch (error) {
+      this.core.destroy();
+      throw error;
+    }
+    this.toolbar.element.hidden = toolbar === false || this.core.isReadOnly();
+    this.root.append(this.toolbar.element, this.notice, area, this.source);
+
+    this.releaseField = field ? this.replaceField(field) : () => {};
+    if (field) field.after(this.root);
+    else element.append(this.root);
+  }
+
+  /** 소스 보기 중이면 편집 중인 소스를 먼저 반영한다. */
+  getHTML(): string {
+    this.applySource();
+    return this.core.getHTML();
+  }
+
+  /** 문서를 불러온다. 실행 취소 기록은 새로 시작하고 change는 발생하지 않는다. */
+  setHTML(html: string): SetHTMLResult {
+    const result = this.core.setHTML(html);
+    if (this.sourceBefore !== null) this.fillSource();
+    return result;
+  }
+
+  getText(): string {
+    this.applySource();
+    return this.core.getText();
+  }
+
+  isEmpty(): boolean {
+    this.applySource();
+    return this.core.isEmpty();
+  }
+
+  focus(): void {
+    if (this.sourceBefore !== null) this.source.focus();
+    else this.core.focus();
+  }
+
+  setReadOnly(readOnly: boolean): void {
+    if (readOnly && this.sourceBefore !== null) this.toggleSource();
+    this.core.setReadOnly(readOnly);
+    this.toolbar.element.hidden = readOnly || !this.toolbar.hasItems;
+  }
+
+  exportEmail(): Promise<EmailContent> {
+    return toEmail(this.getHTML());
+  }
+
+  /** 반환된 함수를 부르면 해제된다. */
+  on(event: EditorEvent, handler: () => void): () => void {
+    return this.core.on(event, handler);
+  }
+
+  destroy(): void {
+    if (this.destroyed) return;
+    this.releaseField();
+    this.destroyed = true;
+    this.toolbar.destroy();
+    this.core.destroy();
+    this.root.remove();
+  }
+
+  private replaceField(field: HTMLTextAreaElement): () => void {
+    const { hidden, required, form } = field;
+    const sync = () => (field.value = this.getHTML());
+    const onFormData = (event: FormDataEvent) => {
+      sync();
+      if (field.name && !field.disabled) event.formData.set(field.name, field.value);
+    };
+    field.hidden = true;
+    field.required = false; // 숨긴 필수 항목은 브라우저가 폼 전송을 막는다
+    form?.addEventListener('formdata', onFormData);
+    return () => {
+      sync();
+      field.hidden = hidden;
+      field.required = required;
+      form?.removeEventListener('formdata', onFormData);
+    };
+  }
+
+  private toggleSource(): void {
+    if (this.sourceBefore === null) {
+      this.fillSource();
+    } else {
+      this.applySource();
+      this.sourceBefore = null;
+    }
+    const open = this.sourceBefore !== null;
+    this.root.classList.toggle('oe-source-open', open);
+    this.toolbar.setSourceMode(open);
+    this.focus();
+  }
+
+  private fillSource(): void {
+    this.sourceBefore = formatSource(this.core.getHTML());
+    this.source.value = this.sourceBefore;
+  }
+
+  private applySource(): void {
+    if (this.sourceBefore === null || this.source.value === this.sourceBefore) return;
+    const { removed } = this.core.replaceHTML(this.source.value);
+    this.fillSource();
+    if (removed.length) this.showNotice(format(this.messages.removed, removed.join(', ')));
+  }
+
+  private showError(error: unknown): void {
+    if (error instanceof EditorError) this.showNotice(format(this.messages[error.code], error.detail));
+    else this.showNotice(error instanceof Error ? error.message : String(error));
+  }
+
+  private showNotice(message: string): void {
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'oe-btn';
+    close.textContent = this.messages.close;
+    close.onclick = () => (this.notice.hidden = true);
+    this.notice.replaceChildren(message, close);
+    this.notice.hidden = false;
+  }
+}
+
+/** 호스트 페이지가 덮어쓸 수 있도록 head의 맨 앞에 한 번만 넣는다. */
+function injectStyle(nonce?: string): void {
+  if (document.querySelector('style[data-office-editor]')) return;
+  const style = document.createElement('style');
+  style.setAttribute('data-office-editor', '');
+  if (nonce) style.nonce = nonce;
+  style.textContent = css;
+  document.head.prepend(style);
+}
