@@ -8,6 +8,7 @@ import { TextStyleKit } from '@tiptap/extension-text-style';
 import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { Cell, CellCommands, HeaderCell } from './cells';
+import { Caption } from './caption';
 import { OfficeFormatting } from './formatting';
 import { Search } from './search';
 import { safeCss } from './safe-css';
@@ -122,12 +123,13 @@ const OfficeImage = Image.extend({
 
 export interface ExtensionOptions {
   placeholder?: string;
+  captionPlaceholder?: string;
   author?: string;
   /** 공동 편집 확장. 있으면 실행 취소도 이 확장이 맡는다. */
   collaboration?: Extensions;
 }
 
-export function createExtensions({ placeholder = '', author = '', collaboration }: ExtensionOptions = {}): Extensions {
+export function createExtensions({ placeholder = '', captionPlaceholder = '', author = '', collaboration }: ExtensionOptions = {}): Extensions {
   const extensions: Extensions = [
     StarterKit.configure({
       ...(collaboration ? { undoRedo: false } : {}),
@@ -139,11 +141,12 @@ export function createExtensions({ placeholder = '', author = '', collaboration 
     Superscript,
     Subscript,
     TextStyleKit.configure({ lineHeight: false }),
+    Caption, // 캡션을 직접 정렬한 값이 이기도록 TextAlign보다 앞에 둔다
     TextAlign.configure({ types: ['paragraph', 'heading'] }),
     BlockLineHeight,
     LetterSpacing,
     OfficeFormatting,
-    Placeholder.configure({ placeholder }),
+    Placeholder.configure({ placeholder: ({ node }) => (node.attrs.caption ? captionPlaceholder : placeholder) }),
     Table.configure({ resizable: true, cellMinWidth: 32, HTMLAttributes: { style: 'border-collapse: collapse' } }),
     TableRow,
     Cell,

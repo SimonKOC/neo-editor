@@ -1,7 +1,7 @@
 import {
   AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, Baseline, Bold, CodeXml, FilePenLine,
   Grid2x2, Grid2x2X, Highlighter, Image, Italic, Link, List, ListIndentDecrease, ListIndentIncrease, ListOrdered, Maximize, Minus, Omega,
-  PaintBucket, Printer, Redo2, RemoveFormatting, Search, Strikethrough, Subscript, Superscript, Table, TableCellsMerge, TableCellsSplit,
+  PaintBucket, Paintbrush, Printer, Redo2, RemoveFormatting, Search, Strikethrough, Subscript, Superscript, Table, TableCellsMerge, TableCellsSplit,
   TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart, TextQuote, Underline, Undo2,
 } from 'lucide';
 
@@ -18,7 +18,8 @@ const colBefore = path('M12 4v16h9V4z', 'M12 12h9', 'M2 12h6M5 9v6');
 export const ICONS = {
   undo: Undo2, redo: Redo2,
   bold: Bold, italic: Italic, underline: Underline, strike: Strikethrough, superscript: Superscript, subscript: Subscript,
-  color: Baseline, background: Highlighter, clear: RemoveFormatting,
+  color: Baseline, background: Highlighter, clear: RemoveFormatting, copyFormat: Paintbrush,
+  caption: path('M4 3h16v11H4z', 'm7 11 3.5-4 2.5 3 1.5-1.5L17 11', 'M5 18h14M8 21.5h8'),
   alignLeft: TextAlignStart, alignCenter: TextAlignCenter, alignRight: TextAlignEnd, alignJustify: TextAlignJustify,
   lineHeight: path('M11 6h10M11 12h10M11 18h10', 'M5 4v16M2.5 6.5 5 4l2.5 2.5M2.5 17.5 5 20l2.5-2.5'),
   letterSpacing: path('m7 13 5-10 5 10M9 9.5h6', 'M3 19h18M5.5 16.5 3 19l2.5 2.5M18.5 16.5 21 19l-2.5 2.5'),
@@ -33,6 +34,7 @@ export const ICONS = {
   colDelete: path('M7 3h10v18H7z', CROSS),
   merge: TableCellsMerge, split: TableCellsSplit,
   headerRow: [['rect', { x: 3, y: 3, width: 18, height: 18, rx: 2 }], ['path', { d: 'M3 3h18v6H3z', fill: 'currentColor' }], ['path', { d: 'M3 15h18M12 9v12' }]],
+  tableStyle: [['path', { d: 'M3 4h18v5H3z', fill: 'currentColor', 'fill-opacity': 0.35 }], ['path', { d: 'M3 4h18v16H3zM3 9h18M3 14.5h18M10 9v11' }]],
   cellColor: PaintBucket, border: Grid2x2, tableDelete: Grid2x2X,
   valignTop: AlignVerticalJustifyStart, valignMiddle: AlignVerticalJustifyCenter, valignBottom: AlignVerticalJustifyEnd,
 } satisfies Record<string, Icon>;

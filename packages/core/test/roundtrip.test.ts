@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { EditorCore, formatSource } from '../src';
+import { TABLE_STYLES, EditorCore, formatSource } from '../src';
 
 const editors: EditorCore[] = [];
 function open(html = '') {
@@ -298,6 +298,20 @@ describe('셀 테두리', () => {
     expectStable(editor.getHTML());
   });
 
+  it('표 스타일을 표 전체에 입히고 기본으로 되돌린다', () => {
+    const editor = open();
+    editor.insertTable(4, 2);
+    const plain = editor.getHTML();
+    editor.engine.commands.setTableStyle(TABLE_STYLES.striped);
+    const html = expectStable(editor.getHTML());
+    expect(html.match(/background-color/g)).toHaveLength(4); // 첫 행과 셋째 행
+    editor.engine.commands.setTableStyle(TABLE_STYLES.lines);
+    expect(cellBorders(editor)[0]).toEqual({ top: '2px solid #404040', right: 'none', bottom: '1px solid #404040', left: 'none' });
+    expectStable(editor.getHTML());
+    editor.engine.commands.setTableStyle(TABLE_STYLES.plain);
+    expect(editor.getHTML()).toBe(plain);
+  });
+
   it('병합된 셀과 세로 정렬을 유지한다', () => {
     const editor = open();
     editor.insertTable(3, 3);
@@ -309,6 +323,50 @@ describe('셀 테두리', () => {
     const borders = cellBorders(editor);
     expect(borders.filter((b) => b?.left === '2px solid #ff0000')).toHaveLength(3); // 병합 셀과 오른쪽 두 셀
     expect(expectStable(editor.getHTML())).toContain('vertical-align: middle');
+  });
+});
+
+describe('이미지 캡션', () => {
+  const image = '<img src="https://example.com/a.png" data-align="center"><p>끝</p>';
+  it('이미지 아래에 한 번만 넣고, 정렬을 따라가며, Enter 뒤에는 보통 문단이 된다', () => {
+    const editor = open(image);
+    const run = () => editor.engine.commands;
+    run().setNodeSelection(0);
+    expect(run().insertCaption()).toBe(true);
+    run().insertContent('설명');
+    expect(expectStable(editor.getHTML())).toContain('<p data-caption="center"');
+    run().setNodeSelection(0);
+    run().insertCaption();
+    expect(editor.getHTML().match(/data-caption/g)).toHaveLength(1);
+    run().setNodeSelection(0);
+    run().setImageAlign('right');
+    expect(expectStable(editor.getHTML())).toMatch(/data-align="right".*data-caption="right"[^>]*text-align: right/);
+    run().insertCaption();
+    run().splitBlock();
+    expect(editor.getHTML().match(/data-caption/g)).toHaveLength(1);
+    run().setTextSelection(3);
+    expect(run().insertCaption()).toBe(false);
+  });
+});
+
+describe('서식 복사', () => {
+  it('글자 서식만, 문단 전체를 고르면 문단 서식까지 입히고 링크는 건드리지 않는다', () => {
+    const editor = open('<h2 style="text-align: center;"><strong>제목</strong></h2><p><em>가나</em> <a href="https://example.com">다라</a></p>');
+    const run = () => editor.engine.commands;
+    run().setTextSelection({ from: 1, to: 3 });
+    const format = editor.copyFormat();
+    run().setTextSelection({ from: 5, to: 6 });
+    editor.applyFormat(format);
+    expect(editor.getHTML()).toContain('<p><strong>가</strong><em>나</em> <a');
+    run().setTextSelection({ from: 5, to: 10 });
+    editor.applyFormat(format);
+    expect(editor.getHTML()).toMatch(/<h2 style="text-align: center;"><strong>가나 <\/strong><a [^>]*><strong>다라<\/strong><\/a><\/h2>/);
+    run().undo();
+    expect(editor.getHTML()).toContain('<em>나</em>');
+    // 커서만 있으면 그 낱말에 입힌다
+    run().setTextSelection(9);
+    editor.applyFormat(format);
+    expect(editor.getHTML()).toContain('<strong>다라</strong>');
   });
 });
 

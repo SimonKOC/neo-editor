@@ -1,4 +1,4 @@
-import type { BorderLine, BorderMode, EditorCore } from '@neo-editor/core';
+import { TABLE_STYLES, type BorderLine, type BorderMode, type CopiedFormat, type EditorCore, type TableStyle } from '@neo-editor/core';
 import { format, type Messages } from './i18n';
 import { drawIcon, ICONS, type Icon } from './icons';
 
@@ -25,18 +25,18 @@ const SIZES = ['10px', '12px', '13px', '14px', '15px', '16px', '18px', '20px', '
 const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 
 const ITEMS = [
-  'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'clear',
+  'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'letterSpacing', 'bulletList', 'orderedList', 'outdent', 'indent',
-  'quote', 'hr', 'link', 'image', 'table', 'symbol', 'find', 'track', 'print', 'fullscreen', 'source',
+  'quote', 'hr', 'link', 'image', 'caption', 'table', 'symbol', 'find', 'track', 'print', 'fullscreen', 'source',
 ] as const;
 type ItemName = (typeof ITEMS)[number];
 export type ToolbarItem = ItemName | '|' | `custom:${string}`;
 
 export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', '|', 'block', 'font', 'size', '|',
-  'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'clear', '|',
+  'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear', '|',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'letterSpacing', '|',
-  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'table', 'symbol', '|', 'find', 'track', 'print', 'fullscreen',
+  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'caption', 'table', 'symbol', '|', 'find', 'track', 'print', 'fullscreen',
 ];
 
 const SYMBOLS = [
@@ -173,12 +173,13 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
 
   const chain = () => engine.chain().focus();
   const align = (value: 'left' | 'center' | 'right' | 'justify') => () => {
-    if (engine.isActive('image')) chain().updateAttributes('image', { align: value === 'center' || value === 'right' ? value : null }).run();
+    if (engine.isActive('image')) chain().setImageAlign(value === 'justify' ? 'left' : value).run();
     else chain().setTextAlign(value).run();
   };
   const isAligned = (value: string) => () =>
     engine.isActive('image') ? engine.getAttributes('image').align === value : engine.isActive({ textAlign: value });
 
+  const inCaption = () => !!engine.getAttributes('paragraph').caption;
   const mark = (name: string) => ({ active: () => engine.isActive(name) });
 
   const builders: Record<ItemName, () => HTMLElement> = {
@@ -258,6 +259,15 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     hr: () => button(ICONS.hr, t.hr, () => chain().setHorizontalRule().run()),
     link: linkPicker,
     image: imageButton,
+    caption: () =>
+      button(
+        ICONS.caption,
+        t.caption,
+        // 캡션 안에서 다시 누르면 보통 문단이 된다.
+        () => (inCaption() ? chain().updateAttributes('paragraph', { caption: null }) : chain().insertCaption()).run(),
+        { active: inCaption, enabled: () => inCaption() || engine.can().insertCaption() },
+      ),
+    copyFormat: formatPainter,
     table: tablePicker,
     symbol: symbolPicker,
     find: () => button(ICONS.find, t.find, actions.openFind),
@@ -300,6 +310,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     button(ICONS.merge, t.merge, () => chain().mergeCells().run(), { enabled: () => engine.can().mergeCells() }),
     button(ICONS.split, t.split, () => chain().splitCell().run(), { enabled: () => engine.can().splitCell() }),
     button(ICONS.headerRow, t.headerRow, () => chain().toggleHeaderRow().run()),
+    tableStylePicker(),
     colorPicker(ICONS.cellColor, t.cellColor, {
       initial: '#dbe9f9',
       recommended: RECOMMENDED,
@@ -329,6 +340,88 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     svg?.classList.add('oe-icon');
     svg?.setAttribute('aria-hidden', 'true');
     return el;
+  }
+
+  /** 누른 뒤 본문에서 글자를 선택하면 서식을 입힌다. 키보드로는 글자를 선택하고 버튼을 한 번 더 누른다. */
+  function formatPainter() {
+    const { dom } = engine.view;
+    let format: CopiedFormat | null = null;
+    let keep = false;
+    let source = engine.state.selection;
+    let pressed = false;
+    const set = (next: CopiedFormat | null, keepUsing = false) => {
+      format = next;
+      keep = keepUsing;
+      source = engine.state.selection;
+      element.closest('.oe-root')?.classList.toggle('oe-painting', !!next);
+      refresh();
+    };
+    const apply = () => {
+      if (!format || engine.isDestroyed || !engine.isEditable) return;
+      if (core.applyFormat(format) && !keep) set(null);
+    };
+    const el = button(
+      ICONS.copyFormat,
+      t.copyFormat,
+      () => {
+        if (!format) set(core.copyFormat());
+        else if (!engine.state.selection.empty && !engine.state.selection.eq(source)) apply();
+        else set(null);
+        core.focus();
+      },
+      { active: () => !!format, enabled: () => !!format || !engine.isActive('image') },
+    );
+    el.ondblclick = () => set(core.copyFormat(), true);
+    const onMouseDown = (event: MouseEvent) => (pressed = !!format && event.button === 0 && dom.contains(event.target as Node));
+    const onMouseUp = () => {
+      // 편집기가 새 선택을 읽은 뒤에 입힌다.
+      if (pressed) setTimeout(apply, 30);
+      pressed = false;
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && format) set(null);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('mouseup', onMouseUp);
+    document.addEventListener('keydown', onKeyDown);
+    cleanups.push(() => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('mouseup', onMouseUp);
+      document.removeEventListener('keydown', onKeyDown);
+    });
+    return el;
+  }
+
+  function tableStylePicker() {
+    return popup(ICONS.tableStyle, t.tableStyle, (panel, close) => {
+      const list = document.createElement('div');
+      list.className = 'oe-table-styles';
+      const names = t.tableStyleNames.split(',');
+      Object.values<TableStyle>(TABLE_STYLES).forEach((style, i) => {
+        const el = gridButton('', names[i], () => {
+          close();
+          chain().setTableStyle(style).run();
+        });
+        const sample = document.createElement('span');
+        sample.className = 'oe-table-sample';
+        for (let cell = 0; cell < 12; cell++) {
+          const box = document.createElement('i');
+          const row = Math.floor(cell / 3);
+          box.style.backgroundColor = (row === 0 ? style.header : row === 2 ? style.band : '') ?? '';
+          box.style.borderColor = style.line;
+          if (style.rule) {
+            box.style.borderLeftStyle = box.style.borderRightStyle = 'none';
+            if (row === 0) box.style.borderTopColor = box.style.borderBottomColor = style.rule;
+            if (row === 1) box.style.borderTopColor = style.rule;
+            if (row === 3) box.style.borderBottomColor = style.rule;
+          }
+          sample.append(box);
+        }
+        el.append(sample, names[i]);
+        list.append(el);
+      });
+      panel.append(list);
+    });
   }
 
   function linkPicker() {

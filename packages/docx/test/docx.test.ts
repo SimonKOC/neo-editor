@@ -72,3 +72,12 @@ it('옮기지 못한 항목을 세고, 읽을 수 없는 파일은 이유를 알
   await expect(importDocx(strToU8('PK 깨진 파일'))).rejects.toBeInstanceOf(DocxError);
   await expect(importDocx(docx('<w:p>').slice())).rejects.toMatchObject({ code: 'broken' });
 });
+
+it('이미지 캡션의 글자 크기, 색, 정렬을 Word로 옮긴다', async () => {
+  const blob = await exportDocx('<p data-caption="center" style="font-size: 13px; color: #5f6670; text-align: center;">그림 1</p>');
+  const xml = strFromU8(unzipSync(await bytes(blob))['word/document.xml']);
+  expect(xml).toMatch(/<w:jc w:val="center"\/>/);
+  expect(xml).toMatch(/<w:color w:val="5F6670"\/>/i);
+  expect(xml).toMatch(/<w:sz w:val="(19|20)"\/>/);
+  expect(xml).toContain('그림 1');
+});

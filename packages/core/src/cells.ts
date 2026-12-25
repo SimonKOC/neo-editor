@@ -12,6 +12,25 @@ export interface BorderLine {
   style: 'solid' | 'dashed' | 'dotted';
   color: string;
 }
+/** 표 전체에 입히는 모양. 글자색은 바꾸지 않는다. */
+export interface TableStyle {
+  /** 선 색 */
+  line: string;
+  /** 첫 행의 배경 */
+  header?: string;
+  /** 한 행씩 건너 칠하는 배경 */
+  band?: string;
+  /** 있으면 가로선만 긋고, 표의 위아래와 첫 행 아래에 이 색을 쓴다. */
+  rule?: string;
+}
+export const TABLE_STYLES = {
+  plain: { line: '#bfbfbf' },
+  blue: { line: '#9fc5f0', header: '#dbe9f9' },
+  green: { line: '#a5dfc6', header: '#dcf3ea' },
+  orange: { line: '#f9cb9c', header: '#fdebd9' },
+  striped: { line: '#c9ced6', header: '#e3e6ea', band: '#f5f6f8' },
+  lines: { line: '#d9d9d9', rule: '#404040' },
+} satisfies Record<string, TableStyle>;
 type Side = 'top' | 'right' | 'bottom' | 'left';
 type Borders = Record<Side, string>;
 
@@ -20,6 +39,8 @@ declare module '@tiptap/core' {
     officeCells: {
       /** 선택한 셀(없으면 현재 셀)의 테두리를 바꾼다. */
       setCellBorders: (mode: BorderMode, line?: BorderLine) => ReturnType;
+      /** 표 전체의 배경과 테두리를 바꾼다. */
+      setTableStyle: (style: TableStyle) => ReturnType;
     };
   }
 }
@@ -193,6 +214,23 @@ export const CellCommands = Extension.create({
       addRowAfter: insertCommand('row', 'after'),
       addColumnBefore: insertCommand('column', 'before'),
       addColumnAfter: insertCommand('column', 'after'),
+      setTableStyle:
+        ({ line, header, band, rule }) =>
+        ({ state, tr, dispatch }) => {
+          if (!isInTable(state)) return false;
+          if (!dispatch) return true;
+          const { map, table, tableStart } = selectedRect(state);
+          for (const pos of new Set(map.map)) {
+            const cell = map.findCell(pos);
+            const horizontal = (at: number) =>
+              rule && (at === 0 || at === map.height) ? `2px solid ${rule}` : `1px solid ${rule && at === 1 ? rule : line}`;
+            const vertical = rule ? 'none' : `1px solid ${line}`;
+            const borders = normalize({ top: horizontal(cell.top), right: vertical, bottom: horizontal(cell.bottom), left: vertical });
+            const backgroundColor = (cell.top === 0 ? header : cell.top % 2 === 0 ? band : null) ?? null;
+            tr.setNodeMarkup(tableStart + pos, null, { ...table.nodeAt(pos)!.attrs, borders, backgroundColor });
+          }
+          return true;
+        },
       setCellBorders:
         (mode, line = { width: 1, style: 'solid', color: '#bfbfbf' }) =>
         ({ state, tr, dispatch }) => {

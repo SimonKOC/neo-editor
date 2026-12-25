@@ -1,3 +1,4 @@
+import { applyFormat, copyFormat, type CopiedFormat } from './copy-format';
 import { Editor, type Extensions } from '@tiptap/core';
 import { DOMParser as SchemaParser, DOMSerializer } from '@tiptap/pm/model';
 import { EditorState, TextSelection } from '@tiptap/pm/state';
@@ -11,7 +12,8 @@ import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from 
 
 export { formatSource } from './html';
 export { sanitizeHTML } from './sanitize';
-export type { BorderLine, BorderMode } from './cells';
+export { TABLE_STYLES, type BorderLine, type BorderMode, type TableStyle } from './cells';
+export type { CopiedFormat } from './copy-format';
 export type { SearchStatus } from './search';
 export type { TrackedChange } from './track';
 export type { Editor } from '@tiptap/core';
@@ -20,6 +22,8 @@ export interface EditorCoreOptions {
   content?: string;
   readOnly?: boolean;
   placeholder?: string;
+  /** 빈 이미지 캡션에 보여줄 안내 문구 */
+  captionPlaceholder?: string;
   /** 변경 기록에 남길 이름. enabled면 처음부터 변경을 추적한다. */
   trackChanges?: { author: string; enabled?: boolean };
   /** @neo-editor/collab의 createCollaboration() 결과. 이때 content는 쓰지 않는다. */
@@ -68,6 +72,7 @@ export class EditorCore {
       injectNonce: options.nonce,
       extensions: createExtensions({
         placeholder: options.placeholder,
+        captionPlaceholder: options.captionPlaceholder,
         author: options.trackChanges?.author,
         collaboration: options.collaboration?.extensions,
       }),
@@ -244,6 +249,18 @@ export class EditorCore {
         return true;
       })
       .run();
+  }
+
+  /** 선택한 곳의 서식을 읽는다. applyFormat()으로 다른 곳에 입힌다. */
+  copyFormat(): CopiedFormat {
+    return copyFormat(this.engine.state);
+  }
+
+  /** 선택한 글자에 서식을 입힌다. 선택이 없으면 커서가 있는 낱말에 입힌다. */
+  applyFormat(format: CopiedFormat): boolean {
+    const tr = applyFormat(this.engine.state, format);
+    if (tr?.docChanged) this.engine.view.dispatch(tr);
+    return !!tr;
   }
 
   /** 표가 놓인 자리의 너비 */

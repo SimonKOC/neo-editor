@@ -47,8 +47,8 @@ corepack pnpm dev
 
 ## 지금 되는 것
 
-- **서식:** 글꼴, 크기, 굵게/기울임/밑줄/취소선, 글자색/배경색, 제목, 정렬, 줄간격, 들여쓰기, 목록, 인용, 링크
-- **표:** 삽입, 행/열 추가·삭제, 셀 병합·분할, 열 너비 조절, 셀 배경색, 테두리, 세로 정렬
+- **서식:** 글꼴, 크기, 굵게/기울임/밑줄/취소선, 글자색/배경색, 서식 복사, 제목, 정렬, 줄간격, 들여쓰기, 목록, 인용, 링크
+- **표:** 삽입, 행/열 추가·삭제, 셀 병합·분할, 열 너비 조절, 셀 배경색, 테두리, 세로 정렬, 표 스타일
 - **이미지:** 파일 선택, 붙여넣기, 드래그, 크기 조절, 정렬
 - **편집:** 실행 취소, 찾기/바꾸기, 특수문자
 - **HTML:** 소스 보기와 편집, 위험하거나 지원하지 않는 태그 정리
@@ -96,13 +96,14 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 | `readOnly` | `false` | 읽기 전용 |
 | `uploadImage` | 없음 | `async (file) => ({ url })`. 없으면 base64로 문서에 넣음 |
 | `tabs` | `true` | 아래쪽의 편집/HTML/미리보기 탭 |
+| `autosave` | 없음 | `{ key }`. 작성 중인 글을 브라우저에 임시 저장. 아래 [임시 저장](#임시-저장) 참고 |
 | `characterCount` | `false` | 아래쪽에 글자 수 표시 |
 | `trackChanges` | 없음 | `{ author, enabled }`. 변경 기록에 남길 이름과 처음부터 켤지 여부 |
 | `customTools` | 없음 | 직접 만든 버튼. `{ save: { label, icon, run: (editor) => {} } }`로 정의하고 `toolbar`에 `'custom:save'`로 넣음. `icon`은 `<svg>` 문자열이며 생략하면 `label`을 글자로 표시 |
 | `collaboration` | 없음 | 공동 편집 연결. 아래 [공동 편집](#공동-편집) 참고 |
 | `nonce` | 없음 | CSP를 쓰는 페이지의 스타일 nonce |
 
-도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `table` `symbol` `find` `track` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
+도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `caption` `table` `symbol` `find` `track` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
 
 ### 메서드
 
@@ -116,10 +117,27 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 | `on(event, handler)` | `change`, `selection`, `focus`, `blur`. 반환된 함수를 부르면 해제. `change`는 사용자가 편집했을 때만 발생 |
 | `setView('edit')`, `getView()` | 화면 전환. `'edit'`, `'source'`, `'preview'` |
 | `print()` | 인쇄 창 열기 |
+| `clearDraft(savedHTML)` | 서버에 저장한 뒤 임시 저장한 글 지우기 |
 | `core.getChanges()`, `core.acceptChange(id)`, `core.rejectChange(id)`, `core.setTracking(true)` | 변경 추적. `id`를 생략하면 모든 변경에 적용 |
 | `exportEmail()` | `Promise<{ html, text, attachments, warnings }>` |
 | `NeoEditor.toEml(mail, { subject })` | `exportEmail()` 결과를 `.eml` 문자열로 변환 |
 | `destroy()` | 편집기를 없애고 `textarea`를 원래대로 되돌림 |
+
+### 임시 저장
+
+```js
+const editor = NeoEditor.create('#editor', { autosave: { key: `${userId}:post-15` } });
+
+const html = editor.getHTML();
+await saveToServer(html);
+await editor.clearDraft(html); // 저장하는 동안 더 쓴 내용은 계속 보관
+```
+
+입력을 멈추고 1.5초 뒤와 페이지를 떠날 때 저장합니다. 같은 `key`로 다시 열면 `복구`와 `삭제`를 고르는 줄이 나타납니다. 문서 내용과 같으면 묻지 않습니다.
+
+- `key`는 사용자와 문서마다 다르게 정하세요. 같으면 다른 글이 복구될 수 있습니다.
+- 글은 서버가 아니라 이 브라우저(IndexedDB, localStorage)에만 남습니다. 여러 사람이 쓰는 컴퓨터라면 로그아웃할 때 지우거나 쓰지 마세요.
+- `delay`(ms)와 `maxAgeDays`(기본 7일)로 저장 간격과 보관 기간을 바꿉니다. 공동 편집에서는 동작하지 않습니다.
 
 ### 저장한 HTML 보여주기
 

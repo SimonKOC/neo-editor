@@ -5,6 +5,7 @@ const LOST = { images: '그림', shapes: '도형', notes: '각주', equations: '
 const editor = NeoEditor.create('#editor', {
   toolbar: [...NeoEditor.defaultToolbar, '|', 'custom:openDocx', 'custom:saveDocx'],
   characterCount: true,
+  autosave: { key: 'demo' },
   trackChanges: { author: '데모 사용자' },
   customTools: {
     openDocx: {

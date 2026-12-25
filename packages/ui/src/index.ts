@@ -8,6 +8,7 @@ import {
 } from '@neo-editor/core';
 import { toEmail, toEml, type EmailContent } from '@neo-editor/email';
 import { cleanOfficeHTML } from '@neo-editor/paste';
+import { DraftKeeper, type AutosaveOptions, type Draft } from './drafts';
 import { createFindBar } from './find';
 import { format, MESSAGES, type Language, type Messages } from './i18n';
 import contentCss from './content.css?inline';
@@ -19,8 +20,9 @@ export { bindValue } from './binding';
 export type { EmailContent } from '@neo-editor/email';
 export type { EditorEvent, SetHTMLResult, TrackedChange } from '@neo-editor/core';
 export type { ToolbarItem } from './toolbar';
+export type { AutosaveOptions } from './drafts';
 
-export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 'transformPaste'> {
+export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 'transformPaste' | 'captionPlaceholder'> {
   language?: Language;
   /** 보여줄 도구와 순서. '|'는 구분선, false는 툴바 없음 */
   toolbar?: ToolbarItem[] | false;
@@ -28,6 +30,8 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   tabs?: boolean;
   /** 아래쪽에 글자 수를 보여준다. */
   characterCount?: boolean;
+  /** 작성 중인 글을 이 브라우저에 임시 저장하고, 다시 열면 복구를 제안한다. 공동 편집에서는 쓰지 않는다. */
+  autosave?: AutosaveOptions;
   /** toolbar에서 'custom:이름'으로 넣을 버튼 */
   customTools?: Record<string, CustomTool>;
   /** 본문 높이. 숫자는 px. 생략하면 내용에 맞춰 늘어난다. */
@@ -54,6 +58,10 @@ export class NeoEditor {
   private readonly root = document.createElement('div');
   private readonly source = document.createElement('textarea');
   private readonly notice = document.createElement('div');
+  private readonly draftBar = document.createElement('div');
+  private readonly saved = document.createElement('div');
+  private readonly drafts?: DraftKeeper;
+  private hasDraft = false;
   private readonly toolbar: ReturnType<typeof createToolbar>;
   private readonly findBar: ReturnType<typeof createFindBar>;
   private readonly releaseField: () => void;
@@ -75,7 +83,7 @@ export class NeoEditor {
   }
 
   private constructor(element: HTMLElement, options: NeoEditorOptions) {
-    const { language = 'ko', tabs = true, height, customTools = {}, characterCount = false, ...rest } = options;
+    const { language = 'ko', tabs = true, height, customTools = {}, characterCount = false, autosave, ...rest } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
     const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], ...coreOptions } = rest;
     this.nonce = options.nonce;
@@ -103,6 +111,7 @@ export class NeoEditor {
     const field = element instanceof HTMLTextAreaElement ? element : null;
     this.core = new EditorCore(area, {
       ...coreOptions,
+      captionPlaceholder: this.messages.captionPlaceholder,
       content: options.content ?? field?.value,
       onError: (error) => this.showError(error),
       transformPaste: (html, rtf) => {
@@ -133,14 +142,20 @@ export class NeoEditor {
       throw error;
     }
     this.toolbar.element.hidden = toolbar === false || this.core.isReadOnly();
-    this.root.append(this.toolbar.element, this.findBar.element, this.notice, area, this.source, this.preview);
+    this.root.append(this.toolbar.element, this.findBar.element, this.draftBar, this.notice, area, this.source, this.preview);
     this.createTabs();
     this.tabs.hidden = !tabs || this.core.isReadOnly();
     this.hasTabs = tabs;
-    if (tabs || characterCount) {
+    this.draftBar.className = 'oe-draft';
+    this.draftBar.setAttribute('role', 'status');
+    this.draftBar.hidden = true;
+    const keepDrafts = autosave && !options.collaboration;
+    if (tabs || characterCount || keepDrafts) {
       const footer = document.createElement('div');
       footer.className = 'oe-footer';
       footer.append(this.tabs);
+      this.saved.className = 'oe-saved';
+      if (keepDrafts) footer.append(this.saved);
       if (characterCount) footer.append(this.createCounter());
       this.root.append(footer);
     }
@@ -160,6 +175,20 @@ export class NeoEditor {
       });
     }
 
+    if (keepDrafts) {
+      const drafts = new DraftKeeper(autosave, {
+        // 소스를 고치는 중이면 소스를 다시 정리하지 않고 그대로 보관한다.
+        read: () => (this.sourceBefore !== null && this.source.value !== this.sourceBefore ? this.source.value : this.core.getHTML()),
+        onSaved: (at) => {
+          const time = at && new Date(at).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' });
+          this.saved.textContent = time ? format(this.messages.draftSaved, time) : this.messages.draftFailed;
+        },
+        onOffer: (draft) => this.offerDraft(draft, language),
+      });
+      this.drafts = drafts;
+      this.core.on('change', () => drafts.touch());
+      this.source.addEventListener('input', () => drafts.touch());
+    }
     this.releaseField = field ? this.replaceField(field) : () => {};
     if (field) field.after(this.root);
     else element.append(this.root);
@@ -181,7 +210,17 @@ export class NeoEditor {
     this.findBar.refresh();
     if (this.view === 'source') this.fillSource();
     if (this.view === 'preview') this.preview.srcdoc = this.getPreviewHTML();
+    this.drafts?.loaded();
     return result;
+  }
+
+  /**
+   * 서버에 저장한 뒤 부르면 임시 저장한 글을 지운다.
+   * 저장한 HTML을 주면, 저장하는 동안 더 쓴 내용은 계속 보관한다.
+   */
+  async clearDraft(savedHTML?: string): Promise<void> {
+    this.saved.textContent = '';
+    await this.drafts?.clear(savedHTML);
   }
 
   getText(): string {
@@ -211,6 +250,7 @@ export class NeoEditor {
     this.core.setReadOnly(readOnly);
     this.toolbar.element.hidden = readOnly || !this.toolbar.hasItems;
     this.tabs.hidden = readOnly || !this.hasTabs;
+    this.draftBar.hidden = readOnly || !this.hasDraft;
   }
 
   /** 추적 중인 변경은 모두 적용한 상태로 바꾼다. */
@@ -287,6 +327,7 @@ export class NeoEditor {
   destroy(): void {
     if (this.destroyed) return;
     this.setFullscreen(false);
+    this.drafts?.destroy();
     this.releaseField();
     this.destroyed = true;
     this.toolbar.destroy();
@@ -380,6 +421,32 @@ export class NeoEditor {
     const title = document.title.replace(/[<>&]/g, '');
     const nonce = this.nonce ? ` nonce="${this.nonce.replace(/[^\w+/=-]/g, '')}"` : '';
     return `<!DOCTYPE html><html><head><meta charset="utf-8">${head}<title>${title}</title><style${nonce}>${contentCss}${css}</style></head><body><div class="oe-content">${this.getHTML({ changes: 'accept' })}</div></body></html>`;
+  }
+
+  private offerDraft(draft: Draft | null, language: Language): void {
+    this.hasDraft = !!draft;
+    this.draftBar.hidden = !draft || this.core.isReadOnly();
+    if (!draft) return this.draftBar.replaceChildren();
+    const text = document.createElement('span');
+    const time = new Date(draft.savedAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' });
+    text.textContent = format(this.messages.draftFound, time);
+    const add = (label: string, run: () => void) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'oe-btn';
+      el.textContent = label;
+      el.onclick = run;
+      return el;
+    };
+    this.draftBar.replaceChildren(
+      text,
+      add(this.messages.draftRestore, () => {
+        this.setView('edit');
+        const taken = this.drafts!.take();
+        if (taken) this.core.replaceHTML(taken.html); // 실행 취소로 되돌릴 수 있다
+      }),
+      add(this.messages.draftDiscard, () => this.drafts!.discard()),
+    );
   }
 
   private fillSource(): void {

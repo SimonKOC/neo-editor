@@ -109,7 +109,7 @@ class Writer {
       const tag = node.nodeName;
       if (tag === 'P') {
         await flush();
-        await paragraph([...el.childNodes], el);
+        await paragraph([...el.childNodes], el, {}, runStyle(el)); // 이미지 캡션은 문단에 글자 크기와 색이 있다
       } else if (HEADINGS[tag] || /^H[56]$/.test(tag)) {
         await flush();
         await paragraph([...el.childNodes], el, { heading: (HEADINGS[tag] ?? HEADINGS.H4).level });
