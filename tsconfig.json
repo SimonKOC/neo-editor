@@ -8,6 +8,7 @@
     "types": ["node", "vite/client"],
     "allowImportingTsExtensions": true,
     "strict": true,
+    "jsx": "react-jsx",
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "skipLibCheck": true,

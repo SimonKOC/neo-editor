@@ -9,7 +9,9 @@
       "@my-editor/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./content.css": "./dist/content.css",
+    "./office-editor.js": "./dist/office-editor.js"
   },
   "dependencies": {
     "@my-editor/core": "workspace:*",

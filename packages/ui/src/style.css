@@ -12,6 +12,7 @@
 .oe-group[inert] { opacity: 0.4; }
 .oe-btn, .oe-select { height: 28px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit; font: inherit; }
 .oe-btn { min-width: 28px; padding: 0 7px; cursor: pointer; white-space: nowrap; }
+.oe-btn[data-icon]::before { content: attr(data-icon); }
 .oe-btn:hover:not(:disabled) { background: #e4e8ee; }
 .oe-btn:disabled { opacity: 0.35; cursor: default; }
 .oe-btn[aria-pressed='true'] { background: #d3e3fb; border-color: #8db4ec; }
@@ -41,24 +42,11 @@
 .oe-root.oe-source-open .oe-source { display: block; }
 .oe-fixed .oe-area { height: var(--oe-height); overflow-y: auto; }
 .oe-fixed .oe-source { height: var(--oe-height); min-height: 0; }
-.oe-fixed .oe-content { min-height: 100%; }
+.oe-fixed .oe-area .oe-content { min-height: 100%; }
 
-.oe-content { min-height: 460px; padding: 24px 28px; outline: 0; overflow-x: auto; font-size: 15px; line-height: 1.6; }
-.oe-content p { margin: 0; }
+.oe-area .oe-content { min-height: 460px; padding: 24px 28px; outline: 0; }
 .oe-content > .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: #7b838d; pointer-events: none; }
-.oe-content h1, .oe-content h2, .oe-content h3, .oe-content h4 { margin: 16px 0 8px; line-height: 1.4; }
-.oe-content h1 { font-size: 28px; }
-.oe-content h2 { font-size: 22px; }
-.oe-content h3 { font-size: 18px; }
-.oe-content h4 { font-size: 16px; }
-.oe-content ul, .oe-content ol { margin: 0 0 0 28px; padding: 0; }
-.oe-content a { color: #0563c1; }
-.oe-content hr { border: 0; border-top: 1px solid #bfbfbf; margin: 12px 0; }
-.oe-content blockquote { margin: 8px 0; padding: 4px 0 4px 12px; border-left: 4px solid #c8cdd3; color: #555; }
-.oe-content pre { margin: 8px 0; padding: 10px; background: #f3f4f6; font: 14px/1.5 Consolas, monospace; white-space: pre-wrap; }
 .oe-content .tableWrapper { margin: 4px 0; overflow-x: auto; }
-.oe-content table { table-layout: fixed; }
-.oe-content td, .oe-content th { position: relative; overflow-wrap: anywhere; }
 .oe-content .selectedCell::after { content: ''; position: absolute; inset: 0; background: rgb(60 130 230 / 20%); pointer-events: none; }
 .oe-content .column-resize-handle { position: absolute; top: 0; right: -2px; bottom: 0; width: 4px; background: #3c82e6; pointer-events: none; }
 .oe-content.resize-cursor { cursor: col-resize; }

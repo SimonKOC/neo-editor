@@ -10,10 +10,12 @@ import { toEmail, toEml, type EmailContent } from '@my-editor/email';
 import { cleanOfficeHTML } from '@my-editor/paste';
 import { createFindBar } from './find';
 import { format, MESSAGES, type Language, type Messages } from './i18n';
+import contentCss from './content.css?inline';
 import css from './style.css?inline';
 import { createToolbar, DEFAULT_TOOLBAR, type ToolbarItem } from './toolbar';
 
 export { toEml } from '@my-editor/email';
+export { bindValue } from './binding';
 export type { EmailContent } from '@my-editor/email';
 export type { EditorEvent, SetHTMLResult } from '@my-editor/core';
 export type { ToolbarItem } from './toolbar';
@@ -96,6 +98,13 @@ export class OfficeEditor {
     }
     this.toolbar.element.hidden = toolbar === false || this.core.isReadOnly();
     this.root.append(this.toolbar.element, this.findBar.element, this.notice, area, this.source);
+    // 본문에서 Alt+F10으로 툴바에 간다. Tab은 표와 목록에서 쓰이기 때문이다.
+    this.root.addEventListener('keydown', (event) => {
+      if (event.altKey && event.key === 'F10') {
+        event.preventDefault();
+        this.toolbar.focus();
+      }
+    });
     if (toolbar && toolbar.includes('find')) {
       this.root.addEventListener('keydown', (event) => {
         if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
@@ -236,6 +245,6 @@ function injectStyle(nonce?: string): void {
   const style = document.createElement('style');
   style.setAttribute('data-office-editor', '');
   if (nonce) style.nonce = nonce;
-  style.textContent = css;
+  style.textContent = contentCss + css;
   document.head.prepend(style);
 }

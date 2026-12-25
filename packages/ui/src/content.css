@@ -1,0 +1,16 @@
+/* 저장한 HTML을 보여줄 때: <div class="oe-content">저장한 HTML</div> */
+.oe-content { overflow-x: auto; color: #1f2328; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 15px; line-height: 1.6; }
+.oe-content p { margin: 0; }
+.oe-content h1, .oe-content h2, .oe-content h3, .oe-content h4 { margin: 16px 0 8px; line-height: 1.4; }
+.oe-content h1 { font-size: 28px; }
+.oe-content h2 { font-size: 22px; }
+.oe-content h3 { font-size: 18px; }
+.oe-content h4 { font-size: 16px; }
+.oe-content ul, .oe-content ol { margin: 0 0 0 28px; padding: 0; }
+.oe-content a { color: #0563c1; }
+.oe-content hr { border: 0; border-top: 1px solid #bfbfbf; margin: 12px 0; }
+.oe-content blockquote { margin: 8px 0; padding: 4px 0 4px 12px; border-left: 4px solid #c8cdd3; color: #555; }
+.oe-content pre { margin: 8px 0; padding: 10px; background: #f3f4f6; font: 14px/1.5 Consolas, monospace; white-space: pre-wrap; }
+.oe-content table { table-layout: fixed; }
+.oe-content td, .oe-content th { position: relative; overflow-wrap: anywhere; }
+.oe-content img { max-width: 100%; }

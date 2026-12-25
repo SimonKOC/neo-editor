@@ -8,7 +8,7 @@ const ko = {
   alignLeft: '왼쪽 정렬', alignCenter: '가운데 정렬', alignRight: '오른쪽 정렬', alignJustify: '양쪽 정렬',
   left: '왼쪽', center: '가운데', right: '오른쪽', justify: '양쪽',
   lineHeight: '줄간격',
-  bulletList: '글머리 기호', bulletLabel: '• 목록', orderedList: '번호 목록', orderedLabel: '1. 목록',
+  bulletList: '글머리 목록', bulletLabel: '• 목록', orderedList: '번호 목록', orderedLabel: '1. 목록',
   indent: '들여쓰기 (Ctrl+])', indentLabel: '들여쓰기', outdent: '내어쓰기 (Ctrl+[)', outdentLabel: '내어쓰기',
   quote: '인용', hr: '구분선',
   link: '링크', linkPrompt: '링크 주소 (비우면 링크 해제)', image: '이미지 넣기', imageLabel: '이미지',

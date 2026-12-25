@@ -1,6 +1,6 @@
 /** 패키지마다 dist에 ESM과 타입 선언을, ui에는 <script>용 단일 파일도 만든다. */
 import { spawn } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
@@ -53,3 +53,4 @@ function run(command, args) {
 if (only !== 'script') await Promise.all(packages.map(buildPackage)).then(buildTypes);
 // ESM 빌드가 dist를 비우므로 단일 파일은 그다음에 만든다.
 await build({ root: join(root, 'packages/ui'), configFile: join(root, 'packages/ui/vite.config.ts'), logLevel: 'warn' });
+copyFileSync(join(root, 'packages/ui/src/content.css'), join(root, 'packages/ui/dist/content.css'));

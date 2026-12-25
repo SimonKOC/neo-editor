@@ -75,7 +75,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'oe-btn';
-    el.textContent = label;
+    if (title.includes(label)) el.textContent = label;
+    else el.dataset.icon = label; // 기호는 글자가 아니라 그림으로 다뤄, 버튼 이름은 title만 되게 한다
     el.title = title;
     el.setAttribute('aria-label', title);
     el.onmousedown = (event) => event.preventDefault(); // 본문 선택 유지
@@ -385,18 +386,54 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     tableRow.classList.toggle('oe-inactive', !engine.isActive('table'));
     tableRow.inert = !engine.isActive('table');
   };
-  const off = core.on('selection', refresh);
+  // 툴바 전체는 Tab 한 번으로 지나가고, 안에서는 화살표로 옮긴다 (WAI-ARIA toolbar 방식).
+  let tabStop: HTMLElement | null = null;
+  const stops = () =>
+    [...element.querySelectorAll<HTMLElement>('button, select, input:not([hidden])')].filter(
+      (el) => !el.closest('.oe-panel, [inert]') && !(el as HTMLButtonElement).disabled,
+    );
+  const setStop = (el: HTMLElement | undefined) => {
+    tabStop = el ?? null;
+    for (const item of element.querySelectorAll<HTMLElement>('button, select, input')) {
+      if (!item.closest('.oe-panel')) item.tabIndex = item === el ? 0 : -1;
+    }
+  };
+  element.addEventListener('focusin', (event) => {
+    const el = event.target as HTMLElement;
+    if (!el.closest('.oe-panel')) setStop(el);
+  });
+  element.addEventListener('keydown', (event) => {
+    const el = event.target as HTMLElement;
+    if (el.closest('.oe-panel') || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.key === 'Escape' && !element.querySelector('.oe-panel:not([hidden])')) return core.focus();
+    const list = stops();
+    const at = list.indexOf(el);
+    const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: list.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    list[(next + list.length) % list.length]?.focus();
+  });
+  const keepStop = () => {
+    if (!tabStop || (tabStop as HTMLButtonElement).disabled || tabStop.closest('[inert]')) setStop(stops()[0]);
+  };
+  const off = core.on('selection', () => {
+    refresh();
+    keepStop();
+  });
   refresh();
+  setStop(stops()[0]);
 
   return {
     element,
     hasItems: items.length > 0,
+    focus: () => (tabStop ?? stops()[0])?.focus(),
     setSourceMode(open: boolean) {
       element.classList.toggle('oe-source-mode', open);
       sourceButton?.setAttribute('aria-pressed', String(open));
       for (const el of element.querySelectorAll<HTMLElement>('.oe-group')) {
         if (!sourceButton || !el.contains(sourceButton)) el.inert = open;
       }
+      keepStop();
     },
     destroy() {
       off();
