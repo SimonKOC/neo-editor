@@ -35,6 +35,8 @@ export interface OfficeEditorOptions extends Omit<EditorCoreOptions, 'onError' |
 export interface CustomTool {
   label: string;
   title?: string;
+  /** `<svg>` 문자열. 넣으면 label 대신 보인다. 그대로 화면에 넣으므로 사용자 입력을 쓰지 않는다. */
+  icon?: string;
   run: (editor: OfficeEditor) => void;
 }
 

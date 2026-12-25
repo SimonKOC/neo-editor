@@ -20,5 +20,8 @@
   },
   "files": [
     "dist"
-  ]
+  ],
+  "devDependencies": {
+    "lucide": "^1.96.0"
+  }
 }

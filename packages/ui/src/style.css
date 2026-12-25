@@ -12,11 +12,19 @@
 .oe-group[inert] { opacity: 0.4; }
 .oe-btn, .oe-select { height: 28px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit; font: inherit; }
 .oe-btn { min-width: 28px; padding: 0 7px; cursor: pointer; white-space: nowrap; }
-.oe-btn[data-icon]::before { content: attr(data-icon); }
+.oe-icon { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.oe-toolbar .oe-btn { display: inline-flex; align-items: center; justify-content: center; }
+.oe-toolbar .oe-btn:has(> .oe-icon) { width: 30px; min-width: 30px; padding: 0; }
+.oe-toolbar .oe-btn.oe-has-panel, .oe-toolbar .oe-btn.oe-icon-select { width: 38px; }
+.oe-has-panel::after, .oe-icon-select::after { content: ''; margin-left: 3px; border: 3px solid transparent; border-top-color: currentColor; border-bottom: 0; }
+.oe-icon-select { position: relative; }
+.oe-root .oe-icon-select select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.oe-icon-select:hover { background: #e4e8ee; }
+.oe-icon-select.oe-chosen { background: #d3e3fb; border-color: #8db4ec; }
 .oe-btn:hover:not(:disabled) { background: #e4e8ee; }
 .oe-btn:disabled { opacity: 0.35; cursor: default; }
 .oe-btn[aria-pressed='true'] { background: #d3e3fb; border-color: #8db4ec; }
-.oe-btn:focus-visible, .oe-select:focus-visible, .oe-color:focus-within { outline: 2px solid #1a66c9; outline-offset: -1px; }
+.oe-btn:focus-visible, .oe-select:focus-visible, .oe-color:focus-within, .oe-icon-select:focus-within { outline: 2px solid #1a66c9; outline-offset: -1px; }
 .oe-select { background: #fff; border-color: #d0d5dc; padding: 0 4px; }
 .oe-color { position: relative; display: inline-flex; align-items: center; border-bottom: 3px solid var(--oe-color); }
 .oe-color input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }

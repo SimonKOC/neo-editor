@@ -10,6 +10,7 @@ const editor = OfficeEditor.create('#editor', {
   customTools: {
     openDocx: {
       label: 'Word 열기',
+      icon: '<svg viewBox="0 0 24 24"><path d="M14 3v5h5M6 3h8l5 5v13H6z"/><path d="M12.5 18v-6M10 14.5l2.5-2.5 2.5 2.5"/></svg>',
       run: () => {
         const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.docx' });
         input.onchange = async () => {
@@ -27,6 +28,7 @@ const editor = OfficeEditor.create('#editor', {
     },
     saveDocx: {
       label: 'Word 저장',
+      icon: '<svg viewBox="0 0 24 24"><path d="M14 3v5h5M6 3h8l5 5v13H6z"/><path d="M12.5 12v6M10 15.5l2.5 2.5 2.5-2.5"/></svg>',
       run: async () => save(await exportDocx(editor.getHTML({ changes: 'accept' })), 'my-editor.docx'),
     },
   },

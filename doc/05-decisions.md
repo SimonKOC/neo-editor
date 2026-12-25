@@ -35,6 +35,7 @@
 | 변경 추적은 `@handlewithcare/prosemirror-suggest-changes`(MIT) 0.1.8로 고정 | 직접 만들기에는 위험이 크다. 0.x라 바뀔 수 있어 버전을 고정했고, 작성자가 섞이는 문제는 `core/src/track.ts`에서 보완했다 |
 | 변경 ID에 작성자와 시각을 넣음 | 별도 저장소 없이 HTML만으로 기록이 유지된다. 누구나 HTML을 고칠 수 있으므로 증거로 쓸 수는 없다 |
 | 공동 편집 서버를 직접 구현 | `@y/websocket-server`는 인증이 없고 시험판 yjs 14를 요구한다 |
+| 툴바 아이콘은 Lucide(ISC) | 쓰는 것만 빌드에 포함하고 라이선스는 `THIRD-PARTY-LICENSES.txt`에 넣는다. 표의 행/열 아이콘은 직접 그렸다 |
 | PDF는 브라우저 인쇄 사용 | 한글 글꼴을 넣은 PDF 생성기는 크고 결과가 화면과 달라진다 |
 
 공동 편집으로 들어온 값은 HTML 필터를 거치지 않으므로, 화면에 그릴 때 스타일 값을 다시 확인한다 (`core/src/safe-css.ts`).

@@ -1,5 +1,6 @@
 import type { BorderLine, BorderMode, EditorCore } from '@my-editor/core';
 import { format, type Messages } from './i18n';
+import { drawIcon, ICONS, type Icon } from './icons';
 
 interface Actions {
   toggleSource: () => void;
@@ -8,7 +9,7 @@ interface Actions {
   print: () => void;
   toggleFullscreen: () => void;
   isFullscreen: () => boolean;
-  custom: Record<string, { label: string; title?: string; run: () => void }>;
+  custom: Record<string, { label: string; title?: string; icon?: string; run: () => void }>;
 }
 
 const FONTS: [string, string][] = [
@@ -78,12 +79,13 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     parent.append(el);
   }
 
-  function button(label: string, title: string, run: () => void, state: { active?: () => boolean; enabled?: () => boolean } = {}) {
+  /** 도구는 아이콘으로, 패널 안의 버튼은 글자로 보여준다. 이름(title)은 풍선 도움말과 화면 낭독기가 쓴다. */
+  function button(label: string | Icon, title: string, run: () => void, state: { active?: () => boolean; enabled?: () => boolean } = {}) {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'oe-btn';
-    if (title.includes(label)) el.textContent = label;
-    else el.dataset.icon = label; // 기호는 글자가 아니라 그림으로 다뤄, 버튼 이름은 title만 되게 한다
+    if (typeof label === 'string') el.textContent = label;
+    else el.append(drawIcon(label));
     el.title = title;
     el.setAttribute('aria-label', title);
     el.onmousedown = (event) => event.preventDefault(); // 본문 선택 유지
@@ -110,7 +112,22 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     return el;
   }
 
-  function color(label: string, title: string, initial: string, apply: (value: string) => void) {
+  /** 아이콘을 누르면 목록이 열린다. 투명한 select를 위에 겹쳐 키보드와 화면 낭독기에서는 일반 목록으로 동작한다. */
+  function iconSelect(icon: (value: string) => Icon, ...args: Parameters<typeof select>) {
+    const input = select(...args);
+    const el = document.createElement('span');
+    el.className = 'oe-btn oe-icon-select';
+    let shown: Icon | null = null;
+    updaters.push(() => {
+      const next = icon(input.value);
+      if (next !== shown) el.replaceChildren(drawIcon((shown = next)), input);
+      el.classList.toggle('oe-chosen', input.selectedIndex > 0);
+    });
+    el.append(input);
+    return el;
+  }
+
+  function color(label: string | Icon, title: string, initial: string, apply: (value: string) => void) {
     const el = document.createElement('label');
     el.className = 'oe-btn oe-color';
     el.title = title;
@@ -123,7 +140,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       el.style.setProperty('--oe-color', input.value);
       apply(input.value);
     };
-    el.append(label, input);
+    el.append(typeof label === 'string' ? label : drawIcon(label), input);
     return el;
   }
 
@@ -135,15 +152,11 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   const isAligned = (value: string) => () =>
     engine.isActive('image') ? engine.getAttributes('image').align === value : engine.isActive({ textAlign: value });
 
-  const styled = (el: HTMLElement, css: Partial<CSSStyleDeclaration>) => {
-    Object.assign(el.style, css);
-    return el;
-  };
   const mark = (name: string) => ({ active: () => engine.isActive(name) });
 
   const builders: Record<ItemName, () => HTMLElement> = {
-    undo: () => button('↶', t.undo, () => chain().undo().run(), { enabled: () => engine.can().undo() }),
-    redo: () => button('↷', t.redo, () => chain().redo().run(), { enabled: () => engine.can().redo() }),
+    undo: () => button(ICONS.undo, t.undo, () => chain().undo().run(), { enabled: () => engine.can().undo() }),
+    redo: () => button(ICONS.redo, t.redo, () => chain().redo().run(), { enabled: () => engine.can().redo() }),
     block: () =>
       select(
         t.block,
@@ -165,50 +178,50 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         (v) => (v ? chain().setFontSize(v).run() : chain().unsetFontSize().run()),
         () => engine.getAttributes('textStyle').fontSize ?? '',
       ),
-    bold: () => styled(button(t.letter, t.bold, () => chain().toggleBold().run(), mark('bold')), { fontWeight: '700' }),
-    italic: () => styled(button(t.letter, t.italic, () => chain().toggleItalic().run(), mark('italic')), { fontStyle: 'italic' }),
-    underline: () =>
-      styled(button(t.letter, t.underline, () => chain().toggleUnderline().run(), mark('underline')), { textDecoration: 'underline' }),
-    strike: () =>
-      styled(button(t.letter, t.strike, () => chain().toggleStrike().run(), mark('strike')), { textDecoration: 'line-through' }),
-    superscript: () => button('x²', t.superscript, () => chain().unsetSubscript().toggleSuperscript().run(), mark('superscript')),
-    subscript: () => button('x₂', t.subscript, () => chain().unsetSuperscript().toggleSubscript().run(), mark('subscript')),
-    color: () => color(t.color, t.color, '#c00000', (v) => chain().setColor(v).run()),
-    background: () => color(t.backgroundLabel, t.background, '#fff2a8', (v) => chain().setBackgroundColor(v).run()),
-    clear: () => button(t.clear, t.clear, () => chain().clearFormatting().run()),
-    alignLeft: () => button(t.left, t.alignLeft, align('left')),
-    alignCenter: () => button(t.center, t.alignCenter, align('center'), { active: isAligned('center') }),
-    alignRight: () => button(t.right, t.alignRight, align('right'), { active: isAligned('right') }),
-    alignJustify: () => button(t.justify, t.alignJustify, align('justify'), { active: isAligned('justify') }),
+    bold: () => button(ICONS.bold, t.bold, () => chain().toggleBold().run(), mark('bold')),
+    italic: () => button(ICONS.italic, t.italic, () => chain().toggleItalic().run(), mark('italic')),
+    underline: () => button(ICONS.underline, t.underline, () => chain().toggleUnderline().run(), mark('underline')),
+    strike: () => button(ICONS.strike, t.strike, () => chain().toggleStrike().run(), mark('strike')),
+    superscript: () => button(ICONS.superscript, t.superscript, () => chain().unsetSubscript().toggleSuperscript().run(), mark('superscript')),
+    subscript: () => button(ICONS.subscript, t.subscript, () => chain().unsetSuperscript().toggleSubscript().run(), mark('subscript')),
+    color: () => color(ICONS.color, t.color, '#c00000', (v) => chain().setColor(v).run()),
+    background: () => color(ICONS.background, t.background, '#fff2a8', (v) => chain().setBackgroundColor(v).run()),
+    clear: () => button(ICONS.clear, t.clear, () => chain().clearFormatting().run()),
+    alignLeft: () => button(ICONS.alignLeft, t.alignLeft, align('left')),
+    alignCenter: () => button(ICONS.alignCenter, t.alignCenter, align('center'), { active: isAligned('center') }),
+    alignRight: () => button(ICONS.alignRight, t.alignRight, align('right'), { active: isAligned('right') }),
+    alignJustify: () => button(ICONS.alignJustify, t.alignJustify, align('justify'), { active: isAligned('justify') }),
     lineHeight: () =>
-      select(
+      iconSelect(
+        () => ICONS.lineHeight,
         t.lineHeight,
-        [[t.lineHeight, ''], ...LINE_HEIGHTS.map((v): [string, string] => [v, v])],
+        [[t.defaultValue, ''], ...LINE_HEIGHTS.map((v): [string, string] => [v, v])],
         (v) => chain().setBlockLineHeight(v || null).run(),
         () => engine.getAttributes('heading').lineHeight ?? engine.getAttributes('paragraph').lineHeight ?? '',
       ),
     letterSpacing: () =>
-      select(
+      iconSelect(
+        () => ICONS.letterSpacing,
         t.letterSpacing,
-        [[t.letterSpacing, ''], ...['-1px', '-0.5px', '0.5px', '1px', '2px', '3px'].map((v): [string, string] => [v.replace(/^(?=\d)/, '+'), v])],
+        [[t.defaultValue, ''], ...['-1px', '-0.5px', '0.5px', '1px', '2px', '3px'].map((v): [string, string] => [v.replace(/^(?=\d)/, '+'), v])],
         (v) => chain().setLetterSpacing(v || null).run(),
         () => engine.getAttributes('textStyle').letterSpacing ?? '',
       ),
-    bulletList: () => button(t.bulletLabel, t.bulletList, () => chain().toggleBulletList().run(), mark('bulletList')),
-    orderedList: () => button(t.orderedLabel, t.orderedList, () => chain().toggleOrderedList().run(), mark('orderedList')),
-    outdent: () => button(t.outdentLabel, t.outdent, () => chain().outdent().run(), { enabled: () => engine.can().outdent() }),
-    indent: () => button(t.indentLabel, t.indent, () => chain().indent().run(), { enabled: () => engine.can().indent() }),
-    quote: () => button(t.quote, t.quote, () => chain().toggleBlockquote().run(), mark('blockquote')),
-    hr: () => button(t.hr, t.hr, () => chain().setHorizontalRule().run()),
-    link: () => button(t.link, t.link, editLink, mark('link')),
+    bulletList: () => button(ICONS.bulletList, t.bulletList, () => chain().toggleBulletList().run(), mark('bulletList')),
+    orderedList: () => button(ICONS.orderedList, t.orderedList, () => chain().toggleOrderedList().run(), mark('orderedList')),
+    outdent: () => button(ICONS.outdent, t.outdent, () => chain().outdent().run(), { enabled: () => engine.can().outdent() }),
+    indent: () => button(ICONS.indent, t.indent, () => chain().indent().run(), { enabled: () => engine.can().indent() }),
+    quote: () => button(ICONS.quote, t.quote, () => chain().toggleBlockquote().run(), mark('blockquote')),
+    hr: () => button(ICONS.hr, t.hr, () => chain().setHorizontalRule().run()),
+    link: () => button(ICONS.link, t.link, editLink, mark('link')),
     image: imageButton,
     table: tablePicker,
     symbol: symbolPicker,
-    find: () => button(t.findLabel, t.find, actions.openFind),
+    find: () => button(ICONS.find, t.find, actions.openFind),
     track: trackPicker,
-    print: () => button(t.printLabel, t.print, actions.print),
-    fullscreen: () => button(t.fullscreenLabel, t.fullscreen, actions.toggleFullscreen, { active: actions.isFullscreen }),
-    source: () => button('HTML', t.source, actions.toggleSource),
+    print: () => button(ICONS.print, t.print, actions.print),
+    fullscreen: () => button(ICONS.fullscreen, t.fullscreen, actions.toggleFullscreen, { active: actions.isFullscreen }),
+    source: () => button(ICONS.source, t.source, actions.toggleSource),
   };
 
   let sourceButton: HTMLElement | undefined;
@@ -216,7 +229,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   for (const item of [...items, '|' as const]) {
     if (item !== '|') {
       const tool = item.startsWith('custom:') ? actions.custom[item.slice(7)] : null;
-      const el = tool ? button(tool.label, tool.title ?? tool.label, tool.run) : builders[item as ItemName]();
+      const el = tool ? customButton(tool) : builders[item as ItemName]();
       if (item === 'source') sourceButton = el;
       current.push(el);
     } else if (current.length) {
@@ -227,31 +240,43 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
 
   group(
     tableRow,
-    button(t.rowBefore, t.rowBefore, () => chain().addRowBefore().run()),
-    button(t.rowAfter, t.rowAfter, () => chain().addRowAfter().run()),
-    button(t.rowDelete, t.rowDelete, () => chain().deleteRow().run()),
+    button(ICONS.rowBefore, t.rowBefore, () => chain().addRowBefore().run()),
+    button(ICONS.rowAfter, t.rowAfter, () => chain().addRowAfter().run()),
+    button(ICONS.rowDelete, t.rowDelete, () => chain().deleteRow().run()),
   );
   group(
     tableRow,
-    button(t.colBefore, t.colBefore, () => chain().addColumnBefore().run()),
-    button(t.colAfter, t.colAfter, () => chain().addColumnAfter().run()),
-    button(t.colDelete, t.colDelete, () => chain().deleteColumn().run()),
+    button(ICONS.colBefore, t.colBefore, () => chain().addColumnBefore().run()),
+    button(ICONS.colAfter, t.colAfter, () => chain().addColumnAfter().run()),
+    button(ICONS.colDelete, t.colDelete, () => chain().deleteColumn().run()),
   );
   group(
     tableRow,
-    button(t.merge, t.merge, () => chain().mergeCells().run(), { enabled: () => engine.can().mergeCells() }),
-    button(t.split, t.split, () => chain().splitCell().run(), { enabled: () => engine.can().splitCell() }),
-    button(t.headerRow, t.headerRow, () => chain().toggleHeaderRow().run()),
-    color(t.cellColor, t.cellColor, '#dbe9f9', (v) => chain().setCellAttribute('backgroundColor', v).run()),
+    button(ICONS.merge, t.merge, () => chain().mergeCells().run(), { enabled: () => engine.can().mergeCells() }),
+    button(ICONS.split, t.split, () => chain().splitCell().run(), { enabled: () => engine.can().splitCell() }),
+    button(ICONS.headerRow, t.headerRow, () => chain().toggleHeaderRow().run()),
+    color(ICONS.cellColor, t.cellColor, '#dbe9f9', (v) => chain().setCellAttribute('backgroundColor', v).run()),
     borderPicker(),
-    select(
+    iconSelect(
+      (value) => ({ middle: ICONS.valignMiddle, bottom: ICONS.valignBottom })[value] ?? ICONS.valignTop,
       t.valign,
       [[t.valignTop, 'top'], [t.valignMiddle, 'middle'], [t.valignBottom, 'bottom']],
       (v) => chain().setCellAttribute('verticalAlign', v).run(),
       () => engine.getAttributes('tableHeader').verticalAlign ?? engine.getAttributes('tableCell').verticalAlign ?? 'top',
     ),
   );
-  group(tableRow, button(t.tableDelete, t.tableDelete, () => chain().deleteTable().run()));
+  group(tableRow, button(ICONS.tableDelete, t.tableDelete, () => chain().deleteTable().run()));
+
+  function customButton({ label, title = label, icon, run }: Actions['custom'][string]) {
+    const el = button(label, title, run);
+    if (!icon) return el;
+    // 아이콘은 편집기를 설치하는 개발자가 넣는 값이다. 사용자 입력을 넣으면 안 된다.
+    el.innerHTML = icon;
+    const svg = el.querySelector('svg');
+    svg?.classList.add('oe-icon');
+    svg?.setAttribute('aria-hidden', 'true');
+    return el;
+  }
 
   function editLink() {
     const url = window.prompt(t.linkPrompt, engine.getAttributes('link').href ?? 'https://');
@@ -273,11 +298,11 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       file.value = '';
     };
     const wrap = document.createElement('div');
-    wrap.append(button(t.imageLabel, t.image, () => file.click()), file);
+    wrap.append(button(ICONS.image, t.image, () => file.click()), file);
     return wrap;
   }
 
-  function popup(label: string, title: string, build: (panel: HTMLElement, close: () => void) => void) {
+  function popup(label: Icon, title: string, build: (panel: HTMLElement, close: () => void) => void) {
     const wrap = document.createElement('div');
     wrap.className = 'oe-picker';
     const panel = document.createElement('div');
@@ -298,6 +323,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       toggle.setAttribute('aria-expanded', 'false');
     };
     toggle.setAttribute('aria-expanded', 'false');
+    toggle.classList.add('oe-has-panel');
     build(panel, close);
     const onMouseDown = (event: MouseEvent) => {
       if (!wrap.contains(event.target as Node)) close();
@@ -332,7 +358,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   }
 
   function tablePicker() {
-    return popup(t.tableLabel, t.table, (panel, close) => {
+    return popup(ICONS.table, t.table, (panel, close) => {
       const label = document.createElement('div');
       label.textContent = t.tablePick;
       const grid = document.createElement('div');
@@ -356,7 +382,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   }
 
   function symbolPicker() {
-    return popup(t.symbol, t.symbol, (panel) => {
+    return popup(ICONS.symbol, t.symbol, (panel) => {
       panel.classList.add('oe-symbols');
       for (const [name, chars] of SYMBOLS) {
         const title = document.createElement('div');
@@ -370,7 +396,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   }
 
   function trackPicker() {
-    const wrap = popup(t.track, t.trackTitle, (panel) => {
+    const wrap = popup(ICONS.track, t.trackTitle, (panel) => {
       panel.classList.add('oe-changes');
       const toggle = document.createElement('label');
       const box = document.createElement('input');
@@ -422,7 +448,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   }
 
   function borderPicker() {
-    return popup(t.border, t.border, (panel, close) => {
+    return popup(ICONS.border, t.border, (panel, close) => {
       const line: BorderLine = { width: 1, style: 'solid', color: '#1f2328' };
       const options = document.createElement('div');
       options.className = 'oe-group';
