@@ -54,7 +54,9 @@ corepack pnpm dev
 - **HTML:** 소스 보기와 편집, 위험하거나 지원하지 않는 태그 정리
 - **메일:** 메일용 HTML과 텍스트 본문 변환, 이미지 CID 첨부, `.eml` 내보내기
 
-Word/Excel 붙여넣기는 아직 다듬지 않아 서식이 일부 빠질 수 있습니다. 전체 계획은 [기능 리스트](doc/01-features.md)에 있습니다.
+- **붙여넣기:** Word, Excel, 한글에서 서식, 목록, 표를 유지. Word 그림도 유지 (한글 문서 속 그림은 따로 넣어야 함)
+
+전체 계획은 [기능 리스트](doc/01-features.md)에 있습니다.
 
 ## 내 페이지에서 사용하기
 
@@ -112,6 +114,31 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 - 메일 발송은 포함하지 않습니다. `exportEmail()` 결과를 서버로 보내 발송해야 합니다.
 - 브라우저의 XSS 필터는 우회할 수 있으므로, HTML을 저장하는 서버에서도 반드시 검증하세요.
 
+## 메일 서버
+
+`packages/mail-server`는 Node용 발송 모듈입니다. 인증은 반드시 직접 구현해야 합니다.
+
+```js
+import { createMailServer } from '@my-editor/mail-server';
+
+const mail = createMailServer({
+  transport: process.env.SMTP_URL,          // smtps://계정:비밀번호@smtp.example.com
+  from: '알림 <noreply@example.com>',
+  authorize: async (req) => (await session(req))?.userId ?? null, // null이면 거절
+  allowRecipient: (address) => address.endsWith('@example.com'),  // 선택
+});
+
+// Node http: mail.handler(req, res)
+// Express, NestJS 등: await mail.send(userId, req.body)
+```
+
+직접 실행해 볼 수 있는 예제입니다. SMTP를 설정하지 않으면 메일을 보내지 않고 `examples/mail-server/out`에 `.eml`로 저장합니다.
+
+```powershell
+corepack pnpm build
+node examples/mail-server/server.mjs
+```
+
 ## 구조
 
 | 경로 | 내용 |
@@ -119,6 +146,8 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 | `packages/core` | 편집 엔진, 저장/복원, XSS 필터 (UI 없음) |
 | `packages/ui` | 툴바와 소스 보기를 포함한 완성형 편집기 |
 | `packages/email` | 메일용 HTML 변환과 `.eml` 생성 |
+| `packages/paste` | Word, Excel, 한글 붙여넣기 변환 |
+| `packages/mail-server` | Node용 메일 발송 모듈 |
 | `apps/demo` | 데모 페이지 |
 | `examples` | `<script>` 사용 예제 |
 | `e2e` | 브라우저 테스트 |

@@ -63,6 +63,12 @@ my-editor/
 - `script`, 이벤트 속성(`onclick` 등), `javascript:` 링크를 제거한다.
 - 클라이언트 필터는 우회할 수 있으므로, 저장하는 서버에서도 검증해야 한다고 사용 문서에 명시한다.
 
+메일 발송 서버는 클라이언트가 만든 HTML을 믿지 않고 `sanitize-html`로 다시 거른다. 사용법은 `README.md`에 있다.
+
+## 패키지 해석
+
+저장소 안에서는 `@my-editor/source` 조건으로 다른 패키지의 소스를 바로 쓰고, 배포본에서는 `dist`를 쓴다. 설정은 `scripts/conditions.ts`에 있다. 새 패키지의 `package.json`에도 같은 `exports`를 넣어야 한다.
+
 ## 위험 요소
 
 | 위험 | 대응 |

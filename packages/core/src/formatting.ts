@@ -15,7 +15,7 @@ declare module '@tiptap/core' {
 const STEP = 32;
 const MAX_LEVEL = 10;
 const BLOCKS = ['paragraph', 'heading'];
-const FORMAT_MARKS = ['bold', 'italic', 'underline', 'strike', 'code', 'textStyle'];
+const FORMAT_MARKS = ['bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'code', 'textStyle'];
 
 export const OfficeFormatting = Extension.create({
   name: 'officeFormatting',

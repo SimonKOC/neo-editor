@@ -20,7 +20,7 @@ const SIZES = ['10px', '12px', '13px', '14px', '15px', '16px', '18px', '20px', '
 const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 
 const ITEMS = [
-  'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'color', 'background', 'clear',
+  'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'clear',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'bulletList', 'orderedList', 'outdent', 'indent',
   'quote', 'hr', 'link', 'image', 'table', 'symbol', 'find', 'source',
 ] as const;
@@ -29,7 +29,7 @@ export type ToolbarItem = ItemName | '|';
 
 export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', '|', 'block', 'font', 'size', '|',
-  'bold', 'italic', 'underline', 'strike', 'color', 'background', 'clear', '|',
+  'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'clear', '|',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', '|',
   'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'table', 'symbol', '|', 'find', 'source',
 ];
@@ -163,6 +163,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       styled(button(t.letter, t.underline, () => chain().toggleUnderline().run(), mark('underline')), { textDecoration: 'underline' }),
     strike: () =>
       styled(button(t.letter, t.strike, () => chain().toggleStrike().run(), mark('strike')), { textDecoration: 'line-through' }),
+    superscript: () => button('x²', t.superscript, () => chain().unsetSubscript().toggleSuperscript().run(), mark('superscript')),
+    subscript: () => button('x₂', t.subscript, () => chain().unsetSuperscript().toggleSubscript().run(), mark('subscript')),
     color: () => color(t.color, t.color, '#c00000', (v) => chain().setColor(v).run()),
     background: () => color(t.backgroundLabel, t.background, '#fff2a8', (v) => chain().setBackgroundColor(v).run()),
     clear: () => button(t.clear, t.clear, () => chain().clearFormatting().run()),

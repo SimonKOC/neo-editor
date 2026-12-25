@@ -22,6 +22,8 @@ export interface EditorCoreOptions {
   /** 이미지 저장 위치는 사용하는 쪽이 정한다. 없으면 base64로 문서에 넣는다. */
   uploadImage?: (file: File) => Promise<{ url: string }>;
   onError?: (error: unknown) => void;
+  /** 붙여넣은 HTML을 XSS 필터 전에 바꾼다. */
+  transformPaste?: (html: string, rtf: string) => string;
 }
 
 export interface SetHTMLResult {
@@ -50,6 +52,7 @@ export class EditorCore {
   /** 고급 명령용 Tiptap 인스턴스 */
   readonly engine: Editor;
   private readonly options: EditorCoreOptions;
+  private pastedRtf = '';
 
   constructor(element: HTMLElement, options: EditorCoreOptions = {}) {
     this.options = options;
@@ -60,7 +63,18 @@ export class EditorCore {
       content: prepare(options.content ?? ''),
       editorProps: {
         attributes: { class: 'oe-content', spellcheck: 'false' },
-        transformPastedHTML: prepare,
+        handleDOMEvents: {
+          // transformPastedHTML은 이벤트를 받지 않으므로, 먼저 실행되는 여기서 RTF를 보관한다.
+          paste: (_view, event) => {
+            this.pastedRtf = event.clipboardData?.getData('text/rtf') ?? '';
+            return false;
+          },
+        },
+        transformPastedHTML: (html) => {
+          const rtf = this.pastedRtf;
+          this.pastedRtf = '';
+          return prepare(options.transformPaste?.(html, rtf) ?? html);
+        },
         handlePaste: (_view, event) => this.takeImages(event, event.clipboardData),
         handleDrop: (view, event, _slice, moved) => {
           if (moved || !imageFiles(event.dataTransfer).length) return false;

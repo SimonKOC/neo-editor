@@ -3,7 +3,7 @@ const ko = {
   undo: '실행 취소 (Ctrl+Z)', redo: '다시 실행 (Ctrl+Y)',
   block: '문단 종류', paragraph: '본문', heading: '제목 {0}',
   font: '글꼴', defaultFont: '기본 글꼴', size: '글자 크기', defaultSize: '크기',
-  bold: '굵게 (Ctrl+B)', italic: '기울임 (Ctrl+I)', underline: '밑줄 (Ctrl+U)', strike: '취소선', letter: '가',
+  bold: '굵게 (Ctrl+B)', italic: '기울임 (Ctrl+I)', underline: '밑줄 (Ctrl+U)', strike: '취소선', superscript: '위 첨자', subscript: '아래 첨자', letter: '가',
   color: '글자색', background: '글자 배경색', backgroundLabel: '배경색', clear: '서식 지우기',
   alignLeft: '왼쪽 정렬', alignCenter: '가운데 정렬', alignRight: '오른쪽 정렬', alignJustify: '양쪽 정렬',
   left: '왼쪽', center: '가운데', right: '오른쪽', justify: '양쪽',
@@ -23,6 +23,7 @@ const ko = {
   symbol: '특수문자', symbolGeneral: '일반', symbolMath: '수학·단위', symbolNumber: '번호', symbolArrow: '화살표·선',
   find: '찾기/바꾸기 (Ctrl+F)', findLabel: '찾기', findText: '찾을 내용', replaceText: '바꿀 내용', matchCase: '대소문자 구분',
   findPrev: '이전', findNext: '다음', replace: '바꾸기', replaceAll: '모두 바꾸기', noMatch: '결과 없음', replaced: '{0}개를 바꿨습니다',
+  lostImages: '그림 {0}개는 붙여넣을 수 없었습니다. 그림만 따로 복사하거나 이미지 버튼으로 넣어 주세요.',
   removed: '지원하지 않는 항목을 정리했습니다: {0}',
   'unsupported-image': '지원하지 않는 이미지 형식입니다: {0}',
 };
@@ -34,7 +35,7 @@ const en: Messages = {
   undo: 'Undo (Ctrl+Z)', redo: 'Redo (Ctrl+Y)',
   block: 'Paragraph style', paragraph: 'Body', heading: 'Heading {0}',
   font: 'Font', defaultFont: 'Default font', size: 'Font size', defaultSize: 'Size',
-  bold: 'Bold (Ctrl+B)', italic: 'Italic (Ctrl+I)', underline: 'Underline (Ctrl+U)', strike: 'Strikethrough', letter: 'A',
+  bold: 'Bold (Ctrl+B)', italic: 'Italic (Ctrl+I)', underline: 'Underline (Ctrl+U)', strike: 'Strikethrough', superscript: 'Superscript', subscript: 'Subscript', letter: 'A',
   color: 'Text color', background: 'Highlight color', backgroundLabel: 'Highlight', clear: 'Clear formatting',
   alignLeft: 'Align left', alignCenter: 'Align center', alignRight: 'Align right', alignJustify: 'Justify',
   left: 'Left', center: 'Center', right: 'Right', justify: 'Justify',
@@ -54,6 +55,7 @@ const en: Messages = {
   symbol: 'Symbols', symbolGeneral: 'General', symbolMath: 'Math and units', symbolNumber: 'Numbers', symbolArrow: 'Arrows and lines',
   find: 'Find and replace (Ctrl+F)', findLabel: 'Find', findText: 'Find', replaceText: 'Replace with', matchCase: 'Match case',
   findPrev: 'Previous', findNext: 'Next', replace: 'Replace', replaceAll: 'Replace all', noMatch: 'No results', replaced: '{0} replaced',
+  lostImages: '{0} image(s) could not be pasted. Copy each image by itself or use the Image button.',
   removed: 'Unsupported content was removed: {0}',
   'unsupported-image': 'Unsupported image format: {0}',
 };

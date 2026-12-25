@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>메일 보내기 예제</title>
+    <link rel="icon" href="data:," />
+    <script src="/office-editor.js"></script>
+    <style>
+      body { max-width: 960px; margin: 24px auto; padding: 0 16px; font-family: 'Malgun Gothic', sans-serif; }
+      form > label { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+      form > label input { flex: 1; padding: 6px; font: inherit; }
+    </style>
+  </head>
+  <body>
+    <h1>메일 보내기</h1>
+    <form id="form">
+      <label>받는 사람 <input name="to" required placeholder="쉼표로 구분" /></label>
+      <label>제목 <input name="subject" required maxlength="200" /></label>
+      <div id="body"></div>
+      <p><button>보내기</button> <span id="status" role="status"></span></p>
+    </form>
+    <script>
+      var editor = OfficeEditor.create('#body', { height: 360 });
+      var message = document.getElementById('status');
+      document.getElementById('form').addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (editor.isUploading()) return (message.textContent = '이미지를 올리는 중입니다.');
+        var button = event.submitter;
+        var form = new FormData(event.target);
+        button.disabled = true;
+        message.textContent = '보내는 중';
+        try {
+          var mail = await editor.exportEmail();
+          var response = await fetch('/api/mail', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              to: form.get('to').split(',').map((s) => s.trim()).filter(Boolean),
+              subject: form.get('subject'),
+              html: mail.html,
+              text: mail.text,
+              attachments: mail.attachments,
+            }),
+          });
+          var result = await response.json();
+          message.textContent = result.ok ? '처리했습니다.' : result.message;
+        } catch (error) {
+          message.textContent = '서버에 연결하지 못했습니다.';
+        }
+        button.disabled = false;
+      });
+    </script>
+  </body>
+</html>

@@ -7,6 +7,7 @@ import {
   type SetHTMLResult,
 } from '@my-editor/core';
 import { toEmail, toEml, type EmailContent } from '@my-editor/email';
+import { cleanOfficeHTML } from '@my-editor/paste';
 import { createFindBar } from './find';
 import { format, MESSAGES, type Language, type Messages } from './i18n';
 import css from './style.css?inline';
@@ -17,7 +18,7 @@ export type { EmailContent } from '@my-editor/email';
 export type { EditorEvent, SetHTMLResult } from '@my-editor/core';
 export type { ToolbarItem } from './toolbar';
 
-export interface OfficeEditorOptions extends Omit<EditorCoreOptions, 'onError'> {
+export interface OfficeEditorOptions extends Omit<EditorCoreOptions, 'onError' | 'transformPaste'> {
   language?: Language;
   /** 보여줄 도구와 순서. '|'는 구분선, false는 툴바 없음 */
   toolbar?: ToolbarItem[] | false;
@@ -72,6 +73,11 @@ export class OfficeEditor {
       ...coreOptions,
       content: options.content ?? field?.value,
       onError: (error) => this.showError(error),
+      transformPaste: (html, rtf) => {
+        const result = cleanOfficeHTML(html, rtf);
+        if (result.lostImages) this.showNotice(format(this.messages.lostImages, result.lostImages));
+        return result.html;
+      },
     });
     const body = this.core.engine.view.dom;
     body.setAttribute('role', 'textbox');

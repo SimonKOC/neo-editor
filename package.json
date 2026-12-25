@@ -6,14 +6,15 @@
   "packageManager": "pnpm@10.34.10",
   "scripts": {
     "dev": "vite apps/demo",
-    "build": "vite build packages/ui --config packages/ui/vite.config.ts",
+    "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "vite build packages/ui --config packages/ui/vite.config.ts --logLevel warn && vite build apps/demo --logLevel error && playwright test",
+    "e2e": "node scripts/build.mjs script && vite build apps/demo --logLevel error && playwright test",
     "build:demo": "vite build apps/demo"
   },
   "devDependencies": {
     "@my-editor/core": "workspace:*",
+    "@my-editor/paste": "workspace:*",
     "@my-editor/ui": "workspace:*",
     "@my-editor/email": "workspace:*",
     "@playwright/test": "^1.66.1",
@@ -21,6 +22,7 @@
     "jsdom": "^31.3.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@my-editor/mail-server": "workspace:*"
   }
 }

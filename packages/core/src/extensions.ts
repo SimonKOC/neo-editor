@@ -1,6 +1,8 @@
 import { Extension, getStyleProperty, type Extensions } from '@tiptap/core';
 import { Image } from '@tiptap/extension-image';
 import { Table, TableRow } from '@tiptap/extension-table';
+import { Subscript } from '@tiptap/extension-subscript';
+import { Superscript } from '@tiptap/extension-superscript';
 import { TextAlign } from '@tiptap/extension-text-align';
 import { TextStyleKit } from '@tiptap/extension-text-style';
 import { Placeholder } from '@tiptap/extensions';
@@ -28,7 +30,7 @@ const BlockLineHeight = Extension.create({
         attributes: {
           lineHeight: {
             default: null,
-            parseHTML: (el) => getStyleProperty(el, 'line-height') || null,
+            parseHTML: (el) => /^[\d.]+(px|pt|em|%)?$/.exec(getStyleProperty(el, 'line-height') ?? '')?.[0] ?? null,
             renderHTML: (attrs) => (attrs.lineHeight ? { style: `line-height: ${attrs.lineHeight}` } : {}),
           },
         },
@@ -95,6 +97,8 @@ export function createExtensions(placeholder = ''): Extensions {
       // 표나 이미지처럼 뒤에 커서를 둘 수 없는 블록 뒤에만 빈 문단을 둔다.
       trailingNode: { notAfter: ['paragraph', 'heading', 'bulletList', 'orderedList'] },
     }),
+    Superscript,
+    Subscript,
     TextStyleKit.configure({ lineHeight: false }),
     TextAlign.configure({ types: ['paragraph', 'heading'] }),
     BlockLineHeight,

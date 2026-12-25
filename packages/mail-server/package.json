@@ -1,0 +1,32 @@
+{
+  "name": "@my-editor/mail-server",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@my-editor/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./transport": {
+      "types": "./dist/transport.d.ts",
+      "default": "./dist/transport.js"
+    }
+  },
+  "dependencies": {
+    "@my-editor/email": "workspace:*",
+    "nodemailer": "^11.2.0",
+    "sanitize-html": "^2.19.0"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
+    "@types/sanitize-html": "^2.16.2",
+    "@types/smtp-server": "^3.5.13",
+    "smtp-server": "^3.23.2"
+  },
+  "files": [
+    "dist"
+  ]
+}

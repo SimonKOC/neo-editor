@@ -1,0 +1,102 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { cleanOfficeHTML } from '../src';
+
+// 실제 Word 16, Excel 16, 한글 2022에서 뽑은 HTML
+const fixture = (name: string) => readFileSync(`packages/paste/test/fixtures/${name}`, name.endsWith('rtf') ? 'latin1' : 'utf8');
+const dom = (html: string) => new DOMParser().parseFromString(html, 'text/html').body;
+const word = (body: string) => `<html xmlns:w="urn:schemas-microsoft-com:office:word"><body>${body}</body></html>`;
+const li = (level: number, marker: string, text: string, id = 'l0') =>
+  `<p class=MsoListParagraph style='mso-list:${id} level${level} lfo1'><![if !supportLists]><span><span style='mso-list:Ignore'>${marker}<span>&nbsp;&nbsp;</span></span></span><![endif]>${text}</p>`;
+
+describe('Word', () => {
+  const result = cleanOfficeHTML(fixture('word.html'), fixture('word.rtf'));
+  const body = dom(result.html);
+
+  it('제목, 서식, 정렬을 옮긴다', () => {
+    expect(result.source).toBe('word');
+    expect(body.querySelector('h1')!.textContent).toBe('제목 하나');
+    expect(body.querySelector('h1 strong')).toBeNull();
+    expect(body.querySelector('p strong')!.textContent).toBe('굵게 ');
+    expect(body.querySelector('sup')!.textContent).toBe('위');
+    expect(result.html).toContain('color: red; font-size: 21px');
+    expect(body.querySelectorAll('p')[1].getAttribute('style')).toBe('text-align: center');
+    expect(result.html).not.toMatch(/mso|Mso|o:p|windowtext/);
+  });
+
+  it('글자로 된 번호를 지우고 여러 단계 목록을 만든다', () => {
+    const lists = [...body.children].filter((el) => /^[OU]L$/.test(el.tagName));
+    expect(lists.map((el) => el.tagName)).toEqual(['UL', 'OL']);
+    expect([...lists[0].querySelectorAll('li')].map((el) => el.textContent)).toEqual(['글머리 하나', '글머리 둘']);
+    expect(lists[1].querySelector(':scope > li > ol > li')!.textContent).toBe('안쪽 항목');
+    expect(lists[1].children).toHaveLength(4);
+  });
+
+  it('병합된 표의 너비, 배경, 테두리를 옮긴다', () => {
+    const cells = [...body.querySelectorAll('td')];
+    expect(cells).toHaveLength(7);
+    expect(cells[0].getAttribute('colspan')).toBe('2');
+    expect(cells[0].getAttribute('colwidth')).toBe('201,201');
+    expect(cells[4].getAttribute('rowspan')).toBe('2');
+    expect(cells[3].getAttribute('style')).toContain('background-color: yellow');
+    expect(cells[0].getAttribute('style')).toContain('border-top: 1px solid #000000');
+  });
+
+  it('RTF에서 그림을 찾고, 없으면 개수를 알린다', () => {
+    expect(result.lostImages).toBe(0);
+    const src = body.querySelector('img')!.getAttribute('src')!;
+    expect(atob(src.split(',')[1]).slice(1, 4)).toBe('PNG');
+    const without = cleanOfficeHTML(fixture('word.html'));
+    expect(without.lostImages).toBe(1);
+    expect(without.html).not.toContain('<img');
+  });
+
+  it('번호 표기, 시작 번호, 단계 건너뛰기를 처리한다', () => {
+    const { html } = cleanOfficeHTML(word(li(1, '3.', '셋') + li(3, 'a)', '깊은') + li(1, '4.', '넷') + li(1, '·', '점', 'l5') + '<p>끝</p>'));
+    expect(html).toBe('<ol start="3"><li><p>셋</p><ol><li><p>깊은</p></li></ol></li><li><p>넷</p></li></ol><ul><li><p>점</p></li></ul><p>끝</p>');
+  });
+});
+
+describe('Excel', () => {
+  const { html, source } = cleanOfficeHTML(fixture('excel.html'));
+  const cells = [...dom(html).querySelectorAll('td')];
+
+  it('보이는 값, 열 너비, 정렬, 색을 옮긴다', () => {
+    expect(source).toBe('excel');
+    expect(cells.map((c) => c.textContent)).toEqual(['분기 실적', '1분기', '1,234,567', '설명', '2분기', '25.6%', '']);
+    expect(cells[0].getAttribute('colwidth')).toBe('102,74,198');
+    expect(cells[0].querySelector('p')!.getAttribute('style')).toBe('text-align: center');
+    expect(cells[0].getAttribute('style')).toContain('background-color: #F2F2F2');
+    expect(cells[2].querySelector('p')!.getAttribute('style')).toBe('text-align: right');
+    expect(cells[3].innerHTML).toContain('color: red');
+  });
+
+  it('너비를 맞추기 위한 숨은 행을 뺀다', () => {
+    expect(dom(html).querySelectorAll('tr')).toHaveLength(3);
+  });
+});
+
+describe('한글', () => {
+  const { html, source } = cleanOfficeHTML(fixture('hwp.html'));
+  const body = dom(html);
+
+  it('스타일 시트의 글꼴과 크기를 적용하고 쪽 나눔 표시를 뺀다', () => {
+    expect(source).toBe('hwp');
+    expect(body.querySelector('p')!.textContent).toBe('한글 문단입니다. 굵은 글자');
+    expect(html).toContain("font-size: 13px; font-family: '함초롬바탕', serif");
+    expect(body.querySelector('strong')!.textContent).toBe('굵은 글자');
+    expect(body.querySelectorAll('p')[1].getAttribute('style')).toBe('text-align: center');
+  });
+
+  it('순서가 다른 테두리 표기를 읽는다', () => {
+    const cells = [...body.querySelectorAll('td')];
+    expect(cells.map((c) => c.textContent)).toEqual(['셀 1', '셀 2', '셀 3', '']);
+    expect(cells[0].getAttribute('style')).toContain('border-left: 1px solid #000000');
+    expect(cells[0].getAttribute('colwidth')).toBe('280');
+  });
+});
+
+it('오피스 문서가 아니면 바꾸지 않는다', () => {
+  const html = '<p class="x">가 <b>나</b></p>';
+  expect(cleanOfficeHTML(html)).toEqual({ html, source: null, lostImages: 0 });
+});

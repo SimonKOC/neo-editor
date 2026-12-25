@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+import { sourceConditions } from '../../scripts/conditions.ts';
 
 /** 번들에 실제로 들어간 외부 패키지의 라이선스 전문을 모은다. */
 function thirdPartyLicenses(): Plugin {
@@ -37,7 +38,9 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   define: { 'process.env.NODE_ENV': '"production"' },
   plugins: [thirdPartyLicenses()],
+  resolve: { conditions: sourceConditions },
   build: {
+    emptyOutDir: false,
     lib: { entry: 'src/script.ts', name: 'OfficeEditor', formats: ['iife'], fileName: () => 'office-editor.js' },
     chunkSizeWarningLimit: 700,
     rollupOptions: { output: { banner: '/*! my-editor | MIT | see THIRD-PARTY-LICENSES.txt */' } },

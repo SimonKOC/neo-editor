@@ -2,6 +2,7 @@ import { addStyle, expandBorders, parseStyle, writeStyle } from './style';
 import { toPlainText } from './text';
 
 export { toEml, type EmlOptions } from './eml';
+export { parseStyle } from './style';
 
 export interface EmailAttachment {
   cid: string;
@@ -88,7 +89,7 @@ export async function toEmail(html: string, options: EmailOptions = {}): Promise
     el.removeAttribute('class');
   }
 
-  const output = wrap(body.innerHTML);
+  const output = wrapEmail(body.innerHTML);
   if (new TextEncoder().encode(output).length > GMAIL_CLIP_BYTES) {
     warnings.push('본문이 102KB를 넘어 Gmail에서 뒷부분이 잘려 보일 수 있습니다.');
   }
@@ -125,7 +126,8 @@ function toPx(value: string): number {
   return match ? Number(match[1]) * (match[2] === 'pt' ? 4 / 3 : 1) : 0;
 }
 
-function wrap(content: string): string {
+/** 메일 본문을 완전한 HTML 문서로 감싼다. */
+export function wrapEmail(content: string): string {
   return (
     '<!DOCTYPE html><html lang="ko"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +

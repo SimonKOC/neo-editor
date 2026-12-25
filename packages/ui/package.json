@@ -4,6 +4,19 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@my-editor/core": "workspace:*", "@my-editor/email": "workspace:*" }
+  "exports": {
+    ".": {
+      "@my-editor/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@my-editor/core": "workspace:*",
+    "@my-editor/email": "workspace:*",
+    "@my-editor/paste": "workspace:*"
+  },
+  "files": [
+    "dist"
+  ]
 }

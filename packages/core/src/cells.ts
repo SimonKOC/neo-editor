@@ -30,7 +30,10 @@ const normalize = (borders: Borders) => (SIDES.every((side) => isDefault(borders
 const cellAttributes = {
   backgroundColor: {
     default: null,
-    parseHTML: (el: HTMLElement) => getStyleProperty(el, 'background-color') || el.getAttribute('bgcolor'),
+    parseHTML: (el: HTMLElement) => {
+      const value = getStyleProperty(el, 'background-color') || el.getAttribute('bgcolor') || '';
+      return /^(#[\da-f]{3,8}|[a-z]+|(rgb|hsl)a?\([\d.,%\s/]+\))$/i.test(value) ? value : null;
+    },
     renderHTML: (attrs: Record<string, any>) =>
       attrs.backgroundColor ? { style: `background-color: ${attrs.backgroundColor}` } : {},
   },
