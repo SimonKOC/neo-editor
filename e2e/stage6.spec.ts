@@ -75,6 +75,11 @@ test('전체 화면, 자간, 글자 수', async ({ page }) => {
   await page.locator('.oe-content').click();
   await page.keyboard.type('ab cd');
   await expect(page.locator('.oe-count')).toHaveText('글자 수 5 (공백 제외 4)');
+  await page.evaluate(() => (window as any).editor.setHTML('<p>문서 열기</p>'));
+  await expect(page.locator('.oe-count')).toHaveText('글자 수 5 (공백 제외 4)');
+  await page.evaluate(() => (window as any).editor.setHTML('<p>셋글자</p>'));
+  await expect(page.locator('.oe-count')).toHaveText('글자 수 3 (공백 제외 3)');
+  await page.locator('.oe-content').click();
   await page.keyboard.press('Control+a');
   await page.getByLabel('자간').selectOption('2px');
   await expect(page.locator('.oe-content span')).toHaveCSS('letter-spacing', '2px');

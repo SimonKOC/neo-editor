@@ -39,7 +39,7 @@ corepack pnpm dev
 1. **예제 문서 열기**: 서식, 병합된 표, 이미지가 들어 있는 문서를 엽니다. 편집 중인 내용은 바뀝니다.
 2. **표**: 툴바의 `표`에서 크기를 고릅니다. 셀을 드래그해 선택하면 병합할 수 있고, 열 경계를 끌면 너비가 바뀝니다.
 3. **이미지**: 붙여넣거나 끌어다 놓고, 모서리를 끌어 크기를 바꿉니다.
-4. **HTML**: 소스를 보고 고칩니다. 다시 누르면 편집 화면에 반영됩니다.
+4. **아래쪽 탭**: `HTML`에서 소스를 고치고, `미리보기`에서 결과를 봅니다. `편집`으로 돌아오면 고친 소스가 반영됩니다.
 5. **메일 미리보기**: 메일용으로 바꾼 결과를 아래쪽에 보여줍니다.
 6. **.eml 저장**: 받은 파일을 Outlook에서 열어 확인합니다.
 7. **Word 열기 / Word 저장**: `.docx` 파일을 불러오거나 내려받습니다.
@@ -98,13 +98,14 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 | `placeholder` | 없음 | 비어 있을 때 보여줄 안내 문구 |
 | `readOnly` | `false` | 읽기 전용 |
 | `uploadImage` | 없음 | `async (file) => ({ url })`. 없으면 base64로 문서에 넣음 |
+| `tabs` | `true` | 아래쪽의 편집/HTML/미리보기 탭 |
 | `characterCount` | `false` | 아래쪽에 글자 수 표시 |
 | `trackChanges` | 없음 | `{ author, enabled }`. 변경 기록에 남길 이름과 처음부터 켤지 여부 |
 | `customTools` | 없음 | 직접 만든 버튼. `{ save: { label, icon, run: (editor) => {} } }`로 정의하고 `toolbar`에 `'custom:save'`로 넣음. `icon`은 `<svg>` 문자열이며 생략하면 `label`을 글자로 표시 |
 | `collaboration` | 없음 | 공동 편집 연결. 아래 [공동 편집](#공동-편집) 참고 |
 | `nonce` | 없음 | CSP를 쓰는 페이지의 스타일 nonce |
 
-도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `table` `symbol` `find` `track` `print` `fullscreen` `source`. 기본 배열은 `OfficeEditor.defaultToolbar`에 있습니다.
+도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `table` `symbol` `find` `track` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. 기본 배열은 `OfficeEditor.defaultToolbar`에 있습니다.
 
 ### 메서드
 
@@ -116,6 +117,7 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 | `isUploading()` | 이미지를 업로드하는 중인지 확인. 끝나지 않은 이미지는 `getHTML()`에 없으므로 저장 전에 확인 |
 | `focus()`, `setReadOnly(true)` | 커서 두기, 읽기 전용 전환 |
 | `on(event, handler)` | `change`, `selection`, `focus`, `blur`. 반환된 함수를 부르면 해제. `change`는 사용자가 편집했을 때만 발생 |
+| `setView('edit')`, `getView()` | 화면 전환. `'edit'`, `'source'`, `'preview'` |
 | `print()` | 인쇄 창 열기 |
 | `core.getChanges()`, `core.acceptChange(id)`, `core.rejectChange(id)`, `core.setTracking(true)` | 변경 추적. `id`를 생략하면 모든 변경에 적용 |
 | `exportEmail()` | `Promise<{ html, text, attachments, warnings }>` |

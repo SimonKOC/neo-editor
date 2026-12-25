@@ -36,7 +36,7 @@ export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', '|', 'block', 'font', 'size', '|',
   'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'clear', '|',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'letterSpacing', '|',
-  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'table', 'symbol', '|', 'find', 'track', 'print', 'fullscreen', 'source',
+  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'table', 'symbol', '|', 'find', 'track', 'print', 'fullscreen',
 ];
 
 const SYMBOLS = [
@@ -225,12 +225,14 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   };
 
   let sourceButton: HTMLElement | undefined;
+  const viewTools = new Set<HTMLElement>();
   let current: HTMLElement[] = [];
   for (const item of [...items, '|' as const]) {
     if (item !== '|') {
       const tool = item.startsWith('custom:') ? actions.custom[item.slice(7)] : null;
       const el = tool ? customButton(tool) : builders[item as ItemName]();
       if (item === 'source') sourceButton = el;
+      if (item === 'source' || item === 'fullscreen' || item === 'print') viewTools.add(el);
       current.push(el);
     } else if (current.length) {
       group(main, ...current);
@@ -525,12 +527,10 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     hasItems: items.length > 0,
     refresh,
     focus: () => (tabStop ?? stops()[0])?.focus(),
-    setSourceMode(open: boolean) {
-      element.classList.toggle('oe-source-mode', open);
-      sourceButton?.setAttribute('aria-pressed', String(open));
-      for (const el of element.querySelectorAll<HTMLElement>('.oe-group')) {
-        if (!sourceButton || !el.contains(sourceButton)) el.inert = open;
-      }
+    /** 편집 화면이 아니면 보기와 관련된 도구만 남긴다. */
+    setView(view: 'edit' | 'source' | 'preview') {
+      sourceButton?.setAttribute('aria-pressed', String(view === 'source'));
+      for (const el of element.querySelectorAll<HTMLElement>('.oe-row > .oe-group > *')) el.inert = view !== 'edit' && !viewTools.has(el);
       keepStop();
     },
     destroy() {

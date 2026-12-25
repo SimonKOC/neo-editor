@@ -121,11 +121,11 @@ test('클립보드 이미지를 붙여넣고 비율을 유지하며 크기를 �
 
 test('소스에서 고친 내용을 반영하고, 정리된 항목을 알린다', async ({ page }) => {
   await page.keyboard.type('hello');
-  await page.getByRole('button', { name: 'HTML 소스 보기' }).click();
+  await page.getByRole('tab', { name: 'HTML' }).click();
   const source = page.getByLabel('HTML 소스', { exact: true });
   await expect(source).toHaveValue('<p>hello</p>');
   await source.fill('<p>수정됨<script>alert(1)</script></p><marquee>움직임</marquee>');
-  await page.getByRole('button', { name: 'HTML 소스 보기' }).click();
+  await page.getByRole('tab', { name: '편집' }).click();
   await expect(content(page)).toContainText('수정됨');
   await expect(page.locator('.oe-notice')).toContainText('<script>');
   expect(await getHTML(page)).not.toContain('script');

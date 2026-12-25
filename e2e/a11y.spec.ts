@@ -14,8 +14,10 @@ test('자동 접근성 검사를 통과한다', async ({ page }) => {
   await check('찾기');
   await page.getByRole('button', { name: '특수문자', exact: true }).click();
   await check('특수문자');
-  await page.getByRole('button', { name: 'HTML 소스 보기' }).click();
+  await page.getByRole('tab', { name: 'HTML' }).click();
   await check('소스');
+  await page.getByRole('tab', { name: '미리보기' }).click();
+  await check('미리보기');
 });
 
 test('키보드만으로 툴바를 쓴다', async ({ page }) => {

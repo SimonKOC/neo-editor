@@ -24,6 +24,8 @@ export interface OfficeEditorOptions extends Omit<EditorCoreOptions, 'onError' |
   language?: Language;
   /** 보여줄 도구와 순서. '|'는 구분선, false는 툴바 없음 */
   toolbar?: ToolbarItem[] | false;
+  /** 아래쪽의 편집/HTML/미리보기 탭. 기본은 true */
+  tabs?: boolean;
   /** 아래쪽에 글자 수를 보여준다. */
   characterCount?: boolean;
   /** toolbar에서 'custom:이름'으로 넣을 버튼 */
@@ -40,6 +42,8 @@ export interface CustomTool {
   run: (editor: OfficeEditor) => void;
 }
 
+export type EditorView = 'edit' | 'source' | 'preview';
+
 /** 툴바를 포함한 완성형 편집기 */
 export class OfficeEditor {
   static readonly defaultToolbar: readonly ToolbarItem[] = DEFAULT_TOOLBAR;
@@ -54,6 +58,13 @@ export class OfficeEditor {
   private readonly findBar: ReturnType<typeof createFindBar>;
   private readonly releaseField: () => void;
   private sourceBefore: string | null = null;
+  private view: EditorView = 'edit';
+  private readonly area = document.createElement('div');
+  private readonly preview = document.createElement('iframe');
+  private readonly tabs = document.createElement('div');
+  private readonly nonce?: string;
+  private readonly hasTabs: boolean;
+  private updateCount = () => {};
   private destroyed = false;
 
   /** textarea를 주면 그 자리를 대신하고, 폼을 보낼 때 HTML을 넣는다. */
@@ -64,16 +75,23 @@ export class OfficeEditor {
   }
 
   private constructor(element: HTMLElement, options: OfficeEditorOptions) {
-    const { language = 'ko', toolbar = DEFAULT_TOOLBAR, height, customTools = {}, characterCount = false, ...coreOptions } = options;
+    const { language = 'ko', tabs = true, height, customTools = {}, characterCount = false, ...rest } = options;
+    // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
+    const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], ...coreOptions } = rest;
+    this.nonce = options.nonce;
     this.messages = MESSAGES[language] ?? MESSAGES.ko;
     injectStyle(options.nonce);
 
     this.root.className = 'oe-root';
-    const area = document.createElement('div');
+    const { area } = this;
     area.className = 'oe-area';
     this.source.className = 'oe-source';
     this.source.spellcheck = false;
     this.source.setAttribute('aria-label', this.messages.htmlSource);
+    this.preview.className = 'oe-preview';
+    this.preview.title = this.messages.tabPreview;
+    // 스크립트는 막고, 링크는 새 창에서 열리게 한다. same-origin은 로그인이 필요한 이미지를 보여주는 데 필요하다.
+    this.preview.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox');
     this.notice.className = 'oe-notice';
     this.notice.setAttribute('role', 'status');
     this.notice.hidden = true;
@@ -100,7 +118,7 @@ export class OfficeEditor {
     this.findBar = createFindBar(this.core, this.messages);
     try {
       this.toolbar = createToolbar(this.core, toolbar || [], this.messages, {
-        toggleSource: () => this.toggleSource(),
+        toggleSource: () => this.setView(this.view === 'source' ? 'edit' : 'source'),
         openFind: () => this.findBar.open(),
         showError: (error) => this.showError(error),
         print: () => void this.print(),
@@ -115,8 +133,17 @@ export class OfficeEditor {
       throw error;
     }
     this.toolbar.element.hidden = toolbar === false || this.core.isReadOnly();
-    this.root.append(this.toolbar.element, this.findBar.element, this.notice, area, this.source);
-    if (characterCount) this.root.append(this.createCounter());
+    this.root.append(this.toolbar.element, this.findBar.element, this.notice, area, this.source, this.preview);
+    this.createTabs();
+    this.tabs.hidden = !tabs || this.core.isReadOnly();
+    this.hasTabs = tabs;
+    if (tabs || characterCount) {
+      const footer = document.createElement('div');
+      footer.className = 'oe-footer';
+      footer.append(this.tabs);
+      if (characterCount) footer.append(this.createCounter());
+      this.root.append(footer);
+    }
     // 본문에서 Alt+F10으로 툴바에 간다. Tab은 표와 목록에서 쓰이기 때문이다.
     this.root.addEventListener('keydown', (event) => {
       if (event.altKey && event.key === 'F10') {
@@ -127,7 +154,7 @@ export class OfficeEditor {
     if (toolbar && toolbar.includes('find')) {
       this.root.addEventListener('keydown', (event) => {
         if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
-        if (this.sourceBefore !== null || this.core.isReadOnly()) return;
+        if (this.view !== 'edit' || this.core.isReadOnly()) return;
         event.preventDefault();
         this.findBar.open();
       });
@@ -150,8 +177,10 @@ export class OfficeEditor {
   /** 문서를 불러온다. 실행 취소 기록은 새로 시작하고 change는 발생하지 않는다. */
   setHTML(html: string): SetHTMLResult {
     const result = this.core.setHTML(html);
+    this.updateCount();
     this.findBar.refresh();
-    if (this.sourceBefore !== null) this.fillSource();
+    if (this.view === 'source') this.fillSource();
+    if (this.view === 'preview') this.preview.srcdoc = this.getPreviewHTML();
     return result;
   }
 
@@ -171,15 +200,17 @@ export class OfficeEditor {
   }
 
   focus(): void {
-    if (this.sourceBefore !== null) this.source.focus();
+    if (this.view === 'source') this.source.focus();
+    else if (this.view === 'preview') this.preview.focus();
     else this.core.focus();
   }
 
   setReadOnly(readOnly: boolean): void {
-    if (readOnly && this.sourceBefore !== null) this.toggleSource();
+    if (readOnly) this.setView('edit', false);
     if (readOnly) this.findBar.close();
     this.core.setReadOnly(readOnly);
     this.toolbar.element.hidden = readOnly || !this.toolbar.hasItems;
+    this.tabs.hidden = readOnly || !this.hasTabs;
   }
 
   /** 추적 중인 변경은 모두 적용한 상태로 바꾼다. */
@@ -190,7 +221,7 @@ export class OfficeEditor {
   /** 인쇄용 HTML 문서. 추적 중인 변경은 모두 적용한 상태다. */
   getPrintHTML(): string {
     const page = '@page{margin:15mm}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0}tr,img{break-inside:avoid}h1,h2,h3,h4{break-after:avoid}.oe-content{overflow:visible}';
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${document.title.replace(/[<>&]/g, '')}</title><style>${contentCss}${page}</style></head><body><div class="oe-content">${this.getHTML({ changes: 'accept' })}</div></body></html>`;
+    return this.page(page);
   }
 
   /** 인쇄 창을 연다. 여기서 'PDF로 저장'을 고르면 PDF가 된다. */
@@ -249,6 +280,7 @@ export class OfficeEditor {
       timer = setTimeout(() => this.destroyed || render(), 200);
     });
     render();
+    this.updateCount = render;
     return counter;
   }
 
@@ -281,18 +313,73 @@ export class OfficeEditor {
     };
   }
 
-  private toggleSource(): void {
-    if (this.sourceBefore === null) {
-      this.findBar.close();
-      this.fillSource();
-    } else {
+  getView(): EditorView {
+    return this.view;
+  }
+
+  /** 편집, HTML 소스, 미리보기를 바꾼다. 읽기 전용이면 편집 화면만 쓴다. */
+  setView(view: EditorView, focus = true): void {
+    if (this.core.isReadOnly()) view = 'edit';
+    if (view !== this.view) {
+      if (this.view === 'edit') {
+        this.findBar.close();
+        // 탭을 바꿀 때 편집기 높이가 달라지지 않게 한다.
+        this.root.style.setProperty('--oe-view-height', `${this.area.offsetHeight}px`);
+      }
       this.applySource();
       this.sourceBefore = null;
+      this.view = view;
+      if (view === 'source') this.fillSource();
+      this.preview.srcdoc = view === 'preview' ? this.getPreviewHTML() : '';
+      this.root.classList.toggle('oe-source-open', view === 'source');
+      this.root.classList.toggle('oe-preview-open', view === 'preview');
+      this.toolbar.setView(view);
+      for (const tab of this.tabs.children as HTMLCollectionOf<HTMLElement>) {
+        const selected = tab.dataset.view === view;
+        tab.setAttribute('aria-selected', String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+      }
     }
-    const open = this.sourceBefore !== null;
-    this.root.classList.toggle('oe-source-open', open);
-    this.toolbar.setSourceMode(open);
-    this.focus();
+    if (focus) this.focus();
+  }
+
+  private createTabs(): void {
+    const names: [EditorView, string][] = [['edit', this.messages.tabEdit], ['source', 'HTML'], ['preview', this.messages.tabPreview]];
+    this.tabs.className = 'oe-tabs';
+    this.tabs.setAttribute('role', 'tablist');
+    this.tabs.setAttribute('aria-label', this.messages.tabs);
+    for (const [view, label] of names) {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'oe-tab';
+      tab.dataset.view = view;
+      tab.textContent = label;
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(view === 'edit'));
+      tab.tabIndex = view === 'edit' ? 0 : -1;
+      tab.onclick = () => this.setView(view);
+      this.tabs.append(tab);
+    }
+    this.tabs.onkeydown = (event) => {
+      const all = [...this.tabs.children] as HTMLElement[];
+      const at = all.indexOf(event.target as HTMLElement);
+      const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: all.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const tab = all[(next + all.length) % all.length];
+      this.setView(tab.dataset.view as EditorView, false);
+      tab.focus();
+    };
+  }
+
+  private getPreviewHTML(): string {
+    return this.page('body{margin:0;padding:24px 28px}', '<base target="_blank">');
+  }
+
+  private page(css: string, head = ''): string {
+    const title = document.title.replace(/[<>&]/g, '');
+    const nonce = this.nonce ? ` nonce="${this.nonce.replace(/[^\w+/=-]/g, '')}"` : '';
+    return `<!DOCTYPE html><html><head><meta charset="utf-8">${head}<title>${title}</title><style${nonce}>${contentCss}${css}</style></head><body><div class="oe-content">${this.getHTML({ changes: 'accept' })}</div></body></html>`;
   }
 
   private fillSource(): void {
