@@ -49,6 +49,9 @@ const SYMBOLS = [
 
 /** 검은 글자가 잘 읽히는 연한 색. 이름은 i18n의 recommendedNames와 순서가 같다. */
 const RECOMMENDED = ['#dbe9f9', '#d9f1f5', '#dcf3ea', '#eaf5dc', '#fff7d6', '#fdebd9', '#fde2e2', '#fbe1ee', '#efe2f7', '#eceff3'];
+/** 흰 바탕에서 잘 읽히는 진한 색. 선 색에도 쓴다. */
+const TEXT_COLORS = ['#000000', '#5f6670', '#c00000', '#c2410c', '#7c4a1e', '#2e7d32', '#0b7285', '#1a66c9', '#1e3a8a', '#7e22ce'];
+const HIGHLIGHTS = ['#fff2a8', '#ffdcb0', '#ffcfcf', '#fbd0e4', '#e5d2f5', '#cfe2fa', '#c4edf3', '#c8efdd', '#ddf0c2', '#e3e6ea'];
 /** 한 줄에 10개. 첫 줄은 무채색, 다음은 같은 색을 연한 것부터 진한 것까지 놓는다. */
 const PALETTE = [
   '#ffffff', '#f2f2f2', '#d9d9d9', '#bfbfbf', '#a6a6a6', '#7f7f7f', '#595959', '#404040', '#262626', '#000000',
@@ -56,6 +59,29 @@ const PALETTE = [
   '#e06666', '#ed9a4a', '#ffd23f', '#8fc256', '#4fbf94', '#45b5c8', '#4a90d9', '#7277d8', '#a56bcf', '#e0609d',
   '#a61c1c', '#b45309', '#a87b00', '#4d7c0f', '#0f766e', '#0e7490', '#1e4f9c', '#3730a3', '#6b21a8', '#9d174d',
 ];
+
+interface ColorOptions {
+  initial: string;
+  recommended: string[];
+  names: string;
+  /** 색을 지우는 버튼의 이름. 없으면 색을 꼭 골라야 한다. */
+  none?: string;
+  /** 지금 색이 없을 때 마지막에 쓴 색을 대신 골라 두지 않는다. */
+  showCurrentOnly?: boolean;
+  current: () => unknown;
+  apply: (color: string | null) => void;
+}
+
+/** 입력한 주소를 링크로 바꾼다. 쓸 수 없는 주소면 null */
+function toHref(input: string): string | null {
+  const value = input.trim();
+  if (!value || /\s/.test(value)) return null;
+  if (/^(https?:\/\/|ftp:\/\/|mailto:|tel:)./i.test(value) || /^[/#?.]/.test(value)) return value;
+  if (/^[^/:@]+@[^/:@]+$/.test(value)) return `mailto:${value}`;
+  // localhost:3000처럼 포트가 붙은 주소가 아니면 콜론 앞은 프로토콜이다.
+  if (/^[^/?#]*:(?!\d+([/?#]|$))/.test(value)) return null;
+  return `https://${value}`;
+}
 
 /** 저장된 색(rgb(), 색 이름 등)을 #rrggbb로 바꾼다. 읽을 수 없으면 null */
 function toHexColor(value: unknown): string | null {
@@ -145,23 +171,6 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     return el;
   }
 
-  function color(label: string | Icon, title: string, initial: string, apply: (value: string) => void) {
-    const el = document.createElement('label');
-    el.className = 'oe-btn oe-color';
-    el.title = title;
-    const input = document.createElement('input');
-    input.type = 'color';
-    input.value = initial;
-    input.setAttribute('aria-label', title);
-    el.style.setProperty('--oe-color', initial);
-    input.onchange = () => {
-      el.style.setProperty('--oe-color', input.value);
-      apply(input.value);
-    };
-    el.append(typeof label === 'string' ? label : drawIcon(label), input);
-    return el;
-  }
-
   const chain = () => engine.chain().focus();
   const align = (value: 'left' | 'center' | 'right' | 'justify') => () => {
     if (engine.isActive('image')) chain().updateAttributes('image', { align: value === 'center' || value === 'right' ? value : null }).run();
@@ -202,8 +211,24 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     strike: () => button(ICONS.strike, t.strike, () => chain().toggleStrike().run(), mark('strike')),
     superscript: () => button(ICONS.superscript, t.superscript, () => chain().unsetSubscript().toggleSuperscript().run(), mark('superscript')),
     subscript: () => button(ICONS.subscript, t.subscript, () => chain().unsetSuperscript().toggleSubscript().run(), mark('subscript')),
-    color: () => color(ICONS.color, t.color, '#c00000', (v) => chain().setColor(v).run()),
-    background: () => color(ICONS.background, t.background, '#fff2a8', (v) => chain().setBackgroundColor(v).run()),
+    color: () =>
+      colorPicker(ICONS.color, t.color, {
+        initial: '#c00000',
+        recommended: TEXT_COLORS,
+        names: t.textColorNames,
+        none: t.defaultColor,
+        current: () => engine.getAttributes('textStyle').color,
+        apply: (v) => (v ? chain().setColor(v) : chain().unsetColor()).run(),
+      }),
+    background: () =>
+      colorPicker(ICONS.background, t.background, {
+        initial: '#fff2a8',
+        recommended: HIGHLIGHTS,
+        names: t.highlightNames,
+        none: t.noColor,
+        current: () => engine.getAttributes('textStyle').backgroundColor,
+        apply: (v) => (v ? chain().setBackgroundColor(v) : chain().unsetBackgroundColor()).run(),
+      }),
     clear: () => button(ICONS.clear, t.clear, () => chain().clearFormatting().run()),
     alignLeft: () => button(ICONS.alignLeft, t.alignLeft, align('left')),
     alignCenter: () => button(ICONS.alignCenter, t.alignCenter, align('center'), { active: isAligned('center') }),
@@ -231,7 +256,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     indent: () => button(ICONS.indent, t.indent, () => chain().indent().run(), { enabled: () => engine.can().indent() }),
     quote: () => button(ICONS.quote, t.quote, () => chain().toggleBlockquote().run(), mark('blockquote')),
     hr: () => button(ICONS.hr, t.hr, () => chain().setHorizontalRule().run()),
-    link: () => button(ICONS.link, t.link, editLink, mark('link')),
+    link: linkPicker,
     image: imageButton,
     table: tablePicker,
     symbol: symbolPicker,
@@ -275,7 +300,15 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     button(ICONS.merge, t.merge, () => chain().mergeCells().run(), { enabled: () => engine.can().mergeCells() }),
     button(ICONS.split, t.split, () => chain().splitCell().run(), { enabled: () => engine.can().splitCell() }),
     button(ICONS.headerRow, t.headerRow, () => chain().toggleHeaderRow().run()),
-    cellColorPicker(),
+    colorPicker(ICONS.cellColor, t.cellColor, {
+      initial: '#dbe9f9',
+      recommended: RECOMMENDED,
+      names: t.recommendedNames,
+      none: t.noColor,
+      showCurrentOnly: true,
+      current: () => engine.getAttributes(engine.isActive('tableHeader') ? 'tableHeader' : 'tableCell').backgroundColor,
+      apply: (v) => chain().setCellAttribute('backgroundColor', v).run(),
+    }),
     borderPicker(),
     iconSelect(
       (value) => ({ middle: ICONS.valignMiddle, bottom: ICONS.valignBottom })[value] ?? ICONS.valignTop,
@@ -298,13 +331,82 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     return el;
   }
 
-  function editLink() {
-    const url = window.prompt(t.linkPrompt, engine.getAttributes('link').href ?? 'https://');
-    if (url === null) return;
-    if (!url || url === 'https://') chain().extendMarkRange('link').unsetLink().run();
-    else if (engine.state.selection.empty && !engine.isActive('link')) {
-      chain().insertContent({ type: 'text', text: url, marks: [{ type: 'link', attrs: { href: url } }] }).run();
-    } else chain().extendMarkRange('link').setLink({ href: url }).run();
+  function linkPicker() {
+    const active = () => engine.isActive('link');
+    return popup(ICONS.link, t.link, (panel, close) => {
+      panel.classList.add('oe-link');
+      const field = (name: string) => {
+        const label = document.createElement('label');
+        const input = document.createElement('input');
+        input.type = 'text';
+        label.append(name, input);
+        input.onkeydown = (event) => {
+          if (event.key !== 'Enter' || event.isComposing) return;
+          event.preventDefault(); // 편집기를 감싼 폼이 전송되지 않게 한다
+          apply();
+        };
+        panel.append(label);
+        return input;
+      };
+      const url = field(t.linkUrl);
+      url.inputMode = 'url';
+      url.spellcheck = false;
+      url.placeholder = 'https://';
+      const text = field(t.linkText);
+      const error = document.createElement('p');
+      error.className = 'oe-link-error';
+      error.setAttribute('role', 'alert');
+      url.oninput = () => {
+        url.removeAttribute('aria-invalid');
+        error.textContent = '';
+      };
+      let original = '';
+      const remove = () => {
+        close();
+        chain().extendMarkRange('link').unsetLink().run();
+      };
+      const apply = () => {
+        if (!url.value.trim() && active()) return remove();
+        const href = url.value === original && original ? original : toHref(url.value);
+        if (!href) {
+          url.setAttribute('aria-invalid', 'true');
+          error.textContent = t.linkInvalid;
+          return url.focus();
+        }
+        close();
+        if (engine.state.selection.empty && !active()) {
+          const label = text.value.trim() || url.value.trim();
+          chain().insertContent({ type: 'text', text: label, marks: [{ type: 'link', attrs: { href } }] }).run();
+        } else chain().extendMarkRange('link').setLink({ href }).run();
+      };
+      const unlink = button(t.linkRemove, t.linkRemove, remove);
+      panel.append(error, actionsRow(close, apply, unlink));
+      panel.addEventListener('oe-open', () => {
+        original = engine.getAttributes('link').href ?? '';
+        url.value = original;
+        url.dispatchEvent(new Event('input'));
+        text.value = '';
+        // 글자를 선택했거나 링크 안이면 있는 글자에 링크를 건다.
+        text.parentElement!.hidden = !engine.state.selection.empty || active();
+        unlink.hidden = !active();
+        url.focus();
+        url.select();
+      });
+    }, active);
+  }
+
+  /** 패널 아래쪽의 취소와 적용 버튼 */
+  function actionsRow(close: () => void, apply: () => void, first?: HTMLElement) {
+    const row = document.createElement('div');
+    row.className = 'oe-color-row oe-color-actions';
+    const ok = button(t.colorApply, t.colorApply, apply);
+    ok.classList.add('oe-primary');
+    const cancel = button(t.cancel, t.cancel, () => {
+      close();
+      core.focus();
+    });
+    row.append(...(first ? [first] : []), cancel, ok);
+    return row;
   }
 
   function imageButton() {
@@ -322,7 +424,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     return wrap;
   }
 
-  function popup(label: Icon, title: string, build: (panel: HTMLElement, close: () => void) => void) {
+  function popup(label: string | Icon, title: string, build: (panel: HTMLElement, close: () => void) => void, active?: () => boolean) {
     const wrap = document.createElement('div');
     wrap.className = 'oe-picker';
     const panel = document.createElement('div');
@@ -337,28 +439,31 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       panel.style.left = '0px';
       const over = panel.getBoundingClientRect().right - element.getBoundingClientRect().right + 6;
       if (over > 0) panel.style.left = `${-over}px`;
-    });
+    }, { active });
     const close = () => {
       panel.hidden = true;
       toggle.setAttribute('aria-expanded', 'false');
     };
     toggle.setAttribute('aria-expanded', 'false');
     toggle.classList.add('oe-has-panel');
-    build(panel, close);
     const onMouseDown = (event: MouseEvent) => {
       if (!wrap.contains(event.target as Node)) close();
     };
     wrap.onkeydown = (event) => {
       if (event.key !== 'Escape' || panel.hidden) return;
+      event.stopPropagation(); // 패널 안에서 연 패널만 닫는다
       close();
       toggle.focus();
     };
     // 본문에 입력하거나 단축키를 쓰면 닫는다.
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!panel.hidden && !wrap.contains(event.target as Node)) close();
+      if (panel.hidden || wrap.contains(event.target as Node)) return;
+      // Escape는 패널 안에서 연 패널부터 하나씩 닫는다.
+      if (event.key !== 'Escape' || !panel.querySelector('.oe-panel:not([hidden])')) close();
     };
     document.addEventListener('mousedown', onMouseDown);
     document.addEventListener('keydown', onKeyDown);
+    build(panel, close);
     cleanups.push(() => {
       document.removeEventListener('mousedown', onMouseDown);
       document.removeEventListener('keydown', onKeyDown);
@@ -415,9 +520,10 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     });
   }
 
-  /** 색을 고른 뒤 적용을 눌러야 셀에 반영된다. */
-  function cellColorPicker() {
-    const wrap = popup(ICONS.cellColor, t.cellColor, (panel, close) => {
+  /** 색을 고른 뒤 적용을 눌러야 반영된다. */
+  function colorPicker(icon: string | Icon, title: string, options: ColorOptions) {
+    let last: string | null = options.initial;
+    const wrap = popup(icon, title, (panel, close) => {
       panel.classList.add('oe-colors');
       let value: string | null = null;
       const swatches: HTMLElement[] = [];
@@ -464,12 +570,13 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         for (const el of swatches) el.setAttribute('aria-pressed', String(el.dataset.color === next));
       };
       const apply = () => {
+        if (!value && !options.none) code.setAttribute('aria-invalid', 'true');
         if (code.getAttribute('aria-invalid')) return code.focus();
         close();
-        chain().setCellAttribute('backgroundColor', value).run();
-        if (value) toggle.style.setProperty('--oe-color', value);
+        options.apply(value);
+        if (value) toggle.style.setProperty('--oe-color', (last = value));
       };
-      palette(t.recommended, RECOMMENDED, t.recommendedNames.split(','));
+      palette(t.recommended, options.recommended, options.names.split(','));
       palette(t.allColors, PALETTE);
       more.oninput = () => show(more.value);
       code.oninput = () => {
@@ -486,24 +593,15 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       const current = document.createElement('div');
       current.className = 'oe-color-row';
       current.append(sample, code, moreLabel);
-      const actionsRow = document.createElement('div');
-      actionsRow.className = 'oe-color-row oe-color-actions';
-      const ok = button(t.colorApply, t.colorApply, apply);
-      ok.classList.add('oe-primary');
-      const cancel = button(t.cancel, t.cancel, () => {
-        close();
-        core.focus();
-      });
-      actionsRow.append(button(t.noColor, t.noColor, () => show(null)), cancel, ok);
-      panel.append(current, actionsRow);
+      const none = options.none ? button(options.none, options.none, () => show(null)) : undefined;
+      panel.append(current, actionsRow(close, apply, none));
       panel.addEventListener('oe-open', () => {
-        const attrs = engine.isActive('tableHeader') ? engine.getAttributes('tableHeader') : engine.getAttributes('tableCell');
-        show(toHexColor(attrs.backgroundColor));
+        show(toHexColor(options.current()) ?? (options.showCurrentOnly ? null : last));
       });
     });
     const toggle = wrap.querySelector('button')!;
     toggle.classList.add('oe-color');
-    toggle.style.setProperty('--oe-color', '#dbe9f9');
+    toggle.style.setProperty('--oe-color', options.initial);
     return wrap;
   }
 
@@ -565,7 +663,13 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       const options = document.createElement('div');
       options.className = 'oe-group';
       options.append(
-        color(t.borderColor, t.borderColor, line.color, (v) => (line.color = v)),
+        colorPicker(t.borderColor, t.borderColor, {
+          initial: line.color,
+          recommended: TEXT_COLORS,
+          names: t.textColorNames,
+          current: () => line.color,
+          apply: (v) => (line.color = v!),
+        }),
         select(t.borderWidth, [['1px', '1'], ['2px', '2'], ['3px', '3']], (v) => (line.width = Number(v) as 1 | 2 | 3), () => String(line.width)),
         select(
           t.borderStyle,

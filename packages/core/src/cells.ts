@@ -1,7 +1,10 @@
 import { Extension, getStyleProperty } from '@tiptap/core';
 import { TableCell, TableHeader } from '@tiptap/extension-table';
-import { isInTable, selectedRect } from '@tiptap/pm/tables';
+import type { Node } from '@tiptap/pm/model';
+import type { EditorState, Transaction } from '@tiptap/pm/state';
+import { addColumn, isInTable, rowIsHeader, selectedRect, TableMap, tableNodeTypes, type TableRect } from '@tiptap/pm/tables';
 import { safeCss } from './safe-css';
+import { isSuggestChangesEnabled } from './track';
 
 export type BorderMode = 'all' | 'outer' | 'inner' | 'none';
 export interface BorderLine {
@@ -84,10 +87,112 @@ export const HeaderCell = TableHeader.extend({
   },
 }).configure({ HTMLAttributes: { style: 'padding: 6px 8px; text-align: left' } });
 
+/** 맞닿은 두 선은 하나로 그려지며, 굵은 쪽이 보인다. */
+const thicker = (a: string, b: string) => ((parseFloat(b) || 0) > (parseFloat(a) || 0) ? b : a);
+
+/** prosemirror-tables 1.8.5의 addRow는 가로로 병합된 셀을 지날 때 다음 칸을 빠뜨려 직접 구현한다. */
+function addRow(tr: Transaction, { map, tableStart, table }: TableRect, row: number) {
+  const types = tableNodeTypes(table.type.schema);
+  // 제목 행 옆에는 보통 행을 넣는다.
+  let ref: number | null = row > 0 ? row - 1 : 0;
+  if (rowIsHeader(map, table, ref)) ref = row === 0 || row === map.height ? null : row;
+  const cells: Node[] = [];
+  for (let col = 0; col < map.width; col++) {
+    const pos = map.map[row * map.width + col];
+    if (row > 0 && row < map.height && pos === map.map[(row - 1) * map.width + col]) {
+      const { attrs } = table.nodeAt(pos)!;
+      tr.setNodeMarkup(tableStart + pos, null, { ...attrs, rowspan: attrs.rowspan + 1 });
+      col += attrs.colspan - 1;
+    } else {
+      const type = ref === null ? types.cell : table.nodeAt(map.map[ref * map.width + col])!.type;
+      cells.push(type.createAndFill()!);
+    }
+  }
+  let pos = tableStart;
+  for (let i = 0; i < row; i++) pos += table.child(i).nodeSize;
+  tr.insert(pos, types.row.create(null, cells));
+}
+
+/** 행이나 열을 넣고, 새 셀이 주변의 테두리를 이어받게 한다. */
+function insertLine(state: EditorState, tr: Transaction, axis: 'row' | 'column', side: 'before' | 'after') {
+  const rect = selectedRect(state);
+  const { map, table, tableStart } = rect;
+  const isRow = axis === 'row';
+  const [start, end] = isRow ? [rect.top, rect.bottom] : [rect.left, rect.right];
+  const at = side === 'before' ? start : end;
+  const near = side === 'before' ? start : end - 1;
+  (isRow ? addRow : addColumn)(tr, rect, at);
+  // 추적 중에는 테두리 변경까지 기록에 남아 번거로우므로 행과 열만 추가한다.
+  if (isSuggestChangesEnabled(state)) return;
+
+  // 아래는 행 기준으로 적었다. 열이면 가로와 세로를 바꿔 읽는다.
+  const [top, right, bottom, left]: Side[] = isRow ? ['top', 'right', 'bottom', 'left'] : ['left', 'bottom', 'right', 'top'];
+  const [height, width] = isRow ? [map.height, map.width] : [map.width, map.height];
+  const cellAt = (m: TableMap, line: number, i: number) => m.map[isRow ? line * m.width + i : i * m.width + line];
+  const border = (pos: number, s: Side): string => (table.nodeAt(pos)!.attrs.borders ?? defaults())[s];
+  /** 두 칸 사이의 선. 병합되어 선이 없으면 null */
+  const between = (a: number | null, b: number | null, sideA: Side, sideB: Side) => {
+    if (a === b) return null;
+    if (a === null) return border(b!, sideB);
+    return b === null ? border(a, sideA) : thicker(border(a, sideA), border(b, sideB));
+  };
+  const horizontal = (line: number, i: number) =>
+    between(line > 0 ? cellAt(map, line - 1, i) : null, line < height ? cellAt(map, line, i) : null, bottom, top);
+  const vertical = (line: number, i: number) =>
+    between(i > 0 ? cellAt(map, line, i - 1) : null, i < width ? cellAt(map, line, i) : null, right, left);
+  /** from에서 가까운 줄부터 찾는다. */
+  const nearest = (from: number, first: number, last: number, find: (line: number) => string | null) => {
+    for (let d = 0; d <= height; d++) {
+      for (const line of [from - d, from + d]) {
+        const value = line >= first && line <= last ? find(line) : null;
+        if (value) return value;
+      }
+    }
+    return null;
+  };
+
+  const next: Node = tr.doc.nodeAt(tableStart - 1)!;
+  const nextMap = TableMap.get(next);
+  const changes = new Map<number, Partial<Borders>>();
+  const set = (pos: number, value: Partial<Borders>) => changes.set(pos, { ...changes.get(pos), ...value });
+  const edge = at === 0 || at === height;
+  for (let i = 0; i < width; i++) {
+    const outer = horizontal(at, i);
+    if (!outer) continue; // 병합된 셀이 늘어난 자리
+    // 표 끝에 넣으면 바깥 선은 새 셀로 옮기고, 원래 끝이던 자리에는 안쪽 선을 긋는다.
+    const inner = edge ? (nearest(at, 1, height - 1, (line) => horizontal(line, i)) ?? outer) : outer;
+    set(cellAt(nextMap, at, i), {
+      [top]: at === 0 ? outer : inner,
+      [bottom]: at === 0 ? inner : outer,
+      [left]: nearest(near, 0, height - 1, (line) => vertical(line, i)) ?? DEFAULT_LINE,
+      [right]: nearest(near, 0, height - 1, (line) => vertical(line, i + 1)) ?? DEFAULT_LINE,
+    });
+    if (edge) set(cellAt(nextMap, at === 0 ? 1 : at - 1, i), { [at === 0 ? top : bottom]: inner });
+  }
+  for (const [pos, sides] of changes) {
+    const current: Borders | null = next.nodeAt(pos)!.attrs.borders;
+    const value = normalize({ ...(current ?? defaults()), ...sides });
+    if (value || current) tr.setNodeAttribute(tableStart + pos, 'borders', value);
+  }
+}
+
+const insertCommand = (axis: 'row' | 'column', side: 'before' | 'after') => () =>
+  ({ state, tr, dispatch }: { state: EditorState; tr: Transaction; dispatch?: unknown }) => {
+    if (!isInTable(state)) return false;
+    if (dispatch) insertLine(state, tr, axis, side);
+    return true;
+  };
+
 export const CellCommands = Extension.create({
   name: 'officeCells',
+  // 표 확장보다 나중에 등록되어 행과 열 추가 명령을 대신한다.
+  priority: 50,
   addCommands() {
     return {
+      addRowBefore: insertCommand('row', 'before'),
+      addRowAfter: insertCommand('row', 'after'),
+      addColumnBefore: insertCommand('column', 'before'),
+      addColumnAfter: insertCommand('column', 'after'),
       setCellBorders:
         (mode, line = { width: 1, style: 'solid', color: '#bfbfbf' }) =>
         ({ state, tr, dispatch }) => {

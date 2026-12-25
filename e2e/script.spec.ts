@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 test('script 한 줄로 두 편집기가 서로 독립적으로 동작한다', async ({ page }) => {
   const [first, second] = [page.locator('.oe-root').nth(0), page.locator('.oe-root').nth(1)];
   await expect(first.locator('.oe-content strong')).toHaveText('textarea');
-  await expect(second.locator('.oe-toolbar button')).toHaveCount(4);
+  await expect(second.locator('.oe-toolbar button:visible')).toHaveCount(4);
   await expect(second.locator('.oe-content p')).toHaveAttribute('data-placeholder', 'Write a comment');
   await second.locator('.oe-content').click();
   await second.getByRole('button', { name: 'Bold' }).click();

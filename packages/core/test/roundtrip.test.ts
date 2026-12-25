@@ -244,6 +244,60 @@ describe('셀 테두리', () => {
     expect(cellBorders(editor)).toEqual([null, null, null, null]);
   });
 
+  it('행과 열을 추가하면 바깥 선과 안쪽 선을 이어받는다', () => {
+    const [outer, inner] = ['3px solid #0000ff', '2px solid #ff0000'];
+    for (const command of ['addRowBefore', 'addRowAfter', 'addColumnBefore', 'addColumnAfter'] as const) {
+      for (const at of [0, 1, 3]) {
+        const editor = open();
+        editor.insertTable(2, 2);
+        const cells = cellPositions(editor);
+        const all = () => editor.engine.commands.setCellSelection({ anchorCell: cells[0], headCell: cells[3] });
+        all();
+        editor.engine.commands.setCellBorders('inner', RED);
+        editor.engine.commands.setCellBorders('outer', { width: 3, style: 'solid', color: '#0000ff' });
+        const before = editor.getHTML();
+        editor.engine.commands.setTextSelection(cells[at] + 2);
+        editor.engine.chain()[command]().run();
+        const [rows, cols] = command.startsWith('addRow') ? [3, 2] : [2, 3];
+        const borders = cellBorders(editor);
+        expect(borders).toHaveLength(6);
+        borders.forEach((b, i) => {
+          const [r, c] = [Math.floor(i / cols), i % cols];
+          expect(b, `${command} ${at} ${i}`).toEqual({
+            top: r === 0 ? outer : inner,
+            bottom: r === rows - 1 ? outer : inner,
+            left: c === 0 ? outer : inner,
+            right: c === cols - 1 ? outer : inner,
+          });
+        });
+        expectStable(editor.getHTML());
+        editor.engine.commands.undo();
+        expect(editor.getHTML()).toBe(before);
+      }
+    }
+  });
+
+  it('병합된 셀 옆에 행을 추가해도 테두리를 이어받고, 기본 테두리는 그대로 둔다', () => {
+    const editor = open();
+    editor.insertTable(3, 3);
+    editor.engine.commands.setTextSelection(cellPositions(editor)[4] + 2);
+    editor.engine.commands.addRowAfter();
+    expect(cellBorders(editor)).toEqual(Array(12).fill(null));
+
+    let cells = cellPositions(editor);
+    editor.engine.commands.setCellSelection({ anchorCell: cells[0], headCell: cells[11] });
+    editor.engine.commands.setCellBorders('all', RED);
+    editor.engine.commands.setCellSelection({ anchorCell: cells[0], headCell: cells[4] });
+    editor.engine.commands.mergeCells();
+    cells = cellPositions(editor);
+    editor.engine.commands.setTextSelection(cells[1] + 2); // 병합 셀 가운데에 행이 들어간다
+    editor.engine.commands.addRowAfter();
+    editor.engine.commands.setTextSelection(cells[0] + 2);
+    editor.engine.commands.addRowBefore();
+    for (const b of cellBorders(editor)) expect(Object.values(b)).toEqual(Array(4).fill('2px solid #ff0000'));
+    expectStable(editor.getHTML());
+  });
+
   it('병합된 셀과 세로 정렬을 유지한다', () => {
     const editor = open();
     editor.insertTable(3, 3);

@@ -5,7 +5,7 @@ test('셀 배경색을 고르고 적용하거나 취소한다', async ({ page })
   await page.goto('/');
   await page.evaluate(() => (window as any).editor.setHTML('<table><tbody><tr><td><p>가</p></td><td><p>나</p></td></tr><tr><td><p>다</p></td><td><p>라</p></td></tr></tbody></table>'));
   const cell = page.locator('.oe-content td');
-  const panel = page.locator('.oe-colors');
+  const panel = page.locator('.oe-colors:visible');
   const button = (name: string) => panel.getByRole('button', { name, exact: true });
   const open = () => page.getByRole('button', { name: '셀 배경', exact: true }).click();
   const colors = () => cell.evaluateAll((all) => all.map((el) => (el as HTMLElement).style.backgroundColor));
@@ -19,7 +19,7 @@ test('셀 배경색을 고르고 적용하거나 취소한다', async ({ page })
   await button('#ffe699').click();
   await expect(button('#ffe699')).toHaveAttribute('aria-pressed', 'true');
   expect(await colors()).toEqual(['', '', '', '']); // 결정하기 전
-  const { violations } = await new AxeBuilder({ page }).include('.oe-colors').analyze();
+  const { violations } = await new AxeBuilder({ page }).include('.oe-colors:not([hidden])').analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
   await button('적용').click();
   await expect(panel).toBeHidden();
