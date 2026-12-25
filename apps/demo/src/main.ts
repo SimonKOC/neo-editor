@@ -5,6 +5,7 @@ import { createSample } from './sample';
 const LOST = { images: '그림', shapes: '도형', notes: '각주', equations: '수식' };
 const editor = OfficeEditor.create('#editor', {
   toolbar: [...OfficeEditor.defaultToolbar, '|', 'custom:openDocx', 'custom:saveDocx'],
+  characterCount: true,
   trackChanges: { author: '데모 사용자' },
   customTools: {
     openDocx: {

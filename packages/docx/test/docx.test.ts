@@ -24,7 +24,7 @@ const docx = (body: string, extra: Record<string, string> = {}) =>
   }).map(([k, v]) => [k, strToU8(v)])));
 
 it.each([
-  ['글자 서식', '<p>보통 <strong>굵게</strong> <em>기울임</em> <u>밑줄</u> <s>취소</s> x<sup>2</sup> H<sub>2</sub>O <span style="color: #cc0000; font-size: 16pt; font-family: \'바탕\'; background-color: #ffff00">색</span></p>'],
+  ['글자 서식', '<p>보통 <strong>굵게</strong> <em>기울임</em> <u>밑줄</u> <s>취소</s> x<sup>2</sup> H<sub>2</sub>O <span style="color: #cc0000; font-size: 16pt; font-family: \'바탕\'; background-color: #ffff00">색</span> <span style="letter-spacing: -0.5px">자간</span></p>'],
   ['제목, 정렬, 줄간격, 들여쓰기', '<h1>하나</h1><h2 style="text-align: center">둘</h2><h4>넷</h4><p style="text-align: right">오른쪽</p><p style="line-height: 1.8">줄간격</p><p style="margin-left: 64px">들여쓰기</p>'],
   ['공백, 줄바꿈, 빈 문단', '<p>가&nbsp; &nbsp;나<br>다</p><p><br></p><p>끝</p>'],
   ['목록', '<ul><li><p>하나</p><ol><li><p>안쪽</p></li><li><p>둘</p></li></ol></li><li><p>다음</p></li></ul><p>사이</p><ol><li><p>새 번호</p></li></ol><p>사이</p><ol start="5"><li><p>다섯</p></li></ol>'],

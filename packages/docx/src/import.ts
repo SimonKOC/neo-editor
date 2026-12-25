@@ -477,6 +477,8 @@ function runCss(rPr: Element | null): Css {
   else if (fill) css.background = /^[\da-f]{6}$/i.test(fill) ? `#${fill.toLowerCase()}` : '';
   const size = Number(val(kid(rPr, 'sz')));
   if (size) css.size = `${size / 2}pt`;
+  const spacing = Number(val(kid(rPr, 'spacing')));
+  if (spacing) css.spacing = `${Math.round(spacing / 1.5) / 10}px`;
   const fonts = kid(rPr, 'rFonts');
   const font = attr(fonts, 'eastAsia') ?? attr(fonts, 'ascii') ?? attr(fonts, 'hAnsi');
   if (font) css.font = font;
@@ -493,6 +495,7 @@ function format(html: string, css: Css): string {
   if (css.color) style.color = css.color;
   if (css.background) style['background-color'] = css.background;
   if (css.size) style['font-size'] = css.size;
+  if (css.spacing) style['letter-spacing'] = css.spacing;
   if (css.font) style['font-family'] = `'${css.font.replace(/[^\p{L}\p{N} _.-]/gu, '')}'`;
   let out = html;
   if (css.position === 'superscript') out = `<sup>${out}</sup>`;

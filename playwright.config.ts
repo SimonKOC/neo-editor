@@ -6,9 +6,12 @@ export default defineConfig({
   workers: 4,
   timeout: 30_000,
   use: { baseURL: 'http://127.0.0.1:5199', channel: 'chrome', actionTimeout: 5_000, viewport: { width: 1280, height: 900 } },
-  webServer: {
-    command: 'node node_modules/vite/bin/vite.js preview apps/demo --host 127.0.0.1 --port 5199 --strictPort',
-    url: 'http://127.0.0.1:5199',
-    reuseExistingServer: true,
-  },
+  webServer: [
+    {
+      command: 'node node_modules/vite/bin/vite.js preview apps/demo --host 127.0.0.1 --port 5199 --strictPort',
+      url: 'http://127.0.0.1:5199',
+      reuseExistingServer: true,
+    },
+    { command: 'node --conditions=@my-editor/source examples/collab/server.mjs', url: 'http://127.0.0.1:5190', reuseExistingServer: true },
+  ],
 });

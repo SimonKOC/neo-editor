@@ -19,6 +19,9 @@ declare module '@tiptap/core' {
     blockLineHeight: {
       setBlockLineHeight: (value: string | null) => ReturnType;
     };
+    letterSpacing: {
+      setLetterSpacing: (value: string | null) => ReturnType;
+    };
   }
 }
 
@@ -47,6 +50,32 @@ const BlockLineHeight = Extension.create({
           ['paragraph', 'heading']
             .map((type) => commands.updateAttributes(type, { lineHeight: value }))
             .some(Boolean),
+    };
+  },
+});
+
+const LetterSpacing = Extension.create({
+  name: 'letterSpacing',
+  addGlobalAttributes() {
+    return [
+      {
+        types: ['textStyle'],
+        attributes: {
+          letterSpacing: {
+            default: null,
+            parseHTML: (el) => /^-?[\d.]+(px|pt|em)$/.exec(getStyleProperty(el, 'letter-spacing') ?? '')?.[0] ?? null,
+            renderHTML: (attrs) => (safeCss(attrs.letterSpacing) ? { style: `letter-spacing: ${attrs.letterSpacing}` } : {}),
+          },
+        },
+      },
+    ];
+  },
+  addCommands() {
+    return {
+      setLetterSpacing:
+        (value) =>
+        ({ chain }) =>
+          chain().setMark('textStyle', { letterSpacing: value }).removeEmptyTextStyle().run(),
     };
   },
 });
@@ -112,6 +141,7 @@ export function createExtensions({ placeholder = '', author = '', collaboration 
     TextStyleKit.configure({ lineHeight: false }),
     TextAlign.configure({ types: ['paragraph', 'heading'] }),
     BlockLineHeight,
+    LetterSpacing,
     OfficeFormatting,
     Placeholder.configure({ placeholder }),
     Table.configure({ resizable: true, cellMinWidth: 32, HTMLAttributes: { style: 'border-collapse: collapse' } }),

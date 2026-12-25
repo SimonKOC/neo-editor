@@ -22,12 +22,14 @@ test('업로드 중에 글을 쓰고 커서를 옮겨도 이미지가 원래 자
   });
   await expect(page.locator('.oe-uploading')).toHaveCount(3);
   expect(await page.evaluate(() => (window as any).editor.isUploading())).toBe(true);
-  // 클릭과 키 입력이 편집기 상태에 반영된 뒤에 다음으로 넘어간다.
   const cursor = () => page.evaluate(() => (window as any).editor.core.engine.state.selection.from);
   await content(page).locator('p').first().click();
   await expect.poll(cursor).toBeLessThan(3);
-  await page.keyboard.press('Home');
-  await expect.poll(cursor).toBe(1);
+  // 엔진은 포커스를 받고 20ms 뒤 커서를 다시 맞추므로, 그 사이에 누른 Home은 되돌려질 수 있다.
+  await expect(async () => {
+    await page.keyboard.press('Home');
+    expect(await cursor()).toBe(1);
+  }).toPass();
   await page.keyboard.type('new ');
   await page.evaluate(async () => {
     const w = window as any;

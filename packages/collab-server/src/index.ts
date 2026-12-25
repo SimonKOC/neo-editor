@@ -45,6 +45,8 @@ export function createCollabServer(options: CollabServerOptions) {
   if (typeof options.authorize !== 'function') throw new Error('createCollabServer: authorize가 필요합니다');
   if (!Array.isArray(options.allowedOrigins)) throw new Error('createCollabServer: allowedOrigins가 필요합니다');
   const report = options.onError ?? console.error;
+  // 브라우저를 닫는 등 상대가 끊은 것은 오류가 아니다.
+  const reportSocket = (error: NodeJS.ErrnoException) => ['ECONNRESET', 'EPIPE'].includes(error.code ?? '') || report(error);
   const wss = new WebSocketServer({ noServer: true, maxPayload: options.maxMessageBytes ?? 20 * 1024 * 1024 });
   const rooms = new Map<string, Room>();
 
@@ -117,7 +119,7 @@ export function createCollabServer(options: CollabServerOptions) {
     let open = false;
     ws.on('message', (data: ArrayBuffer) => (open ? receive(room, ws, new Uint8Array(data), access) : queue.push(data)));
     ws.on('close', () => void leave(room, ws));
-    ws.on('error', report);
+    ws.on('error', reportSocket);
     try {
       await room.ready;
     } catch (error) {
@@ -161,7 +163,7 @@ export function createCollabServer(options: CollabServerOptions) {
     /** http 서버의 'upgrade' 이벤트에 연결한다. 문서 이름은 basePath 뒤의 경로다. */
     async handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer, basePath = '/') {
       const refuse = (status: string) => socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
-      socket.on('error', report);
+      socket.on('error', reportSocket);
       try {
         if (!options.allowedOrigins.includes(req.headers.origin ?? '')) return refuse('403 Forbidden');
         const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);

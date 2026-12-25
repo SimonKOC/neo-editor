@@ -11,7 +11,8 @@
     "test": "vitest run",
     "e2e": "node scripts/build.mjs script && vite build apps/demo --logLevel error && playwright test",
     "build:demo": "vite build apps/demo",
-    "check:packages": "node scripts/build.mjs && node scripts/check-packages.mjs"
+    "check:packages": "node scripts/build.mjs && node scripts/check-packages.mjs",
+    "collab": "node --conditions=@my-editor/source examples/collab/server.mjs"
   },
   "devDependencies": {
     "@my-editor/core": "workspace:*",

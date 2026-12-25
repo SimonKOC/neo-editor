@@ -24,6 +24,8 @@ export interface OfficeEditorOptions extends Omit<EditorCoreOptions, 'onError' |
   language?: Language;
   /** 보여줄 도구와 순서. '|'는 구분선, false는 툴바 없음 */
   toolbar?: ToolbarItem[] | false;
+  /** 아래쪽에 글자 수를 보여준다. */
+  characterCount?: boolean;
   /** toolbar에서 'custom:이름'으로 넣을 버튼 */
   customTools?: Record<string, CustomTool>;
   /** 본문 높이. 숫자는 px. 생략하면 내용에 맞춰 늘어난다. */
@@ -60,7 +62,7 @@ export class OfficeEditor {
   }
 
   private constructor(element: HTMLElement, options: OfficeEditorOptions) {
-    const { language = 'ko', toolbar = DEFAULT_TOOLBAR, height, customTools = {}, ...coreOptions } = options;
+    const { language = 'ko', toolbar = DEFAULT_TOOLBAR, height, customTools = {}, characterCount = false, ...coreOptions } = options;
     this.messages = MESSAGES[language] ?? MESSAGES.ko;
     injectStyle(options.nonce);
 
@@ -100,6 +102,8 @@ export class OfficeEditor {
         openFind: () => this.findBar.open(),
         showError: (error) => this.showError(error),
         print: () => void this.print(),
+        toggleFullscreen: () => this.setFullscreen(!this.isFullscreen()),
+        isFullscreen: () => this.isFullscreen(),
         custom: Object.fromEntries(
           Object.entries(customTools).map(([name, tool]) => [name, { ...tool, run: () => tool.run(this) }]),
         ),
@@ -110,6 +114,7 @@ export class OfficeEditor {
     }
     this.toolbar.element.hidden = toolbar === false || this.core.isReadOnly();
     this.root.append(this.toolbar.element, this.findBar.element, this.notice, area, this.source);
+    if (characterCount) this.root.append(this.createCounter());
     // 본문에서 Alt+F10으로 툴바에 간다. Tab은 표와 목록에서 쓰이기 때문이다.
     this.root.addEventListener('keydown', (event) => {
       if (event.altKey && event.key === 'F10') {
@@ -211,8 +216,43 @@ export class OfficeEditor {
     return this.core.on(event, handler);
   }
 
+  isFullscreen(): boolean {
+    return this.root.classList.contains('oe-fullscreen');
+  }
+
+  setFullscreen(enabled: boolean): void {
+    if (enabled === this.isFullscreen()) return;
+    this.root.classList.toggle('oe-fullscreen', enabled);
+    // 뒤의 페이지가 함께 스크롤되지 않게 한다.
+    document.documentElement.classList.toggle('oe-has-fullscreen', enabled);
+    this.toolbar.refresh();
+  }
+
+  private createCounter(): HTMLElement {
+    const counter = document.createElement('div');
+    counter.className = 'oe-count';
+    let shown: unknown = null;
+    const render = () => {
+      const { doc } = this.core.engine.state;
+      if (doc === shown) return;
+      shown = doc;
+      const text = this.core.getText().replace(/[\n\u200b]/g, '');
+      // 이모지나 조합된 글자도 한 글자로 센다.
+      const count = (value: string) => [...new Intl.Segmenter().segment(value)].length;
+      counter.textContent = format(this.messages.characters, count(text).toLocaleString(), count(text.replace(/\s/g, '')).toLocaleString());
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    this.core.engine.on('update', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => this.destroyed || render(), 200);
+    });
+    render();
+    return counter;
+  }
+
   destroy(): void {
     if (this.destroyed) return;
+    this.setFullscreen(false);
     this.releaseField();
     this.destroyed = true;
     this.toolbar.destroy();

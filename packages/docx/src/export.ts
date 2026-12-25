@@ -300,7 +300,9 @@ function runStyle(el: HTMLElement): Run {
   if (tag === 'SUP') run.superScript = true;
   if (tag === 'SUB') run.subScript = true;
   if (tag === 'CODE') run.font = 'Consolas';
-  const { color, backgroundColor, fontSize, fontFamily } = el.style;
+  const { color, backgroundColor, fontSize, fontFamily, letterSpacing } = el.style;
+  const spacing = /^(-?[\d.]+)(px|pt)$/.exec(letterSpacing);
+  if (spacing) run.characterSpacing = Math.round(Number(spacing[1]) * (spacing[2] === 'pt' ? 20 : TWIP));
   if (hex(color)) run.color = hex(color);
   if (hex(backgroundColor)) run.shading = { type: ShadingType.CLEAR, fill: hex(backgroundColor)! };
   const size = /^([\d.]+)(px|pt)$/.exec(fontSize);

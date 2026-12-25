@@ -70,3 +70,18 @@ test('Word로 저장하고 다시 연다', async ({ page }) => {
   await expect.poll(() => page.locator('.oe-content img').evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/docx-word.png` });
 });
+
+test('전체 화면, 자간, 글자 수', async ({ page }) => {
+  await page.locator('.oe-content').click();
+  await page.keyboard.type('ab cd');
+  await expect(page.locator('.oe-count')).toHaveText('글자 수 5 (공백 제외 4)');
+  await page.keyboard.press('Control+a');
+  await page.getByLabel('자간').selectOption('2px');
+  await expect(page.locator('.oe-content span')).toHaveCSS('letter-spacing', '2px');
+  await button(page, '전체 화면').click();
+  await expect(button(page, '전체 화면')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.locator('.oe-root').boundingBox()).toEqual({ x: 0, y: 0, width: 1280, height: 900 });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/full.png` });
+  await button(page, '전체 화면').click();
+  expect((await page.locator('.oe-root').boundingBox())!.width).toBeLessThan(1280);
+});

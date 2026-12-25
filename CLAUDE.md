@@ -5,9 +5,10 @@
 
 ## 현재 상태
 
-- 0단계 시제품, 1단계(코어, 공개 API, `<script>` 단일 파일), 2단계(셀 테두리, 업로드, 찾기/바꾸기, 특수문자) 구현 완료 (2026-12-25). 로컬 git 저장소만 있고 원격은 없음
-- 남은 0단계 확인: 실제 한글 키보드 입력, 메일 프로그램과 Gmail/Outlook/네이버 수신 화면 (사용자와 함께)
-- 다음 작업은 `doc/04-roadmap.md`의 3단계
+- 로드맵 0~6단계 구현 완료 (2026-12-26). 로컬 git 저장소만 있고 원격은 없음. npm에 배포하지 않음
+- 사용자와 함께 할 확인: 실제 한글 키보드 입력, Word/Excel/한글에서 실제 복사/붙여넣기, 메일 프로그램과 Gmail/Outlook/네이버 수신 화면
+- 사용자가 정할 것: npm 패키지 이름, 저작권자 표기
+- 만들지 않은 기능은 `doc/01-features.md`에 있음
 
 ## 명령
 
@@ -16,6 +17,8 @@ pnpm은 전역 설치하지 않고 corepack으로 실행한다. 현재 corepack�
 - `corepack pnpm install`
 - `corepack pnpm dev`: 데모 페이지
 - `corepack pnpm build`: `packages/ui/dist/office-editor.js` 생성. `examples/script-tag.html`에서 사용
+- `corepack pnpm check:packages`: 배포 형태로 묶어 임시 프로젝트에 설치해 확인. `dist`를 다시 만드므로 e2e와 동시에 실행하지 않는다
+- `corepack pnpm collab`: 공동 편집 예제 서버 (e2e도 5190 포트로 사용)
 - `corepack pnpm typecheck`, `corepack pnpm test`, `corepack pnpm e2e` (e2e는 라이브러리와 데모를 빌드한 뒤 설치된 Chrome으로 실행. 서로 독립적이라 동시에 실행 가능)
 
 ## 문서

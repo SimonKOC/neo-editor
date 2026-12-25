@@ -6,6 +6,8 @@ interface Actions {
   openFind: () => void;
   showError: (error: unknown) => void;
   print: () => void;
+  toggleFullscreen: () => void;
+  isFullscreen: () => boolean;
   custom: Record<string, { label: string; title?: string; run: () => void }>;
 }
 
@@ -23,8 +25,8 @@ const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 
 const ITEMS = [
   'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'clear',
-  'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'bulletList', 'orderedList', 'outdent', 'indent',
-  'quote', 'hr', 'link', 'image', 'table', 'symbol', 'find', 'track', 'print', 'source',
+  'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'letterSpacing', 'bulletList', 'orderedList', 'outdent', 'indent',
+  'quote', 'hr', 'link', 'image', 'table', 'symbol', 'find', 'track', 'print', 'fullscreen', 'source',
 ] as const;
 type ItemName = (typeof ITEMS)[number];
 export type ToolbarItem = ItemName | '|' | `custom:${string}`;
@@ -32,14 +34,15 @@ export type ToolbarItem = ItemName | '|' | `custom:${string}`;
 export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', '|', 'block', 'font', 'size', '|',
   'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'clear', '|',
-  'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', '|',
-  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'table', 'symbol', '|', 'find', 'track', 'print', 'source',
+  'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'letterSpacing', '|',
+  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'table', 'symbol', '|', 'find', 'track', 'print', 'fullscreen', 'source',
 ];
 
 const SYMBOLS = [
   ['symbolGeneral', '※☆★○●◎◇◆□■△▲▽▼♡♥♠♣♪♬☎☏✓✔✕✗§¶†‡·…‥「」『』【】《》〈〉“”‘’©®™'],
   ['symbolMath', '±×÷=≠≤≥≒≡∞∴∵√∑∏∫∂∈∩∪⊂⊃∠⊥%‰℃℉Å°′″㎜㎝㎞㎟㎠㎡㎢㏄㎖ℓ㎎㎏㎐㎑㎒㎓₩€£¥¢αβγδθλμπσφω'],
   ['symbolNumber', '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑴⑵⑶⑷⑸⑹⑺⑻⑼⑽ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅰⅱⅲⅳⅴ㉠㉡㉢㉣㉤㉮㉯㉰㉱㉲½⅓¼¾¹²³₁₂₃'],
+  ['symbolEmoji', '😀😄😂🙂😉😍🤔😢😮😎👍👎👏🙏💪👌🎉🎂🎁🌸🔥⭐💡📌📎📅📞📧📷🏠🚗⏰✅❌❗❓💯❤'],
   ['symbolArrow', '→←↑↓↔↕↗↙↖↘⇒⇐⇔▶◀▷◁☞☜─│┌┐└┘├┤┬┴┼━┃'],
 ] as const;
 
@@ -184,6 +187,13 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         (v) => chain().setBlockLineHeight(v || null).run(),
         () => engine.getAttributes('heading').lineHeight ?? engine.getAttributes('paragraph').lineHeight ?? '',
       ),
+    letterSpacing: () =>
+      select(
+        t.letterSpacing,
+        [[t.letterSpacing, ''], ...['-1px', '-0.5px', '0.5px', '1px', '2px', '3px'].map((v): [string, string] => [v.replace(/^(?=\d)/, '+'), v])],
+        (v) => chain().setLetterSpacing(v || null).run(),
+        () => engine.getAttributes('textStyle').letterSpacing ?? '',
+      ),
     bulletList: () => button(t.bulletLabel, t.bulletList, () => chain().toggleBulletList().run(), mark('bulletList')),
     orderedList: () => button(t.orderedLabel, t.orderedList, () => chain().toggleOrderedList().run(), mark('orderedList')),
     outdent: () => button(t.outdentLabel, t.outdent, () => chain().outdent().run(), { enabled: () => engine.can().outdent() }),
@@ -197,6 +207,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     find: () => button(t.findLabel, t.find, actions.openFind),
     track: trackPicker,
     print: () => button(t.printLabel, t.print, actions.print),
+    fullscreen: () => button(t.fullscreenLabel, t.fullscreen, actions.toggleFullscreen, { active: actions.isFullscreen }),
     source: () => button('HTML', t.source, actions.toggleSource),
   };
 
@@ -486,6 +497,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   return {
     element,
     hasItems: items.length > 0,
+    refresh,
     focus: () => (tabStop ?? stops()[0])?.focus(),
     setSourceMode(open: boolean) {
       element.classList.toggle('oe-source-mode', open);
