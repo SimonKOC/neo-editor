@@ -8,21 +8,13 @@
     <style>
       body { margin: 0; background: #eceff3; color: #1f2328; font-family: 'Malgun Gothic', sans-serif; }
       main { max-width: 1000px; margin: 0 auto; padding: 20px; }
-      h1 { font-size: 18px; margin: 0; }
-      .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
-      .bar h1 { margin-right: auto; }
+      h1 { font-size: 18px; margin: 0 0 12px; }
       #result { margin-top: 16px; }
-      #result iframe { width: 100%; height: 700px; border: 1px solid #c9ced6; background: #fff; }
     </style>
   </head>
   <body>
     <main>
-      <div class="bar">
-        <h1>Neo Editor</h1>
-        <button id="sample">예제 문서 열기</button>
-        <button id="preview">메일 미리보기</button>
-        <button id="eml">.eml 저장</button>
-      </div>
+      <h1>Neo Editor</h1>
       <div id="editor"></div>
       <div id="result" aria-live="polite"></div>
     </main>

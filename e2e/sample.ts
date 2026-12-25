@@ -1,5 +1,23 @@
+import type { Page } from '@playwright/test';
+
 /** 메일 호환성 확인용 문서 (doc/03-email.md) */
 export function createSample(): string {
+  function drawImage(): string {
+    const canvas = document.createElement('canvas');
+    canvas.width = 480;
+    canvas.height = 240;
+    const g = canvas.getContext('2d')!;
+    g.fillStyle = '#2f6fbf';
+    g.fillRect(0, 0, 480, 240);
+    g.fillStyle = '#ffd34d';
+    g.beginPath();
+    g.arc(120, 120, 70, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 48px sans-serif';
+    g.fillText('480×240', 220, 137);
+    return canvas.toDataURL('image/png');
+  }
   const src = drawImage();
   const cell = (text: string, width: string, extra = '', style = '') =>
     `<td colwidth="${width}" ${extra} style="${style}"><p>${text}</p></td>`;
@@ -25,19 +43,8 @@ export function createSample(): string {
 <p>링크: <a href="https://example.com">example.com 열기</a></p>`;
 }
 
-function drawImage(): string {
-  const canvas = document.createElement('canvas');
-  canvas.width = 480;
-  canvas.height = 240;
-  const g = canvas.getContext('2d')!;
-  g.fillStyle = '#2f6fbf';
-  g.fillRect(0, 0, 480, 240);
-  g.fillStyle = '#ffd34d';
-  g.beginPath();
-  g.arc(120, 120, 70, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = '#ffffff';
-  g.font = 'bold 48px sans-serif';
-  g.fillText('480×240', 220, 137);
-  return canvas.toDataURL('image/png');
+/** 서식, 병합된 표, 이미지가 들어 있는 문서를 연다. */
+export async function openSample(page: Page): Promise<void> {
+  const html = await page.evaluate(createSample);
+  await page.evaluate((value) => (window as any).editor.setHTML(value), html);
 }

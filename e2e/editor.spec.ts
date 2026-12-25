@@ -1,5 +1,5 @@
-import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { openSample } from './sample';
 
 const content = (page: Page) => page.locator('.oe-content');
 const getHTML = (page: Page): Promise<string> => page.evaluate(() => (window as any).editor.getHTML());
@@ -132,14 +132,16 @@ test('소스에서 고친 내용을 반영하고, 정리된 항목을 알린다'
 });
 
 test('예제 문서가 저장 후 똑같이 복원되고 .eml로 내보내진다', async ({ page }) => {
-  await page.getByRole('button', { name: '예제 문서 열기' }).click();
+  await openSample(page);
   await expect(page.locator('.oe-content img')).toHaveCount(2);
   const saved = await getHTML(page);
   const result = await page.evaluate((html) => (window as any).editor.setHTML(html), saved);
   expect(result.removed).toEqual([]);
   expect(await getHTML(page)).toBe(saved);
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '.eml 저장' }).click()]);
-  const eml = await readFile(await download.path(), 'utf8');
+  const eml: string = await page.evaluate(async () => {
+    const { editor, toEml } = window as any;
+    return toEml(await editor.exportEmail(), { subject: 'test' });
+  });
   expect(eml.match(/^Content-ID:/gm)).toHaveLength(1);
   expect(eml).toContain('multipart/related');
 });

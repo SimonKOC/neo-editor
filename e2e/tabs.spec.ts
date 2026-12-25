@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { openSample } from './sample';
 
 test('아래쪽 탭으로 편집, HTML, 미리보기를 오간다', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: '예제 문서 열기' }).click();
+  await openSample(page);
   const tab = (name: string) => page.getByRole('tab', { name, exact: true });
   const shot = async (name: string) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/tab-${name}.png`, fullPage: true }));
   const height = (await page.locator('.oe-area').boundingBox())!.height;

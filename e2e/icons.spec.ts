@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { openSample } from './sample';
 
 test('툴바의 버튼은 모두 아이콘이고 이름을 가진다', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: '예제 문서 열기' }).click();
+  await openSample(page);
   await page.locator('.oe-content td').nth(3).click();
   const bad = await page.locator('.oe-toolbar .oe-btn').evaluateAll((all) =>
     all

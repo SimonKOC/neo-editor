@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openSample } from './sample';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 test.beforeEach(async ({ page }) => {
@@ -36,7 +37,7 @@ test('인쇄 문서에 본문만 들어가고, 인쇄가 끝나면 정리된다'
     };
   });
   await page.reload();
-  await button(page, '예제 문서 열기').click();
+  await openSample(page);
   await button(page, '인쇄 / PDF로 저장').click();
   await expect.poll(() => page.evaluate(() => (window as any).printed ?? '')).not.toBe('');
   expect(await page.evaluate(() => (window as any).printed)).not.toContain('굵게\n');
@@ -47,7 +48,7 @@ test('인쇄 문서에 본문만 들어가고, 인쇄가 끝나면 정리된다'
 });
 
 test('Word로 저장하고 다시 연다', async ({ page }) => {
-  await button(page, '예제 문서 열기').click();
+  await openSample(page);
   const before = await page.evaluate(() => (window as any).editor.getHTML());
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Word 저장').click()]);
   const file = process.env.SHOTS ? `${process.env.SHOTS}/export.docx` : await download.path();
