@@ -47,6 +47,24 @@ const SYMBOLS = [
   ['symbolArrow', '→←↑↓↔↕↗↙↖↘⇒⇐⇔▶◀▷◁☞☜─│┌┐└┘├┤┬┴┼━┃'],
 ] as const;
 
+/** 검은 글자가 잘 읽히는 연한 색. 이름은 i18n의 recommendedNames와 순서가 같다. */
+const RECOMMENDED = ['#dbe9f9', '#d9f1f5', '#dcf3ea', '#eaf5dc', '#fff7d6', '#fdebd9', '#fde2e2', '#fbe1ee', '#efe2f7', '#eceff3'];
+/** 한 줄에 10개. 첫 줄은 무채색, 다음은 같은 색을 연한 것부터 진한 것까지 놓는다. */
+const PALETTE = [
+  '#ffffff', '#f2f2f2', '#d9d9d9', '#bfbfbf', '#a6a6a6', '#7f7f7f', '#595959', '#404040', '#262626', '#000000',
+  '#f8b4b4', '#f9cb9c', '#ffe699', '#c5e0a5', '#a5dfc6', '#a2dce6', '#9fc5f0', '#b6b9ee', '#d3b3ea', '#f4b0d0',
+  '#e06666', '#ed9a4a', '#ffd23f', '#8fc256', '#4fbf94', '#45b5c8', '#4a90d9', '#7277d8', '#a56bcf', '#e0609d',
+  '#a61c1c', '#b45309', '#a87b00', '#4d7c0f', '#0f766e', '#0e7490', '#1e4f9c', '#3730a3', '#6b21a8', '#9d174d',
+];
+
+/** 저장된 색(rgb(), 색 이름 등)을 #rrggbb로 바꾼다. 읽을 수 없으면 null */
+function toHexColor(value: unknown): string | null {
+  const context = document.createElement('canvas').getContext('2d');
+  if (typeof value !== 'string' || !value || !context) return null;
+  context.fillStyle = value;
+  return /^#[\da-f]{6}$/.test(context.fillStyle) ? context.fillStyle : null;
+}
+
 export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Messages, actions: Actions) {
   const unknown = items.filter(
     (item) => item !== '|' && !ITEMS.includes(item as ItemName) && !(item.startsWith('custom:') && actions.custom[item.slice(7)]),
@@ -257,7 +275,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     button(ICONS.merge, t.merge, () => chain().mergeCells().run(), { enabled: () => engine.can().mergeCells() }),
     button(ICONS.split, t.split, () => chain().splitCell().run(), { enabled: () => engine.can().splitCell() }),
     button(ICONS.headerRow, t.headerRow, () => chain().toggleHeaderRow().run()),
-    color(ICONS.cellColor, t.cellColor, '#dbe9f9', (v) => chain().setCellAttribute('backgroundColor', v).run()),
+    cellColorPicker(),
     borderPicker(),
     iconSelect(
       (value) => ({ middle: ICONS.valignMiddle, bottom: ICONS.valignBottom })[value] ?? ICONS.valignTop,
@@ -395,6 +413,98 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         panel.append(title, grid);
       }
     });
+  }
+
+  /** 색을 고른 뒤 적용을 눌러야 셀에 반영된다. */
+  function cellColorPicker() {
+    const wrap = popup(ICONS.cellColor, t.cellColor, (panel, close) => {
+      panel.classList.add('oe-colors');
+      let value: string | null = null;
+      const swatches: HTMLElement[] = [];
+      const palette = (title: string, colors: string[], names: string[] = []) => {
+        const heading = document.createElement('div');
+        heading.className = 'oe-palette-title';
+        heading.textContent = title;
+        const grid = document.createElement('div');
+        grid.className = 'oe-palette';
+        grid.setAttribute('role', 'group');
+        grid.setAttribute('aria-label', title);
+        colors.forEach((color, i) => {
+          const name = names[i] ?? color;
+          const el = gridButton('', name, () => show(color));
+          el.dataset.color = color;
+          el.title = name;
+          el.style.backgroundColor = color;
+          el.ondblclick = apply;
+          grid.append(el);
+          swatches.push(el);
+        });
+        panel.append(heading, grid);
+      };
+      const sample = document.createElement('span');
+      sample.className = 'oe-color-sample';
+      const code = document.createElement('input');
+      code.type = 'text';
+      code.maxLength = 7;
+      code.spellcheck = false;
+      code.setAttribute('aria-label', t.colorCode);
+      const more = document.createElement('input');
+      more.type = 'color';
+      const moreLabel = document.createElement('label');
+      moreLabel.className = 'oe-btn oe-more-colors';
+      moreLabel.append(t.moreColors, more);
+
+      const show = (next: string | null, typing = false) => {
+        value = next;
+        sample.style.backgroundColor = next ?? '';
+        sample.classList.toggle('oe-no-color', !next);
+        if (!typing) code.value = next ?? '';
+        if (next) more.value = next;
+        code.removeAttribute('aria-invalid');
+        for (const el of swatches) el.setAttribute('aria-pressed', String(el.dataset.color === next));
+      };
+      const apply = () => {
+        if (code.getAttribute('aria-invalid')) return code.focus();
+        close();
+        chain().setCellAttribute('backgroundColor', value).run();
+        if (value) toggle.style.setProperty('--oe-color', value);
+      };
+      palette(t.recommended, RECOMMENDED, t.recommendedNames.split(','));
+      palette(t.allColors, PALETTE);
+      more.oninput = () => show(more.value);
+      code.oninput = () => {
+        const text = code.value.trim().replace(/^#?/, '#').toLowerCase();
+        if (/^#([\da-f]{3}|[\da-f]{6})$/.test(text)) show(text.length === 4 ? text.replace(/[\da-f]/g, '$&$&') : text, true);
+        else if (text === '#') show(null, true);
+        else code.setAttribute('aria-invalid', 'true');
+      };
+      code.onkeydown = (event) => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault(); // 편집기를 감싼 폼이 전송되지 않게 한다
+        apply();
+      };
+      const current = document.createElement('div');
+      current.className = 'oe-color-row';
+      current.append(sample, code, moreLabel);
+      const actionsRow = document.createElement('div');
+      actionsRow.className = 'oe-color-row oe-color-actions';
+      const ok = button(t.colorApply, t.colorApply, apply);
+      ok.classList.add('oe-primary');
+      const cancel = button(t.cancel, t.cancel, () => {
+        close();
+        core.focus();
+      });
+      actionsRow.append(button(t.noColor, t.noColor, () => show(null)), cancel, ok);
+      panel.append(current, actionsRow);
+      panel.addEventListener('oe-open', () => {
+        const attrs = engine.isActive('tableHeader') ? engine.getAttributes('tableHeader') : engine.getAttributes('tableCell');
+        show(toHexColor(attrs.backgroundColor));
+      });
+    });
+    const toggle = wrap.querySelector('button')!;
+    toggle.classList.add('oe-color');
+    toggle.style.setProperty('--oe-color', '#dbe9f9');
+    return wrap;
   }
 
   function trackPicker() {
