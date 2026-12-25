@@ -4,9 +4,13 @@ import { EditorState, TextSelection } from '@tiptap/pm/state';
 import { createExtensions } from './extensions';
 import { fromStorageHTML, toStorageHTML } from './html';
 import { findRemoved, sanitizeHTML } from './sanitize';
+import { searchStatus, type SearchStatus } from './search';
+import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from './uploads';
 
 export { formatSource } from './html';
 export { sanitizeHTML } from './sanitize';
+export type { BorderLine, BorderMode } from './cells';
+export type { SearchStatus } from './search';
 export type { Editor } from '@tiptap/core';
 
 export interface EditorCoreOptions {
@@ -145,25 +149,51 @@ export class EditorCore {
     view.focus();
   }
 
-  async insertImage(file: File): Promise<void> {
+  /** 지금 커서 위치에 넣는다. 업로드하는 동안 편집하거나 커서를 옮겨도 원래 자리에 들어간다. */
+  async insertImages(files: File[]): Promise<void> {
+    const { engine } = this;
+    const pos = engine.state.selection.from;
+    const jobs = files.map((file) => ({ id: {}, loaded: this.loadImage(file).catch((error: unknown) => ({ error })) }));
+    engine.view.dispatch(engine.state.tr.setMeta(uploadKey, { add: jobs.map(({ id }) => ({ id, pos })) }));
+    // 업로드는 동시에 하고, 넣을 때는 고른 순서를 지킨다.
+    for (const [i, { id, loaded }] of jobs.entries()) {
+      const result = await loaded;
+      if (engine.isDestroyed) return;
+      const at = uploadPosition(engine.state, id);
+      if (at === null) continue; // 그 자리가 지워졌거나 다른 문서를 불러왔다
+      if ('error' in result) {
+        engine.view.dispatch(engine.state.tr.setMeta(uploadKey, { remove: id }));
+        (this.options.onError ?? console.error)(result.error);
+        continue;
+      }
+      const stayed = engine.state.selection.empty && engine.state.selection.from === at;
+      const { tr, schema } = engine.state;
+      const end = insertBlock(tr, at, schema.nodes.image.create(result));
+      if (stayed) selectAfter(tr, end);
+      const ids = jobs.slice(i + 1).map((job) => job.id);
+      engine.view.dispatch(tr.setMeta(uploadKey, { remove: id, following: { ids, pos: end } }));
+    }
+  }
+
+  isUploading(): boolean {
+    return hasUploads(this.engine.state);
+  }
+
+  searchStatus(): SearchStatus {
+    return searchStatus(this.engine.state);
+  }
+
+  private async loadImage(file: File) {
     if (!IMAGE_TYPES.includes(file.type)) throw new EditorError('unsupported-image', file.type || file.name);
     const src = this.options.uploadImage ? (await this.options.uploadImage(file)).url : await readDataURL(file);
     const natural = await imageSize(src);
-    if (this.engine.isDestroyed) return;
     const scale = natural ? Math.min(1, this.contentWidth() / natural.width) : 1;
-    this.engine
-      .chain()
-      .focus()
-      .insertContent({
-        type: 'image',
-        attrs: {
-          src,
-          alt: file.name.replace(/\.[^.]+$/, ''),
-          width: natural && Math.round(natural.width * scale),
-          height: natural && Math.round(natural.height * scale),
-        },
-      })
-      .run();
+    return {
+      src,
+      alt: file.name.replace(/\.[^.]+$/, ''),
+      width: natural && Math.round(natural.width * scale),
+      height: natural && Math.round(natural.height * scale),
+    };
   }
 
   destroy(): void {
@@ -185,9 +215,7 @@ export class EditorCore {
     template.innerHTML = sanitizeHTML(data?.getData('text/html') ?? '');
     if (template.content.textContent?.trim() || template.content.querySelector('table')) return false;
     event.preventDefault();
-    void (async () => {
-      for (const file of files) await this.insertImage(file);
-    })().catch((error) => (this.options.onError ?? console.error)(error));
+    void this.insertImages(files);
     return true;
   }
 }

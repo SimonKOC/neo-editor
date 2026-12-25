@@ -1,8 +1,9 @@
-import type { EditorCore } from '@my-editor/core';
+import type { BorderLine, BorderMode, EditorCore } from '@my-editor/core';
 import { format, type Messages } from './i18n';
 
 interface Actions {
   toggleSource: () => void;
+  openFind: () => void;
   showError: (error: unknown) => void;
 }
 
@@ -21,7 +22,7 @@ const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 const ITEMS = [
   'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'color', 'background', 'clear',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'bulletList', 'orderedList', 'outdent', 'indent',
-  'quote', 'hr', 'link', 'image', 'table', 'source',
+  'quote', 'hr', 'link', 'image', 'table', 'symbol', 'find', 'source',
 ] as const;
 type ItemName = (typeof ITEMS)[number];
 export type ToolbarItem = ItemName | '|';
@@ -30,8 +31,15 @@ export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', '|', 'block', 'font', 'size', '|',
   'bold', 'italic', 'underline', 'strike', 'color', 'background', 'clear', '|',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', '|',
-  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'table', '|', 'source',
+  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'table', 'symbol', '|', 'find', 'source',
 ];
+
+const SYMBOLS = [
+  ['symbolGeneral', '※☆★○●◎◇◆□■△▲▽▼♡♥♠♣♪♬☎☏✓✔✕✗§¶†‡·…‥「」『』【】《》〈〉“”‘’©®™'],
+  ['symbolMath', '±×÷=≠≤≥≒≡∞∴∵√∑∏∫∂∈∩∪⊂⊃∠⊥%‰℃℉Å°′″㎜㎝㎞㎟㎠㎡㎢㏄㎖ℓ㎎㎏㎐㎑㎒㎓₩€£¥¢αβγδθλμπσφω'],
+  ['symbolNumber', '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑴⑵⑶⑷⑸⑹⑺⑻⑼⑽ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅰⅱⅲⅳⅴ㉠㉡㉢㉣㉤㉮㉯㉰㉱㉲½⅓¼¾¹²³₁₂₃'],
+  ['symbolArrow', '→←↑↓↔↕↗↙↖↘⇒⇐⇔▶◀▷◁☞☜─│┌┐└┘├┤┬┴┼━┃'],
+] as const;
 
 export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Messages, actions: Actions) {
   const unknown = items.filter((item) => item !== '|' && !ITEMS.includes(item));
@@ -178,6 +186,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     link: () => button(t.link, t.link, editLink, mark('link')),
     image: imageButton,
     table: tablePicker,
+    symbol: symbolPicker,
+    find: () => button(t.findLabel, t.find, actions.openFind),
     source: () => button('HTML', t.source, actions.toggleSource),
   };
 
@@ -212,6 +222,13 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     button(t.split, t.split, () => chain().splitCell().run(), { enabled: () => engine.can().splitCell() }),
     button(t.headerRow, t.headerRow, () => chain().toggleHeaderRow().run()),
     color(t.cellColor, t.cellColor, '#dbe9f9', (v) => chain().setCellAttribute('backgroundColor', v).run()),
+    borderPicker(),
+    select(
+      t.valign,
+      [[t.valignTop, 'top'], [t.valignMiddle, 'middle'], [t.valignBottom, 'bottom']],
+      (v) => chain().setCellAttribute('verticalAlign', v).run(),
+      () => engine.getAttributes('tableHeader').verticalAlign ?? engine.getAttributes('tableCell').verticalAlign ?? 'top',
+    ),
   );
   group(tableRow, button(t.tableDelete, t.tableDelete, () => chain().deleteTable().run()));
 
@@ -230,12 +247,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     file.accept = 'image/png,image/jpeg,image/gif,image/webp,image/bmp';
     file.multiple = true;
     file.hidden = true;
-    file.onchange = async () => {
-      try {
-        for (const item of [...(file.files ?? [])]) await core.insertImage(item);
-      } catch (error) {
-        actions.showError(error);
-      }
+    file.onchange = () => {
+      void core.insertImages([...(file.files ?? [])]).catch(actions.showError);
       file.value = '';
     };
     const wrap = document.createElement('div');
@@ -243,47 +256,125 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     return wrap;
   }
 
-  function tablePicker() {
+  function popup(label: string, title: string, build: (panel: HTMLElement, close: () => void) => void) {
     const wrap = document.createElement('div');
     wrap.className = 'oe-picker';
     const panel = document.createElement('div');
     panel.className = 'oe-panel';
     panel.hidden = true;
-    const label = document.createElement('div');
-    label.textContent = t.tablePick;
-    const grid = document.createElement('div');
-    grid.className = 'oe-grid';
-    const highlight = (r: number, c: number) => {
-      label.textContent = format(t.tableSize, r, c);
-      for (const cell of grid.children as HTMLCollectionOf<HTMLElement>) {
-        cell.classList.toggle('oe-on', Number(cell.dataset.r) <= r && Number(cell.dataset.c) <= c);
-      }
+    const toggle = button(label, title, () => {
+      panel.hidden = !panel.hidden;
+      toggle.setAttribute('aria-expanded', String(!panel.hidden));
+      if (panel.hidden) return;
+      // 편집기 오른쪽 밖으로 나가지 않게 민다.
+      panel.style.left = '0px';
+      const over = panel.getBoundingClientRect().right - element.getBoundingClientRect().right + 6;
+      if (over > 0) panel.style.left = `${-over}px`;
+    });
+    const close = () => {
+      panel.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false');
     };
-    for (let r = 1; r <= 8; r++) {
-      for (let c = 1; c <= 8; c++) {
-        const cell = document.createElement('button');
-        cell.type = 'button';
-        cell.dataset.r = String(r);
-        cell.dataset.c = String(c);
-        cell.setAttribute('aria-label', format(t.tableInsert, r, c));
-        cell.onmousedown = (event) => event.preventDefault();
-        cell.onmouseenter = () => highlight(r, c);
-        cell.onfocus = () => highlight(r, c);
-        cell.onclick = () => {
-          panel.hidden = true;
-          core.insertTable(r, c);
-        };
-        grid.append(cell);
-      }
-    }
-    panel.append(grid, label);
-    wrap.append(button(t.tableLabel, t.table, () => (panel.hidden = !panel.hidden)), panel);
-    const closePanel = (event: MouseEvent) => {
-      if (!wrap.contains(event.target as Node)) panel.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    build(panel, close);
+    const onMouseDown = (event: MouseEvent) => {
+      if (!wrap.contains(event.target as Node)) close();
     };
-    document.addEventListener('mousedown', closePanel);
-    cleanups.push(() => document.removeEventListener('mousedown', closePanel));
+    wrap.onkeydown = (event) => {
+      if (event.key !== 'Escape' || panel.hidden) return;
+      close();
+      toggle.focus();
+    };
+    // 본문에 입력하거나 단축키를 쓰면 닫는다.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!panel.hidden && !wrap.contains(event.target as Node)) close();
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    cleanups.push(() => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    });
+    wrap.append(toggle, panel);
     return wrap;
+  }
+
+  function gridButton(label: string, title: string, run: () => void) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.textContent = label;
+    el.setAttribute('aria-label', title);
+    el.onmousedown = (event) => event.preventDefault();
+    el.onclick = run;
+    return el;
+  }
+
+  function tablePicker() {
+    return popup(t.tableLabel, t.table, (panel, close) => {
+      const label = document.createElement('div');
+      label.textContent = t.tablePick;
+      const grid = document.createElement('div');
+      grid.className = 'oe-grid';
+      const highlight = (r: number, c: number) => {
+        label.textContent = format(t.tableSize, r, c);
+        [...grid.children].forEach((cell, i) => cell.classList.toggle('oe-on', Math.floor(i / 8) < r && i % 8 < c));
+      };
+      for (let r = 1; r <= 8; r++) {
+        for (let c = 1; c <= 8; c++) {
+          const cell = gridButton('', format(t.tableInsert, r, c), () => {
+            close();
+            core.insertTable(r, c);
+          });
+          cell.onmouseenter = cell.onfocus = () => highlight(r, c);
+          grid.append(cell);
+        }
+      }
+      panel.append(grid, label);
+    });
+  }
+
+  function symbolPicker() {
+    return popup(t.symbol, t.symbol, (panel) => {
+      panel.classList.add('oe-symbols');
+      for (const [name, chars] of SYMBOLS) {
+        const title = document.createElement('div');
+        title.textContent = t[name];
+        const grid = document.createElement('div');
+        grid.className = 'oe-symbol-grid';
+        grid.append(...[...chars].map((ch) => gridButton(ch, ch, () => chain().insertContent({ type: 'text', text: ch }).run())));
+        panel.append(title, grid);
+      }
+    });
+  }
+
+  function borderPicker() {
+    return popup(t.border, t.border, (panel, close) => {
+      const line: BorderLine = { width: 1, style: 'solid', color: '#1f2328' };
+      const options = document.createElement('div');
+      options.className = 'oe-group';
+      options.append(
+        color(t.borderColor, t.borderColor, line.color, (v) => (line.color = v)),
+        select(t.borderWidth, [['1px', '1'], ['2px', '2'], ['3px', '3']], (v) => (line.width = Number(v) as 1 | 2 | 3), () => String(line.width)),
+        select(
+          t.borderStyle,
+          [[t.solid, 'solid'], [t.dashed, 'dashed'], [t.dotted, 'dotted']],
+          (v) => (line.style = v as BorderLine['style']),
+          () => line.style,
+        ),
+      );
+      const modes = document.createElement('div');
+      modes.className = 'oe-group';
+      const labels: [BorderMode, string][] = [['all', t.borderAll], ['outer', t.borderOuter], ['inner', t.borderInner], ['none', t.borderNone]];
+      modes.append(
+        ...labels.map(([mode, label]) =>
+          button(label, label, () => {
+            chain().setCellBorders(mode, line).run();
+            close();
+          }),
+        ),
+      );
+      panel.append(options, modes);
+    });
   }
 
   // 행을 숨기면 본문이 움직여 표 드래그를 방해하므로, 자리는 유지하고 비활성으로만 바꾼다.

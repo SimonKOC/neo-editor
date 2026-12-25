@@ -197,6 +197,106 @@ describe('표 명령', () => {
   });
 });
 
+describe('셀 테두리', () => {
+  const cellPositions = (editor: EditorCore) => {
+    const out: number[] = [];
+    editor.engine.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'tableCell') out.push(pos);
+    });
+    return out;
+  };
+  const cellBorders = (editor: EditorCore) =>
+    cellPositions(editor).map((pos) => editor.engine.state.doc.nodeAt(pos)!.attrs.borders);
+  const RED = { width: 2, style: 'solid', color: '#ff0000' } as const;
+
+  it('바깥쪽 테두리는 이웃 셀의 맞닿은 변도 함께 바꾼다', () => {
+    const editor = open();
+    editor.insertTable(3, 3);
+    const center = cellPositions(editor)[4];
+    editor.engine.commands.setTextSelection(center + 2);
+    editor.engine.commands.setCellBorders('outer', RED);
+    const borders = cellBorders(editor);
+    expect(Object.values(borders[4])).toEqual(Array(4).fill('2px solid #ff0000'));
+    expect(borders[1].bottom).toBe('2px solid #ff0000');
+    expect(borders[1].top).toBe('1px solid #bfbfbf');
+    expect(borders[3].right).toBe('2px solid #ff0000');
+    expect(borders[5].left).toBe('2px solid #ff0000');
+    expect(borders[7].top).toBe('2px solid #ff0000');
+    expect(borders[0]).toBeNull();
+    expectStable(editor.getHTML());
+  });
+
+  it('안쪽만, 없음, 기본값으로 되돌리기를 처리한다', () => {
+    const editor = open();
+    editor.insertTable(2, 2);
+    const cells = cellPositions(editor);
+    const all = () => editor.engine.commands.setCellSelection({ anchorCell: cells[0], headCell: cells[3] });
+    all();
+    editor.engine.commands.setCellBorders('inner', RED);
+    expect(cellBorders(editor)[0]).toEqual({ top: '1px solid #bfbfbf', left: '1px solid #bfbfbf', right: '2px solid #ff0000', bottom: '2px solid #ff0000' });
+    all();
+    editor.engine.commands.setCellBorders('none');
+    const saved = expectStable(editor.getHTML());
+    expect(saved).not.toContain('solid');
+    expect(cellBorders(open(saved))[0]).toEqual({ top: 'none', right: 'none', bottom: 'none', left: 'none' });
+    all();
+    editor.engine.commands.setCellBorders('all');
+    expect(cellBorders(editor)).toEqual([null, null, null, null]);
+  });
+
+  it('병합된 셀과 세로 정렬을 유지한다', () => {
+    const editor = open();
+    editor.insertTable(3, 3);
+    const cells = cellPositions(editor);
+    editor.engine.commands.setCellSelection({ anchorCell: cells[0], headCell: cells[4] });
+    editor.engine.commands.mergeCells();
+    editor.engine.commands.setCellBorders('outer', RED);
+    editor.engine.commands.setCellAttribute('verticalAlign', 'middle');
+    const borders = cellBorders(editor);
+    expect(borders.filter((b) => b?.left === '2px solid #ff0000')).toHaveLength(3); // 병합 셀과 오른쪽 두 셀
+    expect(expectStable(editor.getHTML())).toContain('vertical-align: middle');
+  });
+});
+
+describe('찾기/바꾸기', () => {
+  it('서식 경계와 nbsp를 넘어 찾고, 특수 기호는 글자 그대로 다룬다', () => {
+    const editor = open('<p>보<strong>고</strong>서 a.b</p><table><tbody><tr><td><p>보고서&nbsp;A.B axb</p></td></tr></tbody></table>');
+    const count = (query: string, matchCase = false) => {
+      editor.engine.commands.search(query, { matchCase });
+      return editor.searchStatus().count;
+    };
+    expect(count('보고서')).toBe(2);
+    expect(count('보고서 a')).toBe(2);
+    expect(count('a.b')).toBe(2);
+    expect(count('a.b', true)).toBe(1);
+    expect(count('없음')).toBe(0);
+    expect(count('')).toBe(0);
+  });
+
+  it('하나씩 바꿀 때 바꾼 글자를 다시 찾지 않는다', () => {
+    const editor = open('<p>가 가 가</p>');
+    editor.engine.commands.setTextSelection(1);
+    editor.engine.commands.search('가');
+    editor.engine.commands.searchReplace('가가');
+    expect(editor.getText()).toBe('가가 가 가');
+    expect(editor.searchStatus()).toEqual({ count: 4, current: 3 });
+    editor.engine.commands.searchReplace('나');
+    expect(editor.getText()).toBe('가가 나 가');
+  });
+
+  it('모두 바꾸기는 서식을 유지하고 한 번에 실행 취소된다', () => {
+    const editor = open('<p>old <strong>old</strong> old$&amp;</p>');
+    editor.engine.commands.search('old');
+    editor.engine.commands.searchReplaceAll('$& new');
+    expect(editor.getHTML()).toBe('<p>$&amp; new <strong>$&amp; new</strong> $&amp; new$&amp;</p>');
+    editor.engine.commands.undo();
+    expect(editor.getHTML()).toBe('<p>old <strong>old</strong> old$&amp;</p>');
+    editor.engine.commands.search('old');
+    editor.engine.commands.searchReplaceAll('');
+    expect(editor.getText()).not.toContain('old');
+  });
+});
+
 describe('보안과 정리 알림', () => {
   it('스크립트, 이벤트 속성, 위험한 링크를 제거한다', () => {
     const editor = open();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toEmail, toEml } from '../src';
-import { parseStyle, toHex } from '../src/style';
+import { expandBorders, parseStyle, toHex } from '../src/style';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
@@ -16,6 +16,19 @@ describe('스타일', () => {
   });
 });
 
+describe('테두리 풀어 쓰기', () => {
+  it('브라우저가 합친 표기를 변마다 나눈다', () => {
+    const style = parseStyle('border-width: medium 2px 1px; border-style: none solid dashed; border-color: currentcolor rgb(255, 0, 0) rgb(0, 0, 255)');
+    expandBorders(style);
+    expect(Object.fromEntries(style)).toEqual({
+      'border-top': 'none',
+      'border-right': '2px solid #ff0000',
+      'border-bottom': '1px dashed #0000ff',
+      'border-left': '2px solid #ff0000',
+    });
+  });
+});
+
 describe('메일용 HTML', () => {
   it('병합된 표의 모든 셀에 올바른 너비를 준다', async () => {
     const { html } = await toEmail(
@@ -28,6 +41,16 @@ describe('메일용 HTML', () => {
     expect([...table.querySelectorAll('col')].map((c) => c.getAttribute('width'))).toEqual(['80', '120', '200']);
     expect(table.querySelectorAll('td')[3].getAttribute('bgcolor')).toBe('#ff0000');
     expect(html).not.toContain('colwidth');
+  });
+
+  it('셀마다 다른 테두리와 세로 정렬을 유지한다', async () => {
+    const { html } = await toEmail(
+      '<table><tbody><tr><td style="border-top: none; border-right: 2px solid rgb(255, 0, 0); border-bottom: none; border-left: none; vertical-align: middle"><p>a</p></td></tr></tbody></table>',
+    );
+    const cell = parse(html).querySelector('td')!;
+    expect(cell.getAttribute('valign')).toBe('middle');
+    expect(cell.getAttribute('style')).toContain('border-right:2px solid #ff0000');
+    expect(cell.getAttribute('style')).not.toContain('#bfbfbf');
   });
 
   it('너비가 없는 열은 본문 폭을 나눠 갖는다', async () => {

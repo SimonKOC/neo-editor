@@ -3,7 +3,7 @@
 표와 이미지를 편집하고, HTML로 저장하고, 메일용으로 내보낼 수 있는 웹 오피스 에디터 라이브러리입니다.
 React나 Vue 없이 동작합니다.
 
-> **개발 중입니다 (1단계 완료).** 아직 npm에 배포하지 않았고, API는 바뀔 수 있습니다.
+> **개발 중입니다 (2단계 완료).** 아직 npm에 배포하지 않았고, API는 바뀔 수 있습니다.
 
 ## 실행 방법
 
@@ -48,8 +48,9 @@ corepack pnpm dev
 ## 지금 되는 것
 
 - **서식:** 글꼴, 크기, 굵게/기울임/밑줄/취소선, 글자색/배경색, 제목, 정렬, 줄간격, 들여쓰기, 목록, 인용, 링크
-- **표:** 삽입, 행/열 추가·삭제, 셀 병합·분할, 열 너비 조절, 셀 배경색
+- **표:** 삽입, 행/열 추가·삭제, 셀 병합·분할, 열 너비 조절, 셀 배경색, 테두리, 세로 정렬
 - **이미지:** 파일 선택, 붙여넣기, 드래그, 크기 조절, 정렬
+- **편집:** 실행 취소, 찾기/바꾸기, 특수문자
 - **HTML:** 소스 보기와 편집, 위험하거나 지원하지 않는 태그 정리
 - **메일:** 메일용 HTML과 텍스트 본문 변환, 이미지 CID 첨부, `.eml` 내보내기
 
@@ -92,7 +93,7 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 | `uploadImage` | 없음 | `async (file) => ({ url })`. 없으면 base64로 문서에 넣음 |
 | `nonce` | 없음 | CSP를 쓰는 페이지의 스타일 nonce |
 
-도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `color` `background` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `table` `source`
+도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `color` `background` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `table` `symbol` `find` `source`
 
 ### 메서드
 
@@ -101,6 +102,7 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 | `getHTML()` | 저장용 HTML. 빈 문서는 `''` |
 | `setHTML(html)` | 문서 불러오기. 실행 취소 기록은 새로 시작. 정리된 항목을 `{ removed }`로 반환 |
 | `getText()`, `isEmpty()` | 텍스트만 얻기, 빈 문서인지 확인 |
+| `isUploading()` | 이미지를 업로드하는 중인지 확인. 끝나지 않은 이미지는 `getHTML()`에 없으므로 저장 전에 확인 |
 | `focus()`, `setReadOnly(true)` | 커서 두기, 읽기 전용 전환 |
 | `on(event, handler)` | `change`, `selection`, `focus`, `blur`. 반환된 함수를 부르면 해제. `change`는 사용자가 편집했을 때만 발생 |
 | `exportEmail()` | `Promise<{ html, text, attachments, warnings }>` |

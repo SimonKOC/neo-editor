@@ -7,6 +7,7 @@ import {
   type SetHTMLResult,
 } from '@my-editor/core';
 import { toEmail, toEml, type EmailContent } from '@my-editor/email';
+import { createFindBar } from './find';
 import { format, MESSAGES, type Language, type Messages } from './i18n';
 import css from './style.css?inline';
 import { createToolbar, DEFAULT_TOOLBAR, type ToolbarItem } from './toolbar';
@@ -35,6 +36,7 @@ export class OfficeEditor {
   private readonly source = document.createElement('textarea');
   private readonly notice = document.createElement('div');
   private readonly toolbar: ReturnType<typeof createToolbar>;
+  private readonly findBar: ReturnType<typeof createFindBar>;
   private readonly releaseField: () => void;
   private sourceBefore: string | null = null;
   private destroyed = false;
@@ -75,9 +77,11 @@ export class OfficeEditor {
     body.setAttribute('role', 'textbox');
     body.setAttribute('aria-multiline', 'true');
     body.setAttribute('aria-label', this.messages.editorArea);
+    this.findBar = createFindBar(this.core, this.messages);
     try {
       this.toolbar = createToolbar(this.core, toolbar || [], this.messages, {
         toggleSource: () => this.toggleSource(),
+        openFind: () => this.findBar.open(),
         showError: (error) => this.showError(error),
       });
     } catch (error) {
@@ -85,7 +89,15 @@ export class OfficeEditor {
       throw error;
     }
     this.toolbar.element.hidden = toolbar === false || this.core.isReadOnly();
-    this.root.append(this.toolbar.element, this.notice, area, this.source);
+    this.root.append(this.toolbar.element, this.findBar.element, this.notice, area, this.source);
+    if (toolbar && toolbar.includes('find')) {
+      this.root.addEventListener('keydown', (event) => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
+        if (this.sourceBefore !== null || this.core.isReadOnly()) return;
+        event.preventDefault();
+        this.findBar.open();
+      });
+    }
 
     this.releaseField = field ? this.replaceField(field) : () => {};
     if (field) field.after(this.root);
@@ -101,6 +113,7 @@ export class OfficeEditor {
   /** 문서를 불러온다. 실행 취소 기록은 새로 시작하고 change는 발생하지 않는다. */
   setHTML(html: string): SetHTMLResult {
     const result = this.core.setHTML(html);
+    this.findBar.refresh();
     if (this.sourceBefore !== null) this.fillSource();
     return result;
   }
@@ -115,6 +128,11 @@ export class OfficeEditor {
     return this.core.isEmpty();
   }
 
+  /** 업로드가 끝나지 않은 이미지는 getHTML()에 들어 있지 않다. */
+  isUploading(): boolean {
+    return this.core.isUploading();
+  }
+
   focus(): void {
     if (this.sourceBefore !== null) this.source.focus();
     else this.core.focus();
@@ -122,6 +140,7 @@ export class OfficeEditor {
 
   setReadOnly(readOnly: boolean): void {
     if (readOnly && this.sourceBefore !== null) this.toggleSource();
+    if (readOnly) this.findBar.close();
     this.core.setReadOnly(readOnly);
     this.toolbar.element.hidden = readOnly || !this.toolbar.hasItems;
   }
@@ -140,6 +159,7 @@ export class OfficeEditor {
     this.releaseField();
     this.destroyed = true;
     this.toolbar.destroy();
+    this.findBar.destroy();
     this.core.destroy();
     this.root.remove();
   }
@@ -164,6 +184,7 @@ export class OfficeEditor {
 
   private toggleSource(): void {
     if (this.sourceBefore === null) {
+      this.findBar.close();
       this.fillSource();
     } else {
       this.applySource();

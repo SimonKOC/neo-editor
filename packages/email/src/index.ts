@@ -1,4 +1,4 @@
-import { addStyle, parseStyle, writeStyle } from './style';
+import { addStyle, expandBorders, parseStyle, writeStyle } from './style';
 import { toPlainText } from './text';
 
 export { toEml, type EmlOptions } from './eml';
@@ -227,10 +227,14 @@ function convertTable(table: HTMLTableElement, contentWidth: number): void {
 
   for (const { el, col, span } of cells) {
     const width = widths.slice(col, col + span).reduce((a, b) => a + b, 0);
-    setAttrs(el, { width, valign: 'top' });
+    const own = parseStyle(el.getAttribute('style'));
+    expandBorders(own);
+    writeStyle(el, own);
+    const hasBorder = [...own.keys()].some((name) => name.startsWith('border'));
+    setAttrs(el, { width, valign: own.get('vertical-align') ?? 'top' });
     addStyle(
       el,
-      { border: '1px solid #bfbfbf', padding: '6px 8px', 'vertical-align': 'top' },
+      { ...(hasBorder ? {} : { border: '1px solid #bfbfbf' }), padding: '6px 8px', 'vertical-align': 'top' },
       { width: `${width}px`, 'box-sizing': 'border-box', 'word-break': 'break-word' },
     );
     const background = parseStyle(el.getAttribute('style')).get('background-color');

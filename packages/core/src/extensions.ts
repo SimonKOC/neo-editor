@@ -1,11 +1,14 @@
 import { Extension, getStyleProperty, type Extensions } from '@tiptap/core';
 import { Image } from '@tiptap/extension-image';
-import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+import { Table, TableRow } from '@tiptap/extension-table';
 import { TextAlign } from '@tiptap/extension-text-align';
 import { TextStyleKit } from '@tiptap/extension-text-style';
 import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
+import { Cell, CellCommands, HeaderCell } from './cells';
 import { OfficeFormatting } from './formatting';
+import { Search } from './search';
+import { Uploads } from './uploads';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -43,28 +46,6 @@ const BlockLineHeight = Extension.create({
     };
   },
 });
-
-const backgroundColor = {
-  default: null,
-  parseHTML: (el: HTMLElement) => getStyleProperty(el, 'background-color') || el.getAttribute('bgcolor'),
-  renderHTML: (attrs: Record<string, unknown>) =>
-    attrs.backgroundColor ? { style: `background-color: ${attrs.backgroundColor}` } : {},
-};
-
-// 저장된 HTML만으로도 표가 보이도록 테두리를 인라인으로 넣는다.
-const CELL_STYLE = 'border: 1px solid #bfbfbf; padding: 6px 8px; vertical-align: top';
-
-const Cell = TableCell.extend({
-  addAttributes() {
-    return { ...this.parent?.(), backgroundColor };
-  },
-}).configure({ HTMLAttributes: { style: CELL_STYLE } });
-
-const Header = TableHeader.extend({
-  addAttributes() {
-    return { ...this.parent?.(), backgroundColor };
-  },
-}).configure({ HTMLAttributes: { style: `${CELL_STYLE}; text-align: left` } });
 
 const dimension = (name: 'width' | 'height') => ({
   default: null,
@@ -122,7 +103,10 @@ export function createExtensions(placeholder = ''): Extensions {
     Table.configure({ resizable: true, cellMinWidth: 32, HTMLAttributes: { style: 'border-collapse: collapse' } }),
     TableRow,
     Cell,
-    Header,
+    HeaderCell,
+    CellCommands,
     OfficeImage,
+    Uploads,
+    Search,
   ];
 }
