@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const fonts = (page: Page) => page.getByLabel('글꼴', { exact: true });
+const fonts = (page: Page) => page.locator('.oe-toolbar').getByLabel('글꼴', { exact: true });
 const shown = (page: Page) => fonts(page).evaluate((el: HTMLSelectElement) => el.selectedOptions[0].text);
 const labels = (page: Page) => fonts(page).evaluate((el: HTMLSelectElement) => [...el.options].map((o) => o.text));
 const setHTML = (page: Page, html: string) => page.evaluate((value) => (window as any).editor.setHTML(value), html);

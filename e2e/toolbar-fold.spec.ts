@@ -16,7 +16,10 @@ const call = (page: Page, name: string, ...args: unknown[]) => page.evaluate(([n
 const fold = (page: Page) => page.getByRole('button', { name: '도구 접기' });
 const unfold = (page: Page) => page.getByRole('button', { name: '도구 펼치기' });
 const bar = (page: Page) => page.locator('.oe-toolbar');
-const bold = (page: Page) => page.getByRole('button', { name: '굵게' });
+const undo = (page: Page) => bar(page).getByRole('button', { name: '실행 취소' });
+const symbol = (page: Page) => bar(page).getByRole('button', { name: '특수문자', exact: true });
+const mergeCells = (page: Page) => bar(page).getByRole('button', { name: '셀 병합' });
+const bold = (page: Page) => bar(page).getByRole('button', { name: '굵게' });
 const shot = async (page: Page, name: string) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }));
 
 test.beforeEach(({ page }) => page.goto('/'));
@@ -26,8 +29,10 @@ test('버튼으로 접고 펴며, 본문 선택은 그대로다', async ({ page 
   await shot(page, 'unfolded');
   await page.locator('.oe-content p').dblclick();
   await fold(page).click();
-  await expect(bold(page)).toBeHidden();
-  expect(await bar(page).evaluate((el: HTMLElement) => el.offsetHeight)).toBe(0);
+  await expect(undo(page)).toBeVisible();
+  await expect(symbol(page)).toBeHidden();
+  await expect(mergeCells(page)).toBeHidden();
+  expect(await bar(page).evaluate((el: HTMLElement) => el.offsetHeight)).toBe(41);
   expect(await call(page, 'getHeight')).toBe(300);
   expect(await call(page, 'isToolbarCollapsed')).toBe(true);
   await shot(page, 'folded');
@@ -36,21 +41,54 @@ test('버튼으로 접고 펴며, 본문 선택은 그대로다', async ({ page 
   await page.keyboard.press('Control+b');
   await expect(page.locator('.oe-content strong')).toHaveText('hello');
   await unfold(page).click();
+  await expect(symbol(page)).toBeVisible();
+  await expect(mergeCells(page)).toBeVisible();
   await expect(bold(page)).toHaveAttribute('aria-pressed', 'true');
   expect(await call(page, 'isToolbarCollapsed')).toBe(false);
 });
 
-test('접으면 맨 윗부분을 눌러 바로 글을 쓸 수 있다', async ({ page }) => {
-  await create(page, { height: 300, toolbarCollapsed: true, content: '<p>첫 줄</p><p>둘째 줄</p>' });
-  const root = (await page.locator('.oe-root').boundingBox())!;
-  for (const [x, y] of [[300, 3], [300, 15], [root.width - 60, 15]]) {
-    await page.locator('.oe-content p').last().click();
-    await page.mouse.click(root.x + x, root.y + y);
-    await page.keyboard.press('End');
-    await page.keyboard.type('!');
+test('너비가 바뀌어도 맨 윗줄만 남고, 그 자리는 펼쳤을 때와 같다', async ({ page }) => {
+  await create(page, { toolbarCollapsed: true });
+  const tools = () =>
+    bar(page).evaluate((el) =>
+      [...el.querySelectorAll<HTMLElement>('.oe-row:first-child > .oe-group')]
+        .filter((group) => group.checkVisibility({ visibilityProperty: true }))
+        .map((group) => [group.offsetLeft, group.offsetTop]),
+    );
+  const counts: number[] = [];
+  for (const width of [420, 800, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForFunction((value) => innerWidth === value, width);
+    // 너비가 바뀐 다음 프레임에 다시 접는다.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect((await tools()).every(([, top]) => top === 5)).toBe(true);
+    await shot(page, `folded-${width}`);
+    const folded = await tools();
+    counts.push(folded.length);
+    await unfold(page).click();
+    const all = await tools();
+    expect(all.length).toBeGreaterThan(folded.length);
+    expect(all.filter(([, top]) => top === 5)).toEqual(folded);
+    await fold(page).click();
   }
-  await expect(page.locator('.oe-content p').first()).toHaveText('첫 줄!!!');
-  await shot(page, 'folded-top');
+  expect(counts[2]).toBeGreaterThan(counts[0]);
+});
+
+test('접어도 맨 윗줄의 도구와 창을 쓸 수 있고, 화살표는 보이는 도구만 지나간다', async ({ page }) => {
+  await create(page, { toolbarCollapsed: true, content: '<p>hello</p>' });
+  await page.locator('.oe-content p').dblclick();
+  await bar(page).getByRole('button', { name: '글자색', exact: true }).click();
+  const panel = bar(page).locator('.oe-colors:not([hidden])');
+  await expect(panel).toBeVisible();
+  await shot(page, 'folded-panel');
+  await page.keyboard.press('Escape');
+  await page.locator('.oe-content').click();
+  await page.keyboard.press('Alt+F10');
+  await page.keyboard.press('End');
+  await expect(unfold(page)).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  expect(await page.evaluate(() => document.activeElement!.checkVisibility({ visibilityProperty: true }))).toBe(true);
+  expect(await page.evaluate(() => !!document.activeElement!.closest('.oe-row'))).toBe(true);
 });
 
 test('접기 버튼이 도구와 겹치지 않는다', async ({ page }) => {
@@ -67,35 +105,23 @@ test('접기 버튼이 도구와 겹치지 않는다', async ({ page }) => {
   }
 });
 
-for (const options of [{}, { height: 300 }, { maxHeight: 300 }]) {
-  test(`접었을 때 펼치기 버튼이 글자, 스크롤바, 알림을 가리지 않는다 ${JSON.stringify(options)}`, async ({ page }) => {
-    await create(page, { ...options, toolbarCollapsed: true, content: `<p>${'가나다라 '.repeat(2000)}</p>` });
-    const button = (await unfold(page).boundingBox())!;
-    const area = await page.locator('.oe-area').evaluate((el) => {
-      const text = el.querySelector('p')!.getBoundingClientRect();
-      return { textRight: text.right, textTop: text.top, inner: el.getBoundingClientRect().left + el.clientLeft + el.clientWidth };
-    });
-    expect(button.x).toBeGreaterThanOrEqual(area.textRight);
-    // 글은 버튼 아래가 아니라 옆에서 시작한다.
-    expect(area.textTop).toBeLessThan(button.y + 10);
-    expect(button.x + button.width).toBeLessThanOrEqual(area.inner);
-    // 페이지를 내려도 버튼은 화면에 남는다.
-    if (!Object.keys(options).length) {
-      await page.evaluate(() => scrollTo(0, 400));
-      expect((await unfold(page).boundingBox())!.y).toBeGreaterThanOrEqual(0);
-      await page.evaluate(() => scrollTo(0, 0));
-    }
-    await page.evaluate(() => (window as any).editor.showNotice('알림'));
-    const close = (await page.locator('.oe-notice button').boundingBox())!;
-    expect(close.x + close.width).toBeLessThanOrEqual(button.x);
-    await shot(page, `folded-notice-${Object.keys(options)[0] ?? 'auto'}`);
-    await page.locator('.oe-notice button').click();
-    await call(page, 'setView', 'source');
-    await shot(page, `folded-source-${Object.keys(options)[0] ?? 'auto'}`);
-    await unfold(page).click();
-    await expect(fold(page)).toBeVisible();
-  });
-}
+test('접은 툴바는 본문, 알림, 소스를 가리지 않고, 페이지를 내려도 남는다', async ({ page }) => {
+  await create(page, { toolbarCollapsed: true, content: `<p>${'가나다라 '.repeat(2000)}</p>` });
+  const bottom = async () => bar(page).evaluate((el) => el.getBoundingClientRect().bottom);
+  const top = (selector: string) => page.locator(selector).evaluate((el) => el.getBoundingClientRect().top);
+  expect(await top('.oe-area')).toBeGreaterThanOrEqual(await bottom());
+  await page.evaluate(() => scrollTo(0, 400));
+  expect((await unfold(page).boundingBox())!.y).toBeGreaterThanOrEqual(0);
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.evaluate(() => (window as any).editor.showNotice('알림'));
+  expect(await top('.oe-notice')).toBeGreaterThanOrEqual(await bottom());
+  await page.locator('.oe-notice button').click();
+  await call(page, 'setView', 'source');
+  await page.evaluate(() => scrollTo(0, 0)); // 커서가 글 끝에 있어 페이지가 내려가 있다
+  expect(await top('.oe-source')).toBeGreaterThanOrEqual(await bottom());
+  await unfold(page).click();
+  await expect(fold(page)).toBeVisible();
+});
 
 test('전체 높이를 정했으면 접은 만큼 본문이 커진다', async ({ page }) => {
   await create(page, { height: 500, heightIncludesToolbar: true });

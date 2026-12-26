@@ -19,7 +19,7 @@ describe('Word', () => {
     expect(body.querySelector('h1 strong')).toBeNull();
     expect(body.querySelector('p strong')!.textContent).toBe('굵게 ');
     expect(body.querySelector('sup')!.textContent).toBe('위');
-    expect(result.html).toContain('color: red; font-size: 21px');
+    expect(result.html).toContain('color: red; font-size: 16pt');
     expect(body.querySelectorAll('p')[1].getAttribute('style')).toBe('text-align: center');
     expect(result.html).not.toMatch(/mso|Mso|o:p|windowtext/);
   });
@@ -83,7 +83,7 @@ describe('한글', () => {
   it('스타일 시트의 글꼴과 크기를 적용하고 쪽 나눔 표시를 뺀다', () => {
     expect(source).toBe('hwp');
     expect(body.querySelector('p')!.textContent).toBe('한글 문단입니다. 굵은 글자');
-    expect(html).toContain("font-size: 13px; font-family: '함초롬바탕', serif");
+    expect(html).toContain("font-size: 10pt; font-family: '함초롬바탕', serif");
     expect(body.querySelector('strong')!.textContent).toBe('굵은 글자');
     expect(body.querySelectorAll('p')[1].getAttribute('style')).toBe('text-align: center');
   });

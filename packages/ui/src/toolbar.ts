@@ -18,13 +18,14 @@ interface Actions {
   custom: Record<string, { label: string; title?: string; icon?: string; run: () => void }>;
 }
 
-const SIZES = ['10px', '12px', '13px', '14px', '15px', '16px', '18px', '20px', '24px', '28px', '36px', '48px'];
+/** Word, 한글과 같은 pt */
+const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48];
 const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 
 const ITEMS = [
   'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'letterSpacing', 'bulletList', 'orderedList', 'outdent', 'indent',
-  'quote', 'hr', 'link', 'image', 'caption', 'table', 'symbol', 'find', 'track', 'print', 'fullscreen', 'source',
+  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'table', 'symbol', 'find', 'track', 'print', 'fullscreen', 'source',
 ] as const;
 type ItemName = (typeof ITEMS)[number];
 export type ToolbarItem = ItemName | '|' | `custom:${string}`;
@@ -33,7 +34,12 @@ export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', '|', 'block', 'font', 'size', '|',
   'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear', '|',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'letterSpacing', '|',
-  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'caption', 'table', 'symbol', '|', 'find', 'track', 'print', 'fullscreen',
+  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'table', 'symbol', '|', 'find', 'track', 'print', 'fullscreen',
+];
+
+/** 글자를 선택하면 뜨는 메뉴 */
+export const DEFAULT_SELECTION_TOOLBAR: ToolbarItem[] = [
+  'font', 'size', '|', 'bold', 'italic', 'underline', 'strike', '|', 'color', 'background', '|', 'link', 'clear',
 ];
 
 const SYMBOLS = [
@@ -65,6 +71,8 @@ interface ColorOptions {
   none?: string;
   /** 지금 색이 없을 때 마지막에 쓴 색을 대신 골라 두지 않는다. */
   showCurrentOnly?: boolean;
+  /** 색을 고르면 적용을 누르지 않아도 바로 반영한다. */
+  instant?: boolean;
   current: () => unknown;
   apply: (color: string | null) => void;
 }
@@ -80,6 +88,15 @@ function toHref(input: string): string | null {
   return `https://${value}`;
 }
 
+/** 저장된 글자 크기를 pt로 바꾼다. 정수로 반올림해 저장한 px(10pt -> 13px)는 원래 pt로 본다. */
+function toPt(value: unknown): number | null {
+  const match = /^([\d.]+)(px|pt)$/.exec(typeof value === 'string' ? value : '');
+  if (!match || !Number(match[1])) return null;
+  const size = Number(match[1]);
+  if (match[2] === 'pt') return size;
+  return SIZES.find((pt) => Math.round((pt * 4) / 3) === size) ?? Math.round(size * 7.5) / 10;
+}
+
 /** 저장된 색(rgb(), 색 이름 등)을 #rrggbb로 바꾼다. 읽을 수 없으면 null */
 function toHexColor(value: unknown): string | null {
   const context = document.createElement('canvas').getContext('2d');
@@ -88,14 +105,14 @@ function toHexColor(value: unknown): string | null {
   return /^#[\da-f]{6}$/.test(context.fillStyle) ? context.fillStyle : null;
 }
 
-export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Messages, actions: Actions, collapsible = false) {
-  const unknown = items.filter(
+export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Messages, actions: Actions, collapsible = false, selectionItems: ToolbarItem[] = []) {
+  const unknown = [...items, ...selectionItems].filter(
     (item) => item !== '|' && !ITEMS.includes(item as ItemName) && !(item.startsWith('custom:') && actions.custom[item.slice(7)]),
   );
   if (unknown.length) throw new Error(`NeoEditor: unknown toolbar item: ${unknown.join(', ')}`);
   const engine = core.engine;
   const element = document.createElement('div');
-  element.className = 'oe-toolbar';
+  element.className = 'oe-toolbar oe-bar';
   element.setAttribute('role', 'toolbar');
   element.setAttribute('aria-label', t.toolbar);
   const updaters: (() => void)[] = [];
@@ -191,13 +208,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         () => String(engine.getAttributes('heading').level ?? 0),
       ),
     font: fontSelect,
-    size: () =>
-      select(
-        t.size,
-        [[t.defaultSize, ''], ...SIZES.map((s): [string, string] => [s.replace('px', ''), s])],
-        (v) => (v ? chain().setFontSize(v).run() : chain().unsetFontSize().run()),
-        () => engine.getAttributes('textStyle').fontSize ?? '',
-      ),
+    size: sizeSelect,
     bold: () => button(ICONS.bold, t.bold, () => chain().toggleBold().run(), mark('bold')),
     italic: () => button(ICONS.italic, t.italic, () => chain().toggleItalic().run(), mark('italic')),
     underline: () => button(ICONS.underline, t.underline, () => chain().toggleUnderline().run(), mark('underline')),
@@ -210,6 +221,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         recommended: TEXT_COLORS,
         names: t.textColorNames,
         none: t.defaultColor,
+        instant: true,
         current: () => engine.getAttributes('textStyle').color,
         apply: (v) => (v ? chain().setColor(v) : chain().unsetColor()).run(),
       }),
@@ -250,7 +262,9 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     quote: () => button(ICONS.quote, t.quote, () => chain().toggleBlockquote().run(), mark('blockquote')),
     hr: () => button(ICONS.hr, t.hr, () => chain().setHorizontalRule().run()),
     link: linkPicker,
-    image: imageButton,
+    image: () => imageButton(ICONS.image, t.image, (files) => core.insertImages(files)),
+    imageBeside: () =>
+      imageButton(ICONS.imageBeside, t.imageBeside, (files) => core.insertImagesBeside(files), () => core.canInsertBeside()),
     caption: () =>
       button(
         ICONS.caption,
@@ -271,19 +285,26 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
 
   let sourceButton: HTMLElement | undefined;
   const viewTools = new Set<HTMLElement>();
-  let current: HTMLElement[] = [];
-  for (const item of [...items, '|' as const]) {
-    if (item !== '|') {
-      const tool = item.startsWith('custom:') ? actions.custom[item.slice(7)] : null;
-      const el = tool ? customButton(tool) : builders[item as ItemName]();
-      if (item === 'source') sourceButton = el;
-      if (item === 'source' || item === 'fullscreen' || item === 'print') viewTools.add(el);
-      current.push(el);
-    } else if (current.length) {
-      group(main, ...current);
-      current = [];
+  function fill(parent: HTMLElement, list: ToolbarItem[], added?: (item: ToolbarItem, el: HTMLElement) => void) {
+    let current: HTMLElement[] = [];
+    for (const item of [...list, '|' as const]) {
+      if (item !== '|') {
+        const tool = item.startsWith('custom:') ? actions.custom[item.slice(7)] : null;
+        const el = tool ? customButton(tool) : builders[item as ItemName]();
+        added?.(item, el);
+        current.push(el);
+      } else if (current.length) {
+        group(parent, ...current);
+        current = [];
+      }
     }
   }
+  fill(main, items, (item, el) => {
+    if (item === 'source') sourceButton = el;
+    if (item === 'source' || item === 'fullscreen' || item === 'print') viewTools.add(el);
+  });
+  const selectionTools = row();
+  fill(selectionTools, selectionItems);
 
   group(
     tableRow,
@@ -322,6 +343,28 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     ),
   );
   group(tableRow, button(ICONS.tableDelete, t.tableDelete, () => chain().deleteTable().run()));
+
+  function sizeSelect() {
+    // 목록에 없는 크기가 쓰인 곳에서는 그 크기를 보여준다.
+    const other = new Option();
+    const el = select(
+      t.size,
+      [[t.defaultSize, ''], ...SIZES.map((size): [string, string] => [String(size), `${size}pt`])],
+      (v) => (v ? chain().setFontSize(v).run() : chain().unsetFontSize().run()),
+      () => {
+        const size = toPt(engine.getAttributes('textStyle').fontSize);
+        const known = !size || SIZES.includes(size);
+        if (known) other.remove();
+        else {
+          other.value = `${size}pt`;
+          other.text = String(size);
+          if (!other.isConnected) el.options[0].after(other);
+        }
+        return size ? `${size}pt` : '';
+      },
+    );
+    return el;
+  }
 
   function fontSelect() {
     const LOAD = 'oe:load-local-fonts';
@@ -556,18 +599,18 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     return row;
   }
 
-  function imageButton() {
+  function imageButton(icon: Icon, title: string, insert: (files: File[]) => Promise<void>, enabled?: () => boolean) {
     const file = document.createElement('input');
     file.type = 'file';
     file.accept = 'image/png,image/jpeg,image/gif,image/webp,image/bmp';
     file.multiple = true;
     file.hidden = true;
     file.onchange = () => {
-      void core.insertImages([...(file.files ?? [])]).catch(actions.showError);
+      void insert([...(file.files ?? [])]).catch(actions.showError);
       file.value = '';
     };
     const wrap = document.createElement('div');
-    wrap.append(button(ICONS.image, t.image, () => file.click()), file);
+    wrap.append(button(icon, title, () => file.click(), { enabled }), file);
     return wrap;
   }
 
@@ -584,8 +627,12 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       panel.dispatchEvent(new Event('oe-open'));
       // 편집기 오른쪽 밖으로 나가지 않게 민다.
       panel.style.left = '0px';
-      const over = panel.getBoundingClientRect().right - element.getBoundingClientRect().right + 6;
+      panel.style.top = '';
+      const box = panel.getBoundingClientRect();
+      const over = box.right - wrap.closest('.oe-root')!.getBoundingClientRect().right + 6;
       if (over > 0) panel.style.left = `${-over}px`;
+      // 화면 아래로 넘치고 위에 자리가 있으면 위로 연다.
+      if (box.bottom > innerHeight && wrap.getBoundingClientRect().top > box.height + 4) panel.style.top = `${-box.height - 4}px`;
     }, { active });
     const close = () => {
       panel.hidden = true;
@@ -668,7 +715,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     });
   }
 
-  /** 색을 고른 뒤 적용을 눌러야 반영된다. */
+  /** 색을 고른 뒤 적용을 눌러야 반영된다. instant면 고르는 즉시 반영하고, 적용은 색상 코드를 입력했을 때 쓴다. */
   function colorPicker(icon: string | Icon, title: string, options: ColorOptions) {
     let last: string | null = options.initial;
     const wrap = popup(icon, title, (panel, close) => {
@@ -685,7 +732,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         grid.setAttribute('aria-label', title);
         colors.forEach((color, i) => {
           const name = names[i] ?? color;
-          const el = gridButton('', name, () => show(color));
+          const el = gridButton('', name, () => pick(color));
           el.dataset.color = color;
           el.title = name;
           el.style.backgroundColor = color;
@@ -724,9 +771,14 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         options.apply(value);
         if (value) toggle.style.setProperty('--oe-color', (last = value));
       };
+      const pick = (next: string | null) => {
+        show(next);
+        if (options.instant) apply();
+      };
       palette(t.recommended, options.recommended, options.names.split(','));
       palette(t.allColors, PALETTE);
       more.oninput = () => show(more.value);
+      more.onchange = () => pick(more.value); // 색 선택 창에서 끄는 동안이 아니라 다 고른 뒤에 반영한다
       code.oninput = () => {
         const text = code.value.trim().replace(/^#?/, '#').toLowerCase();
         if (/^#([\da-f]{3}|[\da-f]{6})$/.test(text)) show(text.length === 4 ? text.replace(/[\da-f]/g, '$&$&') : text, true);
@@ -741,7 +793,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       const current = document.createElement('div');
       current.className = 'oe-color-row';
       current.append(sample, code, moreLabel);
-      const none = options.none ? button(options.none, options.none, () => show(null)) : undefined;
+      const none = options.none ? button(options.none, options.none, () => pick(null)) : undefined;
       panel.append(current, actionsRow(close, apply, none));
       panel.addEventListener('oe-open', () => {
         show(toHexColor(options.current()) ?? (options.showCurrentOnly ? null : last));
@@ -858,7 +910,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   let tabStop: HTMLElement | null = null;
   const stops = () =>
     [...element.querySelectorAll<HTMLElement>('button, select, input:not([hidden])')].filter(
-      (el) => !el.closest('.oe-panel, [inert], [hidden]') && !(el as HTMLButtonElement).disabled,
+      (el) => !el.closest('.oe-panel, .oe-folded, [inert], [hidden]') && !(el as HTMLButtonElement).disabled,
     );
   const setStop = (el: HTMLElement | undefined) => {
     tabStop = el ?? null;
@@ -882,15 +934,28 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     list[(next + list.length) % list.length]?.focus();
   });
   const keepStop = () => {
-    if (!tabStop || (tabStop as HTMLButtonElement).disabled || tabStop.closest('[inert], [hidden]')) setStop(stops()[0]);
+    if (!tabStop || (tabStop as HTMLButtonElement).disabled || tabStop.closest('.oe-folded, [inert], [hidden]')) setStop(stops()[0]);
   };
+  /** 접으면 맨 윗줄만 남긴다. 줄바꿈은 너비에 따라 달라지므로, 자리는 그대로 두고 둘째 줄부터 보이지 않게 한다. */
+  function foldLines() {
+    const groups = [...main.children] as HTMLElement[];
+    for (const el of groups) el.classList.toggle('oe-folded', collapsed && el.offsetTop > groups[0].offsetTop);
+  }
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    if (!collapsed) return;
+    foldLines();
+    keepStop();
+  }) : null;
+  observer?.observe(main);
+  cleanups.push(() => observer?.disconnect());
   function setCollapsed(value: boolean) {
     if (value === collapsed) return;
-    const focused = element.contains(document.activeElement) && document.activeElement !== fold;
+    const focused = element.contains(document.activeElement) ? document.activeElement : null;
     collapsed = value;
     closers.forEach((close) => close());
     element.classList.toggle('oe-collapsed', value);
-    main.hidden = tableRow.hidden = value;
+    tableRow.hidden = value;
+    foldLines();
     if (fold) {
       fold.title = value ? t.toolbarUnfold : t.toolbarFold;
       fold.setAttribute('aria-label', fold.title);
@@ -899,7 +964,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     if (document.activeElement !== fold) tabStop = null;
     keepStop();
     // 숨긴 도구에 있던 커서를 잃지 않게 한다.
-    if (focused && value) (fold ?? core).focus();
+    if (focused?.closest('.oe-folded, [hidden]')) (fold ?? core).focus();
   }
   const off = core.on('selection', () => {
     refresh();
@@ -910,6 +975,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
 
   return {
     element,
+    /** 글자를 선택했을 때 보여줄 도구. 없으면 null */
+    selectionTools: selectionTools.childElementCount ? selectionTools : null,
     hasItems: items.length > 0,
     isCollapsed: () => collapsed,
     setCollapsed,

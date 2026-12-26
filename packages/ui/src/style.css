@@ -1,14 +1,16 @@
-.oe-root { border: 1px solid #c9ced6; border-radius: 6px; background: #fff; color: #1f2328; font: 13px/1.4 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; }
+.oe-root { position: relative; border: 1px solid #aab4c0; border-radius: 6px; background: #fff; color: #1f2328; font: 13px/1.4 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; }
 .oe-root *, .oe-root *::before { box-sizing: border-box; }
-.oe-toolbar { position: sticky; top: 0; z-index: 10; background: #f6f7f9; border-bottom: 1px solid #c9ced6; border-radius: 6px 6px 0 0; }
+.oe-toolbar { position: sticky; top: 0; z-index: 10; background: #e6ebf1; border-bottom: 1px solid #aab4c0; border-radius: 6px 6px 0 0; }
+/* 글자를 선택하면 뜨는 메뉴. 툴바에서 연 창보다는 아래에 놓인다 */
+.oe-selection-bar { position: absolute; z-index: 10; width: max-content; max-width: calc(100% - 8px); background: #fff; border: 1px solid #aab4c0; border-radius: 6px; box-shadow: 0 4px 16px rgb(0 0 0 / 18%); }
 /* 호스트 페이지가 button, select 등에 준 스타일을 되돌린다 */
 .oe-root button, .oe-root select, .oe-root textarea, .oe-root label { width: auto; margin: 0; letter-spacing: normal; text-transform: none; text-shadow: none; box-shadow: none; }
 .oe-toolbar[hidden], .oe-row[hidden], .oe-panel[hidden] { display: none; }
 .oe-row { display: flex; flex-wrap: wrap; gap: 4px 0; padding: 5px 6px; }
-.oe-table-tools { border-top: 1px solid #e2e5ea; }
+.oe-table-tools { border-top: 1px solid #cdd5de; }
 .oe-inactive { opacity: 0.4; }
 .oe-group { position: relative; display: flex; align-items: center; gap: 2px; padding: 0 7px 0 6px; }
-.oe-row > .oe-group:not(:last-child)::after { content: ''; position: absolute; top: 6px; right: 0; bottom: 6px; width: 1px; background: #d3d8df; }
+.oe-row > .oe-group:not(:last-child)::after { content: ''; position: absolute; top: 6px; right: 0; bottom: 6px; width: 1px; background: #bcc5d0; }
 .oe-group > [inert] { opacity: 0.4; }
 .oe-btn, .oe-select { height: 28px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit; font: inherit; }
 .oe-btn { min-width: 28px; padding: 0 7px; cursor: pointer; white-space: nowrap; }
@@ -21,37 +23,43 @@
 .oe-i-swatch { fill: var(--oe-color); stroke: rgb(0 0 0 / 28%); }
 /* 개발자가 넣은 아이콘은 좌표 크기가 달라도 선 굵기를 맞춘다 */
 .oe-custom-icon * { vector-effect: non-scaling-stroke; }
-.oe-toolbar .oe-btn { display: inline-flex; align-items: center; justify-content: center; }
-.oe-toolbar .oe-btn:has(> .oe-icon) { width: 30px; min-width: 30px; height: 30px; padding: 0; border-radius: 5px; transition: background-color 0.12s, border-color 0.12s; }
-.oe-toolbar .oe-btn.oe-has-panel, .oe-toolbar .oe-btn.oe-icon-select { width: 38px; }
+.oe-bar .oe-btn { display: inline-flex; align-items: center; justify-content: center; }
+.oe-bar .oe-btn:has(> .oe-icon) { width: 30px; min-width: 30px; height: 30px; padding: 0; border-radius: 5px; transition: background-color 0.12s, border-color 0.12s; }
+.oe-bar .oe-btn.oe-has-panel, .oe-bar .oe-btn.oe-icon-select { width: 38px; }
 .oe-toolbar:has(> .oe-fold) > .oe-row:first-child { padding-right: 42px; }
-.oe-toolbar .oe-btn.oe-fold { position: absolute; top: 5px; right: 6px; }
-/* 접으면 툴바는 자리를 차지하지 않고, 본문의 오른쪽 위 여백에 펼치기 버튼만 뜬다 */
-.oe-toolbar.oe-collapsed { height: 0; border: 0; }
-.oe-toolbar.oe-collapsed .oe-btn.oe-fold { top: 3px; right: 2px; width: 24px; min-width: 24px; height: 20px; border-color: #d0d5dc; border-radius: 4px; background: #fff; }
-.oe-toolbar.oe-collapsed .oe-btn.oe-fold:hover { background: #e4e8ee; }
-/* 안에서 스크롤되면 스크롤바를 피한다 */
-:is(.oe-fixed, .oe-limited, .oe-fullscreen, .oe-source-open, .oe-preview-open) > .oe-toolbar.oe-collapsed .oe-btn.oe-fold { right: 19px; }
-.oe-root > .oe-collapsed ~ :is(.oe-find, .oe-draft, .oe-notice, .oe-source) { padding-right: 52px; }
-/* 버튼은 오른쪽 여백 안에 있으므로 글은 버튼 옆, 맨 위에서 시작한다 */
-.oe-root > .oe-collapsed ~ .oe-area .oe-content, .oe-root > .oe-collapsed ~ .oe-source { padding-top: 6px; }
+.oe-bar .oe-btn.oe-fold { position: absolute; top: 5px; right: 6px; }
+/* 접으면 맨 윗줄만 남는다. 둘째 줄부터는 자리만 차지하고 보이지 않는다 */
+.oe-collapsed > .oe-row:first-child { max-height: 40px; align-content: flex-start; }
+.oe-folded { visibility: hidden; }
 /* 첫 줄 위에는 공동 편집자의 이름이 들어갈 자리가 없다 */
-.oe-root > .oe-collapsed ~ .oe-area .oe-content > :first-child .collaboration-carets__label { top: 100%; }
-.oe-root > .oe-collapsed ~ :is(.oe-find, .oe-draft, .oe-notice, .oe-source, .oe-preview) { border-radius: 6px 6px 0 0; }
+.oe-area .oe-content > :first-child .collaboration-carets__label { top: 100%; }
+.oe-root > .oe-collapsed[hidden] ~ :is(.oe-find, .oe-draft, .oe-notice, .oe-source, .oe-preview) { border-radius: 6px 6px 0 0; }
 .oe-collapsed .oe-fold .oe-icon { transform: rotate(180deg); }
 .oe-has-panel::after, .oe-icon-select::after { content: ''; flex: none; width: 5px; height: 5px; margin: -3px 1px 0 2px; border: solid #69727e; border-width: 0 1px 1px 0; transform: rotate(45deg) scale(0.9); }
 .oe-icon-select { position: relative; }
 .oe-root .oe-icon-select select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.oe-icon-select:hover { background: #e4e8ee; }
+.oe-icon-select:hover { background: #d3dbe5; }
 .oe-icon-select.oe-chosen { background: #d3e3fb; border-color: #8db4ec; }
-.oe-btn:hover:not(:disabled) { background: #e4e8ee; }
+.oe-btn:hover:not(:disabled) { background: #d3dbe5; }
 .oe-btn:disabled { opacity: 0.35; cursor: default; }
-.oe-btn[aria-pressed='true'], .oe-toolbar .oe-btn[aria-expanded='true'] { background: #d3e3fb; border-color: #8db4ec; }
+.oe-btn[aria-pressed='true'], .oe-bar .oe-btn[aria-expanded='true'] { background: #d3e3fb; border-color: #8db4ec; }
 .oe-btn:focus-visible, .oe-select:focus-visible, .oe-icon-select:focus-within { outline: 2px solid #1a66c9; outline-offset: -1px; }
-.oe-select { border-color: #d0d5dc; padding: 0 20px 0 7px; appearance: none; cursor: pointer; background: linear-gradient(45deg, transparent 42%, #69727e 42% 60%, transparent 60%) right 11px top 11px / 4px 4px no-repeat, linear-gradient(-45deg, transparent 42%, #69727e 42% 60%, transparent 60%) right 8px top 11px / 4px 4px no-repeat, #fff; }
+.oe-select { border-color: #bcc5d0; padding: 0 20px 0 7px; appearance: none; cursor: pointer; background: linear-gradient(45deg, transparent 42%, #69727e 42% 60%, transparent 60%) right 11px top 11px / 4px 4px no-repeat, linear-gradient(-45deg, transparent 42%, #69727e 42% 60%, transparent 60%) right 8px top 11px / 4px 4px no-repeat, #fff; }
 /* 긴 글꼴 이름이 들어와도 툴바가 밀리지 않게 너비를 고정한다 */
 .oe-root .oe-font { width: 140px; text-overflow: ellipsis; }
 .oe-select:hover { border-color: #a9b3c0; }
+/* 선택 메뉴는 글을 덜 가리도록 툴바보다 작게 보여준다. 여기서 연 창의 크기는 툴바와 같다 */
+.oe-selection-bar > .oe-row { gap: 2px 0; padding: 2px; }
+.oe-selection-bar > .oe-row > .oe-group { gap: 1px; padding: 0 4px 0 3px; }
+.oe-selection-bar > .oe-row > .oe-group:not(:last-child)::after { top: 5px; bottom: 5px; }
+.oe-selection-bar > .oe-row > .oe-group > .oe-btn, .oe-selection-bar > .oe-row > .oe-group > .oe-picker > .oe-btn { min-width: 24px; height: 24px; padding: 0 5px; font-size: 12px; }
+.oe-selection-bar > .oe-row > .oe-group > .oe-btn:has(> .oe-icon) { width: 24px; min-width: 24px; height: 24px; padding: 0; }
+.oe-selection-bar > .oe-row > .oe-group > .oe-btn.oe-icon-select, .oe-selection-bar > .oe-row > .oe-group > .oe-picker > .oe-btn.oe-has-panel { width: 29px; min-width: 29px; padding: 0; }
+.oe-selection-bar > .oe-row > .oe-group > .oe-btn > .oe-icon, .oe-selection-bar > .oe-row > .oe-group > .oe-picker > .oe-btn > .oe-icon { width: 16px; height: 16px; stroke-width: 1.2; }
+.oe-selection-bar > .oe-row > .oe-group > .oe-select { height: 24px; padding: 0 18px 0 5px; background-position: right 10px top 9px, right 7px top 9px, 0 0; font-size: 12px; }
+.oe-selection-bar > .oe-row > .oe-group > .oe-select.oe-font { width: 88px; }
+.oe-selection-bar > .oe-row > .oe-group > .oe-picker { display: flex; }
+.oe-selection-bar > .oe-row > .oe-group > .oe-picker > .oe-panel { top: 28px; }
 /* 고대비 모드에서는 배경 그림 대신 기본 화살표를 쓴다 */
 @media (forced-colors: active) { .oe-select { appearance: auto; padding: 0 4px; } }
 .oe-color:not(:has(> .oe-icon)) { border-bottom: 3px solid var(--oe-color); }
@@ -65,7 +73,7 @@
 .oe-root .oe-symbol-grid button { width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: #fff; color: inherit; font: 15px/1 'Malgun Gothic', sans-serif; cursor: pointer; }
 .oe-root .oe-symbol-grid button:hover, .oe-root .oe-symbol-grid button:focus-visible { background: #d3e3fb; border-color: #5b93df; outline: 0; }
 .oe-panel .oe-group { justify-content: center; padding: 2px; }
-.oe-find { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; background: #f6f7f9; border-bottom: 1px solid #c9ced6; }
+.oe-find { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; background: #e6ebf1; border-bottom: 1px solid #aab4c0; }
 .oe-find[hidden] { display: none; }
 .oe-root .oe-find input[type='text'] { width: 170px; height: 28px; margin: 0; padding: 0 8px; border: 1px solid #d0d5dc; border-radius: 4px; background: #fff; color: inherit; font: inherit; }
 .oe-find label { display: inline-flex; align-items: center; gap: 4px; }
@@ -75,7 +83,7 @@
 .oe-notice .oe-btn { border-color: #ecd88f; background: #fff; }
 .oe-notice[hidden] { display: none; }
 .oe-root .oe-source, .oe-root .oe-preview { display: none; width: 100%; height: var(--oe-view-height); min-height: var(--oe-body-min, 460px); max-height: var(--oe-body-max, none); border: 0; }
-.oe-root .oe-source { padding: 16px; outline: 0; resize: none; font: 13px/1.6 Consolas, monospace; }
+.oe-root .oe-source { padding: 12px 14px; outline: 0; resize: none; font: 13px/1.6 Consolas, monospace; }
 .oe-root .oe-preview { background: #fff; }
 .oe-area { max-height: var(--oe-body-max, none); }
 .oe-limited .oe-area { overflow-y: auto; }
@@ -104,7 +112,7 @@
 .oe-resizing .oe-preview { pointer-events: none; }
 .oe-fullscreen .oe-resize { visibility: hidden; }
 
-.oe-area .oe-content { min-height: var(--oe-body-min, 460px); padding: 24px 28px; outline: 0; }
+.oe-area .oe-content { min-height: var(--oe-body-min, 460px); padding: 12px 14px; outline: 0; }
 .oe-content > .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: #7b838d; pointer-events: none; }
 /* 표의 바깥 테두리는 너비 밖으로 조금 나가므로 여유를 둔다. 없으면 테두리가 잘리고 스크롤이 생긴다. */
 .oe-content .tableWrapper { margin: 4px -4px 4px 0; overflow-x: auto; }
@@ -133,12 +141,12 @@
 .oe-changes small { color: #5b636d; }
 .oe-content .collaboration-carets__caret { position: relative; margin: 0 -1px; border-left: 1px solid; border-right: 1px solid; pointer-events: none; word-break: normal; }
 .oe-content .collaboration-carets__label { position: absolute; top: -1.4em; left: -1px; padding: 0 4px; border-radius: 3px 3px 3px 0; color: #fff; font: 12px/1.4 'Malgun Gothic', sans-serif; white-space: nowrap; user-select: none; }
-.oe-footer { position: sticky; bottom: 0; z-index: 9; display: flex; align-items: center; justify-content: space-between; min-height: 12px; background: #f6f7f9; border-top: 1px solid #c9ced6; border-radius: 0 0 6px 6px; }
+.oe-footer { position: sticky; bottom: 0; z-index: 9; display: flex; align-items: center; justify-content: space-between; min-height: 12px; background: #e6ebf1; border-top: 1px solid #aab4c0; border-radius: 0 0 6px 6px; }
 .oe-tabs { min-height: 30px; display: flex; align-self: stretch; padding-left: 8px; }
 .oe-tabs[hidden] { display: none; }
 .oe-root .oe-tab { margin-top: -1px; padding: 5px 16px; border: 1px solid transparent; border-top: 0; border-radius: 0 0 5px 5px; background: transparent; color: #5b636d; font: inherit; cursor: pointer; }
-.oe-root .oe-tab:hover { color: #1f2328; background: #e4e8ee; }
-.oe-root .oe-tab[aria-selected='true'] { margin-bottom: 3px; border-color: #c9ced6; background: #fff; color: #1f2328; font-weight: 700; }
+.oe-root .oe-tab:hover { color: #1f2328; background: #d3dbe5; }
+.oe-root .oe-tab[aria-selected='true'] { margin-bottom: 3px; border-color: #aab4c0; background: #fff; color: #1f2328; font-weight: 700; }
 .oe-root .oe-tab:focus-visible { outline: 2px solid #1a66c9; outline-offset: -2px; }
 .oe-count { margin-left: auto; padding: 4px 12px; color: #5b636d; }
 .oe-has-fullscreen { overflow: hidden; }
@@ -155,20 +163,20 @@
 .oe-color-sample.oe-no-color { background: linear-gradient(to top right, #fff 47%, #d23b3b 47%, #d23b3b 53%, #fff 53%); }
 .oe-root .oe-color-row input[type='text'] { width: 90px; height: 28px; margin: 0; padding: 0 8px; border: 1px solid #d0d5dc; border-radius: 4px; background: #fff; color: inherit; font: inherit; }
 .oe-root .oe-color-row input[aria-invalid] { border-color: #d23b3b; outline-color: #d23b3b; }
-.oe-toolbar .oe-color-row .oe-btn { border-color: #d0d5dc; background: #fff; }
-.oe-toolbar .oe-color-row .oe-btn:hover { background: #e4e8ee; }
+.oe-bar .oe-color-row .oe-btn { border-color: #d0d5dc; background: #fff; }
+.oe-bar .oe-color-row .oe-btn:hover { background: #e4e8ee; }
 .oe-more-colors { position: relative; margin-left: auto; }
 .oe-more-colors:focus-within { outline: 2px solid #1a66c9; outline-offset: -1px; }
 .oe-root .oe-more-colors input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .oe-color-actions .oe-btn:first-child:nth-last-child(3) { margin-right: auto; }
-.oe-toolbar .oe-color-actions .oe-primary { border-color: #1a66c9; background: #1a66c9; color: #fff; }
-.oe-toolbar .oe-color-actions .oe-primary:hover { background: #1555a8; }
+.oe-bar .oe-color-actions .oe-primary { border-color: #1a66c9; background: #1a66c9; color: #fff; }
+.oe-bar .oe-color-actions .oe-primary:hover { background: #1555a8; }
 .oe-palette-title { margin: 8px 0 5px; color: #5b636d; text-align: left; }
 .oe-palette-title:first-child { margin-top: 0; }
-.oe-toolbar .oe-panel .oe-btn.oe-has-panel { width: auto; }
+.oe-bar .oe-panel .oe-btn.oe-has-panel { width: auto; }
 .oe-link { width: 300px; text-align: left; }
 .oe-link label { display: block; margin-bottom: 8px; color: #5b636d; }
-.oe-link label[hidden], .oe-toolbar .oe-link .oe-btn[hidden] { display: none; }
+.oe-link label[hidden], .oe-bar .oe-link .oe-btn[hidden] { display: none; }
 .oe-root .oe-link input { display: block; box-sizing: border-box; width: 100%; height: 30px; margin: 4px 0 0; padding: 0 8px; border: 1px solid #d0d5dc; border-radius: 4px; background: #fff; color: #1f2328; font: inherit; }
 .oe-root .oe-link input[aria-invalid] { border-color: #d23b3b; outline-color: #d23b3b; }
 .oe-link-error { margin: 0; color: #b42318; }

@@ -13,12 +13,12 @@
 ### 화면 구성
 
 - **위쪽 툴바:** 서식과 삽입 도구입니다. 아이콘에 마우스를 올리면 이름이 나옵니다. 아랫줄은 표 도구이며 커서가 표 안에 있을 때 켜집니다.
-- **본문:** 글을 쓰는 곳입니다.
+- **본문:** 글을 쓰는 흰색 영역입니다. 회색인 위쪽 툴바와 아래쪽 막대에는 글을 쓸 수 없습니다.
 - **아래쪽 막대:** `편집`, `HTML`, `미리보기` 탭이 있습니다. 설정에 따라 글자 수와 임시 저장 시각도 나옵니다.
 
 ### 툴바 접기
 
-툴바 오른쪽 위의 `∧`를 누르면 접히고, 본문 오른쪽 위의 `∨`를 누르면 펼쳐집니다. 접은 동안에도 단축키는 그대로 쓸 수 있습니다.
+툴바 오른쪽 위의 `∧`를 누르면 맨 윗줄만 남고, 둘째 줄부터와 표 도구는 접힙니다. 같은 자리의 `∨`를 누르면 다시 펼쳐집니다. 창 너비에 따라 맨 윗줄에 들어가는 도구가 달라집니다. 접은 동안에도 단축키는 그대로 쓸 수 있습니다.
 
 ### 높이 조절
 
@@ -27,6 +27,9 @@
 ### 글자와 문단
 
 - **서식:** 글자를 선택하고 글꼴, 크기, 굵게, 글자색 등을 누릅니다. `서식 지우기`로 되돌립니다.
+- **선택 메뉴:** 글자를 선택하면 바로 위나 아래에 작은 메뉴가 뜹니다. 글꼴, 크기, 굵게, 색, 링크 등을 툴바까지 가지 않고 바꿀 수 있습니다. 툴바를 접어도 모두 쓸 수 있고, `Esc`를 누르면 사라집니다.
+- **글자 크기:** Word, 한글과 같은 pt 단위입니다. 다른 크기로 쓰인 글자에 커서를 두면 그 크기가 목록에 나옵니다.
+- **글자색:** 색을 고르면 바로 바뀝니다. 색상 코드를 직접 입력했을 때는 `Enter`나 `적용`을 누릅니다. 글자 배경색과 셀 배경은 색을 고른 뒤 `적용`을 눌러야 바뀝니다.
 - **서식 복사:** 원하는 서식의 글자에 커서를 두고 `서식 복사`를 누른 뒤, 서식을 입힐 글자를 드래그하거나 누릅니다. 두 번 누르면 계속 쓸 수 있습니다.
 - **내 PC 글꼴:** 글꼴 목록의 `내 PC 글꼴 불러오기…`를 고르고 권한을 허용합니다. PC용 Chrome과 Edge에서만 보입니다. 받는 사람에게 같은 글꼴이 없으면 다른 글꼴로 보입니다.
 
@@ -35,11 +38,13 @@
 - **넣기:** `표 넣기`를 누르고 크기를 고릅니다.
 - **병합:** 셀을 드래그해 선택하고 `셀 병합`을 누릅니다. 나눌 때는 `셀 분할`입니다.
 - **열 너비:** 열 경계를 끕니다.
+- **제목 행:** 표 안에 커서를 두고 `제목 행`을 누르면 첫 줄이 항목 이름을 적는 줄이 되고 글자가 굵어집니다. 다시 누르면 보통 행으로 돌아갑니다. Word로 저장하면 표가 여러 쪽으로 넘어갈 때 쪽마다 첫 줄이 반복됩니다. 배경색은 `표 스타일`이나 `셀 배경`으로 따로 넣습니다.
 - **꾸미기:** `셀 배경`, `테두리`, `세로 정렬`, `표 스타일`을 씁니다. 줄무늬 스타일은 행을 추가하면 다시 골라야 합니다.
 
 ### 이미지
 
 - **넣기:** `이미지 넣기`로 고르거나, 붙여넣거나, 본문에 끌어다 놓습니다. PNG, JPG, GIF, WebP, BMP를 쓸 수 있습니다.
+- **나란히 넣기:** 이미지를 누르고 `이미지 나란히 넣기`로 사진을 고르면 오른쪽 옆에 같은 높이로 들어갑니다. 여러 장을 한 번에 고를 수 있고, 다시 누르면 같은 줄에 이어서 들어갑니다. 테두리 없는 표에 담기므로, 사진 사이의 경계를 끌면 칸 너비가 바뀌고 표 도구의 `열 삭제`로 사진을 칸째 뺄 수 있습니다.
 - **크기와 위치:** 모서리를 끌어 크기를 바꾸고, 정렬 버튼으로 위치를 정합니다.
 - **캡션:** 이미지를 선택하고 `이미지 캡션`을 누릅니다.
 
@@ -72,7 +77,7 @@
 | `Ctrl+]`, `Ctrl+[` | 들여쓰기, 내어쓰기 |
 | `Ctrl+F` | 찾기/바꾸기 |
 | `Alt+F10` | 본문에서 툴바로 이동. 툴바 안에서는 좌우 화살표로 옮김 |
-| `Esc` | 열린 패널이나 찾기 막대 닫기, 툴바에서 본문으로 돌아가기 |
+| `Esc` | 열린 패널, 선택 메뉴, 찾기 막대 닫기, 툴바에서 본문으로 돌아가기 |
 
 ## 페이지에 넣기
 
@@ -248,8 +253,9 @@ function Page() {
 | `content` | `''` | 처음에 보여줄 HTML |
 | `language` | `'ko'` | `'ko'` 또는 `'en'` |
 | `toolbar` | 전체 | 보여줄 도구 이름의 배열. `'\|'`는 구분선, `false`는 툴바 없음 |
+| `selectionToolbar` | 글꼴, 크기, 서식, 색, 링크 | 글자를 선택하면 뜨는 메뉴의 도구 이름 배열. `false`면 뜨지 않음. 생략하면 `NeoEditor.defaultSelectionToolbar` 중 `toolbar`에 있는 도구만 보임 |
 | `toolbarCollapsible` | `true` | 툴바 오른쪽에 접기 버튼 표시. `false`면 버튼이 없고 `setToolbarCollapsed()`로만 접을 수 있으며, 접으면 툴바가 완전히 사라짐 |
-| `toolbarCollapsed` | `false` | `true`면 처음부터 툴바를 접어 둠 |
+| `toolbarCollapsed` | `false` | `true`면 처음부터 툴바를 맨 윗줄만 남기고 접어 둠 |
 | `height` | 내용에 맞춤 | 본문 높이. 숫자(px) 또는 `'60vh'` 같은 CSS 값 |
 | `minHeight`, `maxHeight` | 없음 | 최소, 최대 높이. `height` 없이 `{ minHeight: 300, maxHeight: 800 }`으로 주면 300px에서 시작해 내용에 맞춰 800px까지 늘어나고, 그다음은 안에서 스크롤됨 |
 | `heightIncludesToolbar` | `false` | `true`면 위의 높이를 툴바와 아래쪽 막대까지 포함한 전체 높이로 봄 |
@@ -267,7 +273,7 @@ function Page() {
 | `collaboration` | 없음 | 공동 편집 연결. 아래 [공동 편집](#공동-편집) 참고 |
 | `nonce` | 없음 | CSP를 쓰는 페이지의 스타일 nonce |
 
-도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `caption` `table` `symbol` `find` `track` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
+도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `table` `symbol` `find` `track` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
 
 높이와 툴바 접기는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`, `data-toolbar-collapsible`, `data-toolbar-collapsed`를 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
 
@@ -284,7 +290,7 @@ function Page() {
 | `getHTML()` | 저장용 HTML. 빈 문서는 `''`. 추적 중인 변경을 적용한 최종본은 `getHTML({ changes: 'accept' })` |
 | `setHTML(html)` | 문서 불러오기. 실행 취소 기록은 새로 시작. 정리된 항목을 `{ removed }`로 반환 |
 | `setHeight(height)`, `getHeight()` | 높이 바꾸기(숫자는 px, `null`이면 내용에 맞춤), 지금 높이(px) 얻기 |
-| `setToolbarCollapsed(true)`, `isToolbarCollapsed()` | 툴바 접기/펴기, 접혀 있는지 확인 |
+| `setToolbarCollapsed(true)`, `isToolbarCollapsed()` | 툴바를 맨 윗줄만 남기고 접기/펴기, 접혀 있는지 확인 |
 | `getText()`, `isEmpty()` | 텍스트만 얻기, 빈 문서인지 확인 |
 | `isUploading()` | 이미지를 업로드하는 중인지 확인. 끝나지 않은 이미지는 `getHTML()`에 없으므로 저장 전에 확인 |
 | `focus()`, `setReadOnly(true)` | 커서 두기, 읽기 전용 전환 |

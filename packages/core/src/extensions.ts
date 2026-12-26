@@ -110,6 +110,22 @@ const OfficeImage = Image.extend({
       },
     };
   },
+  // 엔진은 이미 그린 이미지의 크기가 문서에서 바뀌어도(실행 취소 등) 화면에 반영하지 않는다.
+  addNodeView() {
+    const create = this.parent?.();
+    if (!create) return null;
+    return (props) => {
+      const view = create(props);
+      const update = view.update?.bind(view);
+      view.update = (node, ...rest) => {
+        if (!update?.(node, ...rest)) return false;
+        const { style } = (view.dom as HTMLElement).querySelector('img')!;
+        for (const name of ['width', 'height'] as const) style[name] = node.attrs[name] ? `${node.attrs[name]}px` : '';
+        return true;
+      };
+      return view;
+    };
+  },
 }).configure({
   allowBase64: true,
   resize: {

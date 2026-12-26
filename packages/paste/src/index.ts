@@ -260,7 +260,7 @@ class Converter {
       if (background) style.background = background;
     }
     const size = toPx(css.get('font-size'));
-    if (size) style.size = `${Math.round(size)}px`;
+    if (size) style.size = `${Math.round(size * 7.5) / 10}pt`;
     const family = css.get('font-family') ?? el.getAttribute('face');
     if (family) style.family = fontFamily(family);
     return style;

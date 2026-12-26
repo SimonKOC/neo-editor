@@ -14,6 +14,8 @@
 .oe-content table { table-layout: fixed; }
 .oe-content td, .oe-content th { position: relative; overflow-wrap: anywhere; }
 .oe-content img { max-width: 100%; }
+/* 칸보다 큰 이미지는 너비만 줄어 찌그러지므로 높이를 비율에 맞춘다 */
+.oe-content :is(td, th) img { height: auto !important; }
 .oe-content ins { background: #dff5e3; color: #14692b; text-decoration: underline; }
 .oe-content del[data-id] { background: #fde4e1; color: #a32116; text-decoration: line-through; }
 .oe-content [data-type='modification'] { background: #fff3d6; }

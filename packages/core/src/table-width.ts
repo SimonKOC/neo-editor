@@ -2,9 +2,9 @@ import type { Node, ResolvedPos } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
 import { TableMap } from '@tiptap/pm/tables';
 
-const MIN = 32;
+export const MIN = 32;
 /** 겹쳐진 테두리는 양쪽으로 반씩 나가므로 표는 열 너비의 합보다 1px 넓다. */
-const BORDER = 1;
+export const BORDER = 1;
 
 export function tableAt($pos: ResolvedPos): { node: Node; pos: number } | null {
   for (let depth = $pos.depth; depth > 0; depth--) {

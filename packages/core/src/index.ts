@@ -1,12 +1,13 @@
 import { applyFormat, copyFormat, type CopiedFormat } from './copy-format';
 import { Editor, type Extensions } from '@tiptap/core';
 import { DOMParser as SchemaParser, DOMSerializer } from '@tiptap/pm/model';
-import { EditorState, TextSelection } from '@tiptap/pm/state';
+import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { createExtensions } from './extensions';
 import { fromStorageHTML, toStorageHTML } from './html';
 import { findRemoved, sanitizeHTML } from './sanitize';
 import { searchStatus, type SearchStatus } from './search';
 import { isSuggestChangesEnabled, listChanges, resolvedDoc, suggestChangesKey, trackCommands, type TrackedChange } from './track';
+import { imageRowAt, placeBeside, type ImageAttrs } from './image-row';
 import { columnWidths, equalWidths, fitWidths, setColumnWidths, tableAt } from './table-width';
 import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from './uploads';
 
@@ -90,6 +91,15 @@ export class EditorCore {
           const rtf = this.pastedRtf;
           this.pastedRtf = '';
           return prepare(options.transformPaste?.(html, rtf) ?? html);
+        },
+        // 이미지로 시작하는 문서는 처음부터 그 이미지가 선택되어 있다. 엔진은 이때의 클릭을 바뀐 것이 없다고 넘기고,
+        // 이어서 브라우저의 커서를 따라가 선택을 풀어 버리므로 다시 선택한다.
+        handleClickOn: (view, _pos, node, nodePos, _event, direct) => {
+          const { selection } = view.state;
+          if (!direct || node.type.name !== 'image' || !(selection instanceof NodeSelection) || selection.from !== nodePos) return false;
+          view.focus();
+          view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));
+          return true;
         },
         handlePaste: (_view, event) => this.takeImages(event, event.clipboardData),
         handleDrop: (view, event, _slice, moved) => {
@@ -293,6 +303,40 @@ export class EditorCore {
       const ids = jobs.slice(i + 1).map((job) => job.id);
       engine.view.dispatch(tr.setMeta(uploadKey, { remove: id, following: { ids, pos: end } }));
     }
+  }
+
+  /** 이미지를 선택했는지. 이때 insertImagesBeside()를 쓸 수 있다. */
+  canInsertBeside(): boolean {
+    const { selection } = this.engine.state;
+    return selection instanceof NodeSelection && selection.node.type.name === 'image';
+  }
+
+  /** 선택한 이미지 옆에 나란히 넣는다. 모두 올린 뒤 한 번에 넣으므로 실행 취소도 한 번이다. */
+  async insertImagesBeside(files: File[]): Promise<void> {
+    const { engine } = this;
+    if (!files.length || !this.canInsertBeside()) return;
+    const { from: pos, node } = engine.state.selection as NodeSelection;
+    const id = {};
+    engine.view.dispatch(engine.state.tr.setMeta(uploadKey, { add: [{ id, pos }] }));
+    const results = await Promise.all(files.map((file) => this.loadImage(file).catch((error: unknown) => ({ error }))));
+    if (engine.isDestroyed) return;
+    const images = results.filter((result) => !('error' in result)) as ImageAttrs[];
+    const at = uploadPosition(engine.state, id);
+    // 그사이 이미지를 지웠거나 다른 문서를 불러왔으면 넣지 않는다.
+    const target = at === null ? null : engine.state.doc.nodeAt(at);
+    let { tr } = engine.state;
+    if (at !== null && images.length && target?.type.name === 'image' && target.attrs.src === node.attrs.src) {
+      const { view } = engine;
+      const row = imageRowAt(engine.state.doc, at);
+      const parent = view.nodeDOM(row?.pos ?? at)?.parentElement;
+      tr = placeBeside(engine.state, at, images, this.contentWidth(parent), (imagePos, { attrs }) => {
+        if (attrs.width && attrs.height) return { width: attrs.width, height: attrs.height };
+        const img = (view.nodeDOM(imagePos) as HTMLElement | null)?.querySelector('img');
+        return img?.offsetWidth && img.offsetHeight ? { width: img.offsetWidth, height: img.offsetHeight } : null;
+      });
+    }
+    engine.view.dispatch(tr.setMeta(uploadKey, { remove: id }));
+    for (const result of results) if ('error' in result) (this.options.onError ?? console.error)(result.error);
   }
 
   isUploading(): boolean {

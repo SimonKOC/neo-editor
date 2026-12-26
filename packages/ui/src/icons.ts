@@ -100,6 +100,13 @@ export const ICONS = {
     accent('m3 14 4.5-4.5 3.5 3.5 2-2 4 3.6'),
     solid(dot(13, 7.2, 1.3)),
   ],
+  imageBeside: [
+    ink(box(1.5, 5.5, 8, 9)),
+    ink('m2 13 2.5-3 2 2 1-1 1.8 2'),
+    tint(box(11.5, 5.5, 7, 9)),
+    accent(box(11.5, 5.5, 7, 9)),
+    accent('M15 8v4M13 10h4'),
+  ],
   caption: [
     tint('m4 9.5 3.5-3 3 2.5 2-1.5 4 3v1h-13z'),
     ink(box(3.5, 2.5, 13, 9)),

@@ -15,7 +15,8 @@ import { format, MESSAGES, type Language, type Messages } from './i18n';
 import { createResizeHandle } from './resize';
 import contentCss from './content.css?inline';
 import css from './style.css?inline';
-import { createToolbar, DEFAULT_TOOLBAR, type ToolbarItem } from './toolbar';
+import { createSelectionBar } from './selection-bar';
+import { createToolbar, DEFAULT_SELECTION_TOOLBAR, DEFAULT_TOOLBAR, type ToolbarItem } from './toolbar';
 
 export { toEml } from '@neo-editor/email';
 export { bindValue } from './binding';
@@ -29,9 +30,11 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   language?: Language;
   /** 보여줄 도구와 순서. '|'는 구분선, false는 툴바 없음 */
   toolbar?: ToolbarItem[] | false;
+  /** 글자를 선택하면 뜨는 메뉴의 도구. false면 뜨지 않는다. 생략하면 기본 구성에서 toolbar에 있는 도구만 보여준다. */
+  selectionToolbar?: ToolbarItem[] | false;
   /** 툴바 오른쪽에 접기 버튼을 보여준다. 태그의 data-toolbar-collapsible로도 줄 수 있다. 기본은 true */
   toolbarCollapsible?: boolean;
-  /** 처음부터 툴바를 접어 둔다. 태그의 data-toolbar-collapsed로도 줄 수 있다. 기본은 false */
+  /** 처음부터 툴바를 맨 윗줄만 남기고 접어 둔다. 태그의 data-toolbar-collapsed로도 줄 수 있다. 기본은 false */
   toolbarCollapsed?: boolean;
   /** 아래쪽의 편집/HTML/미리보기 탭. 기본은 true */
   tabs?: boolean;
@@ -70,6 +73,7 @@ export type EditorView = 'edit' | 'source' | 'preview';
 /** 툴바를 포함한 완성형 편집기 */
 export class NeoEditor {
   static readonly defaultToolbar: readonly ToolbarItem[] = DEFAULT_TOOLBAR;
+  static readonly defaultSelectionToolbar: readonly ToolbarItem[] = DEFAULT_SELECTION_TOOLBAR;
   static readonly defaultFonts: readonly FontOption[] = DEFAULT_FONTS;
   static readonly toEml = toEml;
 
@@ -83,6 +87,7 @@ export class NeoEditor {
   private readonly drafts?: DraftKeeper;
   private hasDraft = false;
   private readonly toolbar: ReturnType<typeof createToolbar>;
+  private readonly selectionBar: ReturnType<typeof createSelectionBar> | null;
   private readonly findBar: ReturnType<typeof createFindBar>;
   private readonly releaseField: () => void;
   private sourceBefore: string | null = null;
@@ -112,7 +117,9 @@ export class NeoEditor {
       language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, ...rest
     } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
-    const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], ...coreOptions } = rest;
+    const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], selectionToolbar, ...coreOptions } = rest;
+    const shown: readonly ToolbarItem[] = toolbar || [];
+    const selectionItems = selectionToolbar ?? DEFAULT_SELECTION_TOOLBAR.filter((item) => item === '|' || shown.includes(item));
     this.nonce = options.nonce;
     this.messages = MESSAGES[language] ?? MESSAGES.ko;
     injectStyle(options.nonce);
@@ -169,7 +176,7 @@ export class NeoEditor {
         custom: Object.fromEntries(
           Object.entries(customTools).map(([name, tool]) => [name, { ...tool, run: () => tool.run(this) }]),
         ),
-      }, toolbarCollapsible);
+      }, toolbarCollapsible, selectionItems || []);
     } catch (error) {
       this.core.destroy();
       throw error;
@@ -177,6 +184,8 @@ export class NeoEditor {
     this.collapsible = toolbarCollapsible;
     this.setToolbarCollapsed(toolbarCollapsed);
     this.root.append(this.toolbar.element, this.findBar.element, this.draftBar, this.notice, area, this.source, this.preview);
+    const { selectionTools } = this.toolbar;
+    this.selectionBar = selectionTools && createSelectionBar(this.core, this.root, this.toolbar.element, selectionTools, this.messages);
     this.createTabs();
     this.tabs.hidden = !tabs || this.core.isReadOnly();
     this.hasTabs = tabs;
@@ -294,6 +303,7 @@ export class NeoEditor {
     if (readOnly) this.setView('edit', false);
     if (readOnly) this.findBar.close();
     this.core.setReadOnly(readOnly);
+    this.selectionBar?.update();
     this.showToolbar();
     this.tabs.hidden = readOnly || !this.hasTabs;
     this.draftBar.hidden = readOnly || !this.hasDraft;
@@ -355,7 +365,7 @@ export class NeoEditor {
     if (name === 'min' && this.wholeHeight && value !== undefined) this.root.style.setProperty('--oe-body-min', '0px');
   }
 
-  /** 툴바를 접거나 편다. 접기 버튼을 껐으면(toolbarCollapsible: false) 접었을 때 툴바가 완전히 사라진다. */
+  /** 툴바를 맨 윗줄만 남기고 접거나 편다. 접기 버튼을 껐으면(toolbarCollapsible: false) 접었을 때 툴바가 완전히 사라진다. */
   setToolbarCollapsed(collapsed: boolean): void {
     this.toolbar.setCollapsed(collapsed);
     this.showToolbar();
@@ -411,6 +421,7 @@ export class NeoEditor {
     this.drafts?.destroy();
     this.releaseField();
     this.destroyed = true;
+    this.selectionBar?.destroy();
     this.toolbar.destroy();
     this.findBar.destroy();
     this.core.destroy();
@@ -495,7 +506,7 @@ export class NeoEditor {
   }
 
   private getPreviewHTML(): string {
-    return this.page('body{margin:0;padding:24px 28px}', '<base target="_blank">');
+    return this.page('body{margin:0;padding:12px 14px}', '<base target="_blank">');
   }
 
   private page(css: string, head = ''): string {

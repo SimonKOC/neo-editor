@@ -239,6 +239,13 @@ function convertTable(table: HTMLTableElement, contentWidth: number): void {
       { ...(hasBorder ? {} : { border: '1px solid #bfbfbf' }), padding: '6px 8px', 'vertical-align': 'top' },
       { width: `${width}px`, 'box-sizing': 'border-box', 'word-break': 'break-word' },
     );
+    // 칸보다 큰 이미지는 화면에서는 줄어 보이지만 메일에서는 표를 밀어낸다.
+    for (const img of el.querySelectorAll('img')) {
+      const own = Number(img.getAttribute('width'));
+      if (img.closest('td,th') !== el || own <= width - 16) continue;
+      const height = Number(img.getAttribute('height'));
+      setAttrs(img, { width: width - 16, ...(height ? { height: Math.round((height * (width - 16)) / own) } : {}) });
+    }
     const background = parseStyle(el.getAttribute('style')).get('background-color');
     if (background) el.setAttribute('bgcolor', background);
   }
