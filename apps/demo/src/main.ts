@@ -36,6 +36,19 @@ const editor = NeoEditor.create('#editor', {
 const result = document.querySelector<HTMLElement>('#result')!;
 Object.assign(window, { editor, toEml });
 
+document.querySelector<HTMLButtonElement>('#save')!.addEventListener('click', () => {
+  // 1. 편집한 본문을 변수에 담는다.
+  const contents: string = editor.getHTML();
+
+  // 2. 팝업 페이지(saved.html)가 window.opener.savedContents로 읽을 수 있게 둔다. 실제 서비스에서는 여기서 contents를 서버로 보낸다.
+  Object.assign(window, { savedContents: contents });
+
+  // 3. 팝업 페이지를 연다. 이미 열려 있으면 그 창을 다시 불러온다.
+  const popup = window.open('saved.html', 'saved', 'width=800,height=600');
+  if (popup) popup.focus();
+  else result.textContent = '브라우저가 팝업을 막았습니다. 이 사이트의 팝업을 허용해 주세요.';
+});
+
 function save(blob: Blob, name: string) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);

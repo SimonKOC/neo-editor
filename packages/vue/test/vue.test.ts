@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createApp, h, nextTick, reactive } from 'vue';
+import { createApp, h, nextTick, reactive, ref } from 'vue';
 import { NeoEditor, type EditorInstance } from '../src';
 
 it('v-model, 읽기 전용, 해제가 동작한다', async () => {
@@ -29,4 +29,14 @@ it('v-model, 읽기 전용, 해제가 동작한다', async () => {
   expect(editor.core.isReadOnly()).toBe(true);
   app.unmount();
   expect(host.innerHTML).toBe('');
+});
+
+it('ref로 편집기를 꺼내 본문을 변수에 담는다', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const editorRef = ref<{ editor: EditorInstance } | null>(null);
+  const app = createApp({ setup: () => () => h(NeoEditor, { ref: editorRef, modelValue: '<p>본문</p>' }) });
+  app.mount(host);
+  const contents = editorRef.value!.editor.getHTML();
+  expect(contents).toBe('<p>본문</p>');
+  app.unmount();
 });

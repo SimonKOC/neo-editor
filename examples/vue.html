@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vue에서 사용하기</title>
+    <!-- corepack pnpm install과 corepack pnpm build를 먼저 실행하세요 -->
+    <script src="../packages/vue/node_modules/vue/dist/vue.global.prod.js"></script>
+    <script src="../packages/ui/dist/neo-editor.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <h1>글쓰기</h1>
+      <p><button type="button" @click="save">저장</button></p>
+      <div ref="host"></div>
+
+      <h2>contents 변수의 값</h2>
+      <pre id="contents" style="white-space: pre-wrap">{{ contents }}</pre>
+    </div>
+
+    <script>
+      const { createApp, ref, onMounted, onBeforeUnmount } = Vue;
+
+      createApp({
+        setup() {
+          const host = ref(null); // 에디터가 들어갈 <div ref="host">
+          const contents = ref(''); // 저장한 본문
+          let editor = null; // 에디터는 ref()에 넣지 않는다
+
+          onMounted(() => {
+            editor = NeoEditor.create(host.value, { height: 300, content: '<p>안녕하세요</p>' });
+          });
+          onBeforeUnmount(() => editor.destroy());
+
+          function save() {
+            contents.value = editor.getHTML(); // 편집한 본문을 변수에 담는다
+            // 서버로 보낼 때: fetch('/api/save', { method: 'POST', body: contents.value })
+          }
+
+          return { host, contents, save };
+        },
+      }).mount('#app');
+    </script>
+  </body>
+</html>
