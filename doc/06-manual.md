@@ -1,0 +1,400 @@
+# Neo Editor 사용 매뉴얼
+
+글을 쓰는 사람은 [화면 사용법](#화면-사용법)을, 페이지에 에디터를 넣는 개발자는 [페이지에 넣기](#페이지에-넣기)부터 보면 됩니다.
+
+- **글쓰기:** [화면 사용법](#화면-사용법) · [단축키](#단축키)
+- **적용:** [페이지에 넣기](#페이지에-넣기) · [본문 저장하고 불러오기](#본문-저장하고-불러오기) · [이미지 업로드](#이미지-업로드) · [Vue](#vue) · [React](#react)
+- **설정:** [옵션](#옵션) · [메서드](#메서드) · [임시 저장](#임시-저장)
+- **연동:** [Word 파일](#word-파일) · [공동 편집](#공동-편집) · [메일 보내기](#메일-보내기) · [메일 서버](#메일-서버)
+- [자주 겪는 문제](#자주-겪는-문제)
+
+## 화면 사용법
+
+### 화면 구성
+
+- **위쪽 툴바:** 서식과 삽입 도구입니다. 아이콘에 마우스를 올리면 이름이 나옵니다. 아랫줄은 표 도구이며 커서가 표 안에 있을 때 켜집니다.
+- **본문:** 글을 쓰는 곳입니다.
+- **아래쪽 막대:** `편집`, `HTML`, `미리보기` 탭이 있습니다. 설정에 따라 글자 수와 임시 저장 시각도 나옵니다.
+
+### 툴바 접기
+
+툴바 오른쪽 위의 `∧`를 누르면 접히고, 본문 오른쪽 위의 `∨`를 누르면 펼쳐집니다. 접은 동안에도 단축키는 그대로 쓸 수 있습니다.
+
+### 높이 조절
+
+아래쪽 막대의 손잡이를 끌거나, 손잡이를 선택하고 위아래 화살표를 누릅니다. 두 번 누르면 처음 높이로 돌아갑니다.
+
+### 글자와 문단
+
+- **서식:** 글자를 선택하고 글꼴, 크기, 굵게, 글자색 등을 누릅니다. `서식 지우기`로 되돌립니다.
+- **서식 복사:** 원하는 서식의 글자에 커서를 두고 `서식 복사`를 누른 뒤, 서식을 입힐 글자를 드래그하거나 누릅니다. 두 번 누르면 계속 쓸 수 있습니다.
+- **내 PC 글꼴:** 글꼴 목록의 `내 PC 글꼴 불러오기…`를 고르고 권한을 허용합니다. PC용 Chrome과 Edge에서만 보입니다. 받는 사람에게 같은 글꼴이 없으면 다른 글꼴로 보입니다.
+
+### 표
+
+- **넣기:** `표 넣기`를 누르고 크기를 고릅니다.
+- **병합:** 셀을 드래그해 선택하고 `셀 병합`을 누릅니다. 나눌 때는 `셀 분할`입니다.
+- **열 너비:** 열 경계를 끕니다.
+- **꾸미기:** `셀 배경`, `테두리`, `세로 정렬`, `표 스타일`을 씁니다. 줄무늬 스타일은 행을 추가하면 다시 골라야 합니다.
+
+### 이미지
+
+- **넣기:** `이미지 넣기`로 고르거나, 붙여넣거나, 본문에 끌어다 놓습니다. PNG, JPG, GIF, WebP, BMP를 쓸 수 있습니다.
+- **크기와 위치:** 모서리를 끌어 크기를 바꾸고, 정렬 버튼으로 위치를 정합니다.
+- **캡션:** 이미지를 선택하고 `이미지 캡션`을 누릅니다.
+
+### Word, Excel, 한글에서 붙여넣기
+
+복사해서 그대로 붙여넣으면 서식, 목록, 표가 유지됩니다. 한글 문서 속 그림은 옮겨지지 않으므로, 그림만 따로 복사하거나 `이미지 넣기`로 넣습니다.
+
+### HTML과 미리보기
+
+`HTML` 탭에서 소스를 직접 고칠 수 있고, 다른 탭으로 옮기면 반영됩니다. 스크립트처럼 위험하거나 지원하지 않는 내용은 지워집니다. 변경 추적 중에는 소스를 고칠 수 없습니다.
+
+### 찾기와 바꾸기
+
+`Ctrl+F`를 누릅니다. `Enter`는 다음, `Shift+Enter`는 이전 결과로 갑니다. 바꿀 내용 칸에서 `Enter`를 누르면 하나씩 바뀝니다.
+
+### 변경 추적
+
+`변경 추적`에서 `변경 내용 추적하기`를 켜면 추가하고 지운 내용이 표시됩니다. 같은 목록에서 하나씩 또는 한꺼번에 적용하거나 취소합니다.
+
+### 인쇄와 PDF
+
+`인쇄 / PDF로 저장`을 누르고, 인쇄 창에서 `PDF로 저장`을 고르면 PDF가 됩니다.
+
+### 단축키
+
+| 키 | 동작 |
+|---|---|
+| `Ctrl+Z`, `Ctrl+Y` | 실행 취소, 다시 실행 |
+| `Ctrl+B`, `Ctrl+I`, `Ctrl+U` | 굵게, 기울임, 밑줄 |
+| `Ctrl+]`, `Ctrl+[` | 들여쓰기, 내어쓰기 |
+| `Ctrl+F` | 찾기/바꾸기 |
+| `Alt+F10` | 본문에서 툴바로 이동. 툴바 안에서는 좌우 화살표로 옮김 |
+| `Esc` | 열린 패널이나 찾기 막대 닫기, 툴바에서 본문으로 돌아가기 |
+
+## 페이지에 넣기
+
+아직 npm에 배포하지 않았습니다. `corepack pnpm build`를 실행하고 `packages/ui/dist/`의 파일을 복사해서 씁니다.
+
+| 파일 | 용도 |
+|---|---|
+| `neo-editor.js` | CSS까지 들어 있는 에디터 |
+| `content.css` | 저장한 글을 보여주는 페이지용 스타일 |
+| `THIRD-PARTY-LICENSES.txt` | 포함된 오픈소스의 라이선스. 배포할 때 함께 넣음 |
+
+```html
+<script src="neo-editor.js"></script>
+
+<div id="editor"></div>
+
+<script>
+  const editor = NeoEditor.create('#editor', { height: 400 });
+</script>
+```
+
+폼에서는 `textarea`를 지정합니다. 그 자리를 에디터가 대신하고, 폼을 보낼 때 HTML이 `body` 값으로 들어갑니다.
+
+```html
+<form method="post">
+  <textarea id="body" name="body"></textarea>
+  <button>저장</button>
+</form>
+
+<script>
+  const editor = NeoEditor.create('#body', { height: 400 });
+</script>
+```
+
+실행되는 예제는 `examples/script-tag.html`에 있습니다.
+
+## 본문 저장하고 불러오기
+
+저장 버튼은 에디터 밖에 두고, 누를 때 본문을 변수에 담습니다.
+
+```html
+<button type="button" id="save">저장</button>
+
+<script>
+  document.querySelector('#save').addEventListener('click', async () => {
+    if (editor.isUploading()) return alert('이미지를 올리는 중입니다. 잠시 뒤에 저장해 주세요.');
+
+    const contents = editor.getHTML(); // 편집한 본문(HTML 문자열)
+    await fetch('/api/save', { method: 'POST', body: contents }); // 주소는 예시
+  });
+</script>
+```
+
+저장한 글을 다시 열 때는 이렇게 넣습니다.
+
+```js
+editor.setHTML(contents);
+```
+
+- 본문이 비어 있으면 `getHTML()`은 `''`입니다.
+- 변경 추적 기록은 HTML에 함께 저장됩니다. 기록 없이 최종본만 필요하면 `getHTML({ changes: 'accept' })`를 씁니다.
+- 브라우저의 XSS 필터는 우회할 수 있으므로, HTML을 저장하는 서버에서도 반드시 검증하세요.
+
+### 저장한 글 보여주기
+
+에디터 없이 글만 보여주는 페이지에서는 `content.css`를 넣고 `oe-content` 클래스로 감쌉니다.
+
+```html
+<link rel="stylesheet" href="content.css" />
+<div class="oe-content">저장한 HTML</div>
+```
+
+## 이미지 업로드
+
+`uploadImage`를 주지 않으면 이미지가 base64로 HTML 안에 들어가 본문이 매우 커집니다. 실제 서비스에서는 서버에 올리고 주소를 돌려주세요.
+
+```js
+NeoEditor.create('#editor', {
+  uploadImage: async (file) => {
+    const form = new FormData();
+    form.append('file', file);
+    const response = await fetch('/api/images', { method: 'POST', body: form }); // 주소는 예시
+    if (!response.ok) throw new Error('이미지를 올리지 못했습니다.');
+    return { url: (await response.json()).url };
+  },
+});
+```
+
+오류를 던지면 메시지가 에디터 위쪽에 표시됩니다.
+
+## Vue
+
+### HTML 본문에 바로 쓰기
+
+빌드 도구 없이 자바스크립트만으로 씁니다. 실행되는 예제는 `examples/vue.html`에 있습니다.
+
+```html
+<script src="vue.global.prod.js"></script>
+<script src="neo-editor.js"></script>
+
+<div id="app">
+  <button type="button" @click="save">저장</button>
+  <div ref="host"></div>
+</div>
+
+<script>
+  const { createApp, ref, onMounted, onBeforeUnmount } = Vue;
+
+  createApp({
+    setup() {
+      const host = ref(null);
+      const contents = ref('');
+      let editor = null; // 에디터는 ref()에 넣지 않는다
+
+      onMounted(() => { editor = NeoEditor.create(host.value, { height: 400 }); });
+      onBeforeUnmount(() => editor.destroy());
+      const save = () => { contents.value = editor.getHTML(); };
+
+      return { host, contents, save };
+    },
+  }).mount('#app');
+</script>
+```
+
+### 컴포넌트로 쓰기
+
+```vue
+<script setup>
+import { ref } from 'vue';
+import { NeoEditor } from '@neo-editor/vue';
+
+const editorRef = ref(null);
+const contents = ref('');
+const save = () => { contents.value = editorRef.value.editor.getHTML(); };
+</script>
+
+<template>
+  <button @click="save">저장</button>
+  <NeoEditor ref="editorRef" :options="{ height: 400 }" />
+</template>
+```
+
+- 저장 버튼 없이 값을 계속 받으려면 `v-model="contents"`를 씁니다. 입력이 잠깐 멈추거나 에디터를 벗어날 때 바뀝니다.
+- `:read-only`로 읽기 전용을 바꾸고, `@ready`로 만들어진 에디터를 받습니다.
+- `options`는 처음 만들 때만 쓰입니다. 바꾸려면 `key`를 바꿔 새로 만듭니다.
+
+## React
+
+```jsx
+import { useRef, useState } from 'react';
+import { NeoEditor } from '@neo-editor/react';
+
+function Page() {
+  const editorRef = useRef(null);
+  const [contents, setContents] = useState('');
+
+  return (
+    <>
+      <button onClick={() => setContents(editorRef.current.getHTML())}>저장</button>
+      <NeoEditor ref={editorRef} height={400} />
+    </>
+  );
+}
+```
+
+- 값을 계속 받으려면 `value`와 `onChange`를 씁니다. 옵션은 속성으로 바로 줍니다.
+- `value`와 `readOnly` 외의 옵션을 바꾸려면 `key`를 바꿔 새로 만듭니다.
+
+## 옵션
+
+| 옵션 | 기본값 | 설명 |
+|---|---|---|
+| `content` | `''` | 처음에 보여줄 HTML |
+| `language` | `'ko'` | `'ko'` 또는 `'en'` |
+| `toolbar` | 전체 | 보여줄 도구 이름의 배열. `'\|'`는 구분선, `false`는 툴바 없음 |
+| `toolbarCollapsible` | `true` | 툴바 오른쪽에 접기 버튼 표시. `false`면 버튼이 없고 `setToolbarCollapsed()`로만 접을 수 있으며, 접으면 툴바가 완전히 사라짐 |
+| `toolbarCollapsed` | `false` | `true`면 처음부터 툴바를 접어 둠 |
+| `height` | 내용에 맞춤 | 본문 높이. 숫자(px) 또는 `'60vh'` 같은 CSS 값 |
+| `minHeight`, `maxHeight` | 없음 | 최소, 최대 높이. `height` 없이 `{ minHeight: 300, maxHeight: 800 }`으로 주면 300px에서 시작해 내용에 맞춰 800px까지 늘어나고, 그다음은 안에서 스크롤됨 |
+| `heightIncludesToolbar` | `false` | `true`면 위의 높이를 툴바와 아래쪽 막대까지 포함한 전체 높이로 봄 |
+| `resizable` | `true` | 아래쪽 막대를 끌어 높이 조절. 두 번 누르면 처음 높이로 돌아감 |
+| `placeholder` | 없음 | 비어 있을 때 보여줄 안내 문구 |
+| `readOnly` | `false` | 읽기 전용 |
+| `uploadImage` | 없음 | `async (file) => ({ url })`. 없으면 base64로 문서에 넣음 |
+| `tabs` | `true` | 아래쪽의 편집/HTML/미리보기 탭 |
+| `autosave` | 없음 | `{ key }`. 작성 중인 글을 브라우저에 임시 저장. 아래 [임시 저장](#임시-저장) 참고 |
+| `characterCount` | `false` | 아래쪽에 글자 수 표시 |
+| `trackChanges` | 없음 | `{ author, enabled }`. 변경 기록에 남길 이름과 처음부터 켤지 여부 |
+| `fonts` | `NeoEditor.defaultFonts` | 글꼴 목록. `'Pretendard'`처럼 이름만 주거나 `{ label: '나눔고딕', family: "'Nanum Gothic', sans-serif" }`로 줌. 웹 글꼴은 페이지에서 직접 불러와야 하고, 미리보기와 인쇄에는 PC에 설치된 글꼴만 적용됨 |
+| `localFonts` | `true` | 글꼴 목록에 "내 PC 글꼴 불러오기" 표시. PC용 Chrome과 Edge의 HTTPS(또는 localhost) 페이지에서만 보이고, 처음 한 번 권한을 물음 |
+| `customTools` | 없음 | 직접 만든 버튼. `{ save: { label, icon, run: (editor) => {} } }`로 정의하고 `toolbar`에 `'custom:save'`로 넣음. `icon`은 `<svg>` 문자열이며(`viewBox="0 0 20 20"` 권장, 1px 선으로 표시) 생략하면 `label`을 글자로 표시 |
+| `collaboration` | 없음 | 공동 편집 연결. 아래 [공동 편집](#공동-편집) 참고 |
+| `nonce` | 없음 | CSP를 쓰는 페이지의 스타일 nonce |
+
+도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `caption` `table` `symbol` `find` `track` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
+
+높이와 툴바 접기는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`, `data-toolbar-collapsible`, `data-toolbar-collapsed`를 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
+
+```html
+<div id="editor" data-height="500"></div>
+<textarea id="body" data-min-height="300" data-max-height="60vh"></textarea>
+<div id="memo" data-toolbar-collapsed="true"></div>
+```
+
+## 메서드
+
+| 메서드 | 설명 |
+|---|---|
+| `getHTML()` | 저장용 HTML. 빈 문서는 `''`. 추적 중인 변경을 적용한 최종본은 `getHTML({ changes: 'accept' })` |
+| `setHTML(html)` | 문서 불러오기. 실행 취소 기록은 새로 시작. 정리된 항목을 `{ removed }`로 반환 |
+| `setHeight(height)`, `getHeight()` | 높이 바꾸기(숫자는 px, `null`이면 내용에 맞춤), 지금 높이(px) 얻기 |
+| `setToolbarCollapsed(true)`, `isToolbarCollapsed()` | 툴바 접기/펴기, 접혀 있는지 확인 |
+| `getText()`, `isEmpty()` | 텍스트만 얻기, 빈 문서인지 확인 |
+| `isUploading()` | 이미지를 업로드하는 중인지 확인. 끝나지 않은 이미지는 `getHTML()`에 없으므로 저장 전에 확인 |
+| `focus()`, `setReadOnly(true)` | 커서 두기, 읽기 전용 전환 |
+| `on(event, handler)` | `change`, `selection`, `focus`, `blur`. 반환된 함수를 부르면 해제. `change`는 사용자가 편집했을 때만 발생 |
+| `setView('edit')`, `getView()` | 화면 전환. `'edit'`, `'source'`, `'preview'` |
+| `setFullscreen(true)`, `isFullscreen()` | 전체 화면 전환, 전체 화면인지 확인 |
+| `print()` | 인쇄 창 열기 |
+| `getPrintHTML()` | 인쇄용 HTML 문서 전체를 문자열로 얻기 |
+| `clearDraft(savedHTML)` | 서버에 저장한 뒤 임시 저장한 글 지우기 |
+| `core.getChanges()`, `core.acceptChange(id)`, `core.rejectChange(id)`, `core.setTracking(true)` | 변경 추적. `id`를 생략하면 모든 변경에 적용 |
+| `exportEmail()` | `Promise<{ html, text, attachments, warnings }>` |
+| `NeoEditor.toEml(mail, { subject })` | `exportEmail()` 결과를 `.eml` 문자열로 변환 |
+| `destroy()` | 편집기를 없애고 `textarea`를 원래대로 되돌림 |
+
+## 임시 저장
+
+```js
+const editor = NeoEditor.create('#editor', { autosave: { key: `${userId}:post-15` } });
+
+const html = editor.getHTML();
+await saveToServer(html);
+await editor.clearDraft(html); // 저장하는 동안 더 쓴 내용은 계속 보관
+```
+
+입력을 멈추고 1.5초 뒤와 페이지를 떠날 때 저장합니다. 같은 `key`로 다시 열면 `복구`와 `삭제`를 고르는 줄이 나타납니다. 문서 내용과 같으면 묻지 않습니다.
+
+- `key`는 사용자와 문서마다 다르게 정하세요. 같으면 다른 글이 복구될 수 있습니다.
+- 글은 서버가 아니라 이 브라우저(IndexedDB, localStorage)에만 남습니다. 여러 사람이 쓰는 컴퓨터라면 로그아웃할 때 지우거나 쓰지 마세요.
+- `delay`(ms)와 `maxAgeDays`(기본 7일)로 저장 간격과 보관 기간을 바꿉니다. 공동 편집에서는 동작하지 않습니다.
+
+## Word 파일
+
+```js
+import { exportDocx, importDocx } from '@neo-editor/docx';
+
+const { html, lost } = await importDocx(file); // lost: 옮기지 못한 그림, 도형, 각주, 수식의 개수
+editor.setHTML(html);
+
+const blob = await exportDocx(editor.getHTML()); // 추적 중인 변경은 적용한 상태로 저장
+```
+
+예전 `.doc` 파일, 머리글/바닥글, 각주, 수식, 도형은 옮기지 않습니다. 줄간격은 배수를 그대로 옮기므로 Word에서 조금 더 넓게 보입니다.
+
+## 공동 편집
+
+직접 실행해 보려면 터미널 두 개가 필요합니다.
+
+```powershell
+corepack pnpm collab
+corepack pnpm dev
+```
+
+<http://localhost:5173/collab.html>을 창 두 개로 엽니다. (5173, 5174 포트만 허용합니다.)
+
+```js
+import { createCollaboration } from '@neo-editor/collab';
+import { WebsocketProvider } from 'y-websocket';
+import * as Y from 'yjs';
+
+const doc = new Y.Doc();
+const provider = new WebsocketProvider('wss://example.com/collab', '문서-1', doc);
+NeoEditor.create('#editor', {
+  collaboration: createCollaboration({ document: doc, awareness: provider.awareness, user: { name: '홍길동' } }),
+});
+```
+
+서버는 `packages/collab-server`를 씁니다. `authorize`에서 로그인과 문서 권한을 반드시 확인하세요. 예제는 `examples/collab/server.mjs`에 있습니다. 함께 편집할 때 저장의 기준은 HTML이 아니라 서버의 `save`로 넘어오는 상태입니다.
+
+## 메일 보내기
+
+에디터는 메일을 직접 보내지 않습니다. 메일용으로 바꾼 결과를 서버로 보내 발송합니다.
+
+```js
+const { html, text, attachments, warnings } = await editor.exportEmail();
+```
+
+본문의 base64 이미지는 첨부 파일로 분리됩니다. 추적 중인 변경은 모두 적용한 상태로 나갑니다.
+
+## 메일 서버
+
+`packages/mail-server`는 Node용 발송 모듈입니다. 인증은 반드시 직접 구현해야 합니다.
+
+```js
+import { createMailServer } from '@neo-editor/mail-server';
+
+const mail = createMailServer({
+  transport: process.env.SMTP_URL,          // smtps://계정:비밀번호@smtp.example.com
+  from: '알림 <noreply@example.com>',
+  authorize: async (req) => (await session(req))?.userId ?? null, // null이면 거절
+  allowRecipient: (address) => address.endsWith('@example.com'),  // 선택
+});
+
+// Node http: mail.handler(req, res)
+// Express, NestJS 등: await mail.send(userId, req.body)
+```
+
+직접 실행해 볼 수 있는 예제입니다. SMTP를 설정하지 않으면 메일을 보내지 않고 `examples/mail-server/out`에 `.eml`로 저장합니다.
+
+```powershell
+corepack pnpm build
+node examples/mail-server/server.mjs
+```
+
+## 자주 겪는 문제
+
+| 증상 | 확인할 것 |
+|---|---|
+| 저장한 HTML이 너무 큼 | [`uploadImage`](#이미지-업로드)를 연결했는지 확인 |
+| 저장한 글에 방금 넣은 이미지가 없음 | 업로드가 끝나기 전일 수 있음. `isUploading()`으로 확인 |
+| 넣은 태그나 스타일이 사라짐 | 지원하지 않거나 위험한 내용은 지워짐. `setHTML()`이 돌려주는 `removed`로 확인 |
+| 저장한 글의 모양이 에디터와 다름 | [`content.css`와 `oe-content`](#저장한-글-보여주기)를 넣었는지 확인 |
+| 툴바가 보이지 않음 | `toolbar: false`, `readOnly`, 또는 `toolbarCollapsible: false`로 접은 상태인지 확인 |
+| `unknown toolbar item` 오류 | `toolbar`의 도구 이름을 [옵션](#옵션)의 목록과 비교 |
