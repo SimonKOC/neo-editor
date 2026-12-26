@@ -34,6 +34,8 @@
 .oe-btn[aria-pressed='true'], .oe-toolbar .oe-btn[aria-expanded='true'] { background: #d3e3fb; border-color: #8db4ec; }
 .oe-btn:focus-visible, .oe-select:focus-visible, .oe-icon-select:focus-within { outline: 2px solid #1a66c9; outline-offset: -1px; }
 .oe-select { border-color: #d0d5dc; padding: 0 20px 0 7px; appearance: none; cursor: pointer; background: linear-gradient(45deg, transparent 42%, #69727e 42% 60%, transparent 60%) right 11px top 11px / 4px 4px no-repeat, linear-gradient(-45deg, transparent 42%, #69727e 42% 60%, transparent 60%) right 8px top 11px / 4px 4px no-repeat, #fff; }
+/* 긴 글꼴 이름이 들어와도 툴바가 밀리지 않게 너비를 고정한다 */
+.oe-root .oe-font { width: 140px; text-overflow: ellipsis; }
 .oe-select:hover { border-color: #a9b3c0; }
 /* 고대비 모드에서는 배경 그림 대신 기본 화살표를 쓴다 */
 @media (forced-colors: active) { .oe-select { appearance: auto; padding: 0 4px; } }
@@ -53,7 +55,9 @@
 .oe-root .oe-find input[type='text'] { width: 170px; height: 28px; margin: 0; padding: 0 8px; border: 1px solid #d0d5dc; border-radius: 4px; background: #fff; color: inherit; font: inherit; }
 .oe-find label { display: inline-flex; align-items: center; gap: 4px; }
 .oe-find-count { min-width: 76px; }
-.oe-notice { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; background: #fff6d9; border-bottom: 1px solid #ecd88f; }
+.oe-notice { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: #fff6d9; border-bottom: 1px solid #ecd88f; }
+.oe-notice span { margin-right: auto; }
+.oe-notice .oe-btn { border-color: #ecd88f; background: #fff; }
 .oe-notice[hidden] { display: none; }
 .oe-root .oe-source { display: none; width: 100%; height: var(--oe-view-height); min-height: 460px; padding: 16px; border: 0; outline: 0; resize: vertical; font: 13px/1.6 Consolas, monospace; }
 .oe-source-open .oe-area, .oe-preview-open .oe-area { display: none; }

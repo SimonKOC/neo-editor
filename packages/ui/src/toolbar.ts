@@ -1,4 +1,5 @@
 import { TABLE_STYLES, type BorderLine, type BorderMode, type CopiedFormat, type EditorCore, type TableStyle } from '@neo-editor/core';
+import { canReadLocalFonts, findFont, firstFamily, isLocalFontsAllowed, readLocalFonts, type Font } from './fonts';
 import { format, type Messages } from './i18n';
 import { drawIcon, ICONS, type Icon } from './icons';
 
@@ -9,18 +10,14 @@ interface Actions {
   print: () => void;
   toggleFullscreen: () => void;
   isFullscreen: () => boolean;
+  fonts: readonly Font[];
+  localFonts: boolean;
+  /** 안내를 보여주고, 사용자가 버튼을 누르면 load를 부른다. */
+  offerLocalFonts: (load: () => void) => void;
+  showMessage: (message: string) => void;
   custom: Record<string, { label: string; title?: string; icon?: string; run: () => void }>;
 }
 
-const FONTS: [string, string][] = [
-  ['맑은 고딕', "'Malgun Gothic', sans-serif"],
-  ['굴림', 'Gulim, sans-serif'],
-  ['돋움', 'Dotum, sans-serif'],
-  ['바탕', 'Batang, serif'],
-  ['궁서', 'Gungsuh, serif'],
-  ['Arial', 'Arial, sans-serif'],
-  ['Times New Roman', "'Times New Roman', serif"],
-];
 const SIZES = ['10px', '12px', '13px', '14px', '15px', '16px', '18px', '20px', '24px', '28px', '36px', '48px'];
 const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 
@@ -192,13 +189,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         (v) => (v === '0' ? chain().setParagraph().run() : chain().setHeading({ level: Number(v) as 1 | 2 | 3 | 4 }).run()),
         () => String(engine.getAttributes('heading').level ?? 0),
       ),
-    font: () =>
-      select(
-        t.font,
-        [[t.defaultFont, ''], ...FONTS],
-        (v) => (v ? chain().setFontFamily(v).run() : chain().unsetFontFamily().run()),
-        () => fontValue(engine.getAttributes('textStyle').fontFamily),
-      ),
+    font: fontSelect,
     size: () =>
       select(
         t.size,
@@ -330,6 +321,68 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     ),
   );
   group(tableRow, button(ICONS.tableDelete, t.tableDelete, () => chain().deleteTable().run()));
+
+  function fontSelect() {
+    const LOAD = 'oe:load-local-fonts';
+    const { fonts } = actions;
+    let local: Font[] = [];
+    let askLocal = async () => {};
+    // 목록에 없는 글꼴이 쓰인 곳에서는 그 이름을 보여준다.
+    const other = new Option();
+    const el = select(
+      t.font,
+      [[t.defaultFont, ''], ...fonts.map((font): [string, string] => [font.label, font.family])],
+      (v) => {
+        if (v === LOAD) {
+          refresh();
+          void askLocal();
+        } else if (v) chain().setFontFamily(v).run();
+        else chain().unsetFontFamily().run();
+      },
+      () => {
+        const family: string = engine.getAttributes('textStyle').fontFamily ?? '';
+        const known = family && (findFont(fonts, family) ?? findFont(local, family));
+        if (!family || known) {
+          other.remove();
+          return known ? known.family : '';
+        }
+        if (other.value !== family) {
+          other.value = family;
+          other.text = firstFamily(family);
+        }
+        if (!other.isConnected) el.options[0].after(other);
+        return family;
+      },
+    );
+    el.classList.add('oe-font');
+    fonts.forEach((font, i) => (el.options[i + 1].style.fontFamily = font.family));
+    if (!actions.localFonts || !canReadLocalFonts()) return el;
+
+    const loader = new Option(t.localFontsLoad, LOAD);
+    el.add(loader);
+    const load = async (quiet = false) => {
+      try {
+        const found = (await readLocalFonts()).filter((font) => !findFont(fonts, font.family));
+        if (engine.isDestroyed || local.length) return;
+        local = found;
+        const list = document.createElement('optgroup');
+        list.label = t.localFonts;
+        list.append(...local.map((font) => new Option(font.label, font.family)));
+        loader.replaceWith(list);
+        refresh();
+        if (!quiet) actions.showMessage(format(t.localFontsAdded, local.length));
+      } catch {
+        if (!quiet && !engine.isDestroyed) actions.showMessage(t.localFontsFailed);
+      }
+    };
+    askLocal = async () => {
+      if (await isLocalFontsAllowed()) await load();
+      else actions.offerLocalFonts(() => void load());
+    };
+    // 전에 허용한 사이트에서는 다시 묻지 않고 채운다.
+    void isLocalFontsAllowed().then((allowed) => (allowed ? load(true) : undefined));
+    return el;
+  }
 
   function customButton({ label, title = label, icon, run }: Actions['custom'][string]) {
     const el = button(label, title, run);
@@ -845,10 +898,4 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       cleanups.forEach((run) => run());
     },
   };
-}
-
-/** 저장된 글꼴은 따옴표가 다를 수 있으므로 첫 번째 이름으로 목록의 항목을 찾는다. */
-function fontValue(family: string | undefined): string {
-  const first = (value: string) => value.split(',')[0].replace(/["']/g, '').trim();
-  return FONTS.find(([, value]) => first(value) === first(family ?? ''))?.[1] ?? '';
 }

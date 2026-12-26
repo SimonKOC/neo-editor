@@ -10,6 +10,7 @@ import { toEmail, toEml, type EmailContent } from '@neo-editor/email';
 import { cleanOfficeHTML } from '@neo-editor/paste';
 import { DraftKeeper, type AutosaveOptions, type Draft } from './drafts';
 import { createFindBar } from './find';
+import { DEFAULT_FONTS, toFont, type FontOption } from './fonts';
 import { format, MESSAGES, type Language, type Messages } from './i18n';
 import contentCss from './content.css?inline';
 import css from './style.css?inline';
@@ -21,6 +22,7 @@ export type { EmailContent } from '@neo-editor/email';
 export type { EditorEvent, SetHTMLResult, TrackedChange } from '@neo-editor/core';
 export type { ToolbarItem } from './toolbar';
 export type { AutosaveOptions } from './drafts';
+export type { FontOption } from './fonts';
 
 export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 'transformPaste' | 'captionPlaceholder'> {
   language?: Language;
@@ -32,6 +34,10 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   characterCount?: boolean;
   /** 작성 중인 글을 이 브라우저에 임시 저장하고, 다시 열면 복구를 제안한다. 공동 편집에서는 쓰지 않는다. */
   autosave?: AutosaveOptions;
+  /** 글꼴 목록. 생략하면 NeoEditor.defaultFonts */
+  fonts?: readonly FontOption[];
+  /** 글꼴 목록에서 이 PC에 설치된 글꼴을 불러올 수 있게 한다. 기본은 true. 지원하지 않는 브라우저에서는 보이지 않는다. */
+  localFonts?: boolean;
   /** toolbar에서 'custom:이름'으로 넣을 버튼 */
   customTools?: Record<string, CustomTool>;
   /** 본문 높이. 숫자는 px. 생략하면 내용에 맞춰 늘어난다. */
@@ -51,6 +57,7 @@ export type EditorView = 'edit' | 'source' | 'preview';
 /** 툴바를 포함한 완성형 편집기 */
 export class NeoEditor {
   static readonly defaultToolbar: readonly ToolbarItem[] = DEFAULT_TOOLBAR;
+  static readonly defaultFonts: readonly FontOption[] = DEFAULT_FONTS;
   static readonly toEml = toEml;
 
   readonly core: EditorCore;
@@ -83,7 +90,7 @@ export class NeoEditor {
   }
 
   private constructor(element: HTMLElement, options: NeoEditorOptions) {
-    const { language = 'ko', tabs = true, height, customTools = {}, characterCount = false, autosave, ...rest } = options;
+    const { language = 'ko', tabs = true, height, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, ...rest } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
     const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], ...coreOptions } = rest;
     this.nonce = options.nonce;
@@ -133,6 +140,10 @@ export class NeoEditor {
         print: () => void this.print(),
         toggleFullscreen: () => this.setFullscreen(!this.isFullscreen()),
         isFullscreen: () => this.isFullscreen(),
+        fonts: fonts.map(toFont),
+        localFonts,
+        offerLocalFonts: (load) => this.showNotice(this.messages.localFontsAsk, { label: this.messages.localFontsAllow, run: load }),
+        showMessage: (message) => this.showNotice(message),
         custom: Object.fromEntries(
           Object.entries(customTools).map(([name, tool]) => [name, { ...tool, run: () => tool.run(this) }]),
         ),
@@ -468,13 +479,21 @@ export class NeoEditor {
     else this.showNotice(error instanceof Error ? error.message : String(error));
   }
 
-  private showNotice(message: string): void {
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'oe-btn';
-    close.textContent = this.messages.close;
-    close.onclick = () => (this.notice.hidden = true);
-    this.notice.replaceChildren(message, close);
+  private showNotice(message: string, action?: { label: string; run: () => void }): void {
+    const button = (label: string, run?: () => void) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'oe-btn';
+      el.textContent = label;
+      el.onclick = () => {
+        this.notice.hidden = true;
+        run?.();
+      };
+      return el;
+    };
+    const text = document.createElement('span');
+    text.textContent = message;
+    this.notice.replaceChildren(text, ...(action ? [button(action.label, action.run)] : []), button(this.messages.close));
     this.notice.hidden = false;
   }
 }
