@@ -88,7 +88,7 @@ function toHexColor(value: unknown): string | null {
   return /^#[\da-f]{6}$/.test(context.fillStyle) ? context.fillStyle : null;
 }
 
-export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Messages, actions: Actions) {
+export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Messages, actions: Actions, collapsible = false) {
   const unknown = items.filter(
     (item) => item !== '|' && !ITEMS.includes(item as ItemName) && !(item.startsWith('custom:') && actions.custom[item.slice(7)]),
   );
@@ -100,6 +100,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   element.setAttribute('aria-label', t.toolbar);
   const updaters: (() => void)[] = [];
   const cleanups: (() => void)[] = [];
+  const closers: (() => void)[] = [];
 
   const main = row();
   const tableRow = row();
@@ -590,6 +591,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       panel.hidden = true;
       toggle.setAttribute('aria-expanded', 'false');
     };
+    closers.push(close);
     toggle.setAttribute('aria-expanded', 'false');
     toggle.classList.add('oe-has-panel');
     const onMouseDown = (event: MouseEvent) => {
@@ -839,6 +841,13 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     });
   }
 
+  let collapsed = false;
+  const fold = collapsible ? button(ICONS.fold, t.toolbarFold, () => setCollapsed(!collapsed)) : null;
+  if (fold) {
+    fold.classList.add('oe-fold');
+    element.append(fold);
+  }
+
   // 행을 숨기면 본문이 움직여 표 드래그를 방해하므로, 자리는 유지하고 비활성으로만 바꾼다.
   const refresh = () => {
     updaters.forEach((update) => update());
@@ -849,7 +858,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   let tabStop: HTMLElement | null = null;
   const stops = () =>
     [...element.querySelectorAll<HTMLElement>('button, select, input:not([hidden])')].filter(
-      (el) => !el.closest('.oe-panel, [inert]') && !(el as HTMLButtonElement).disabled,
+      (el) => !el.closest('.oe-panel, [inert], [hidden]') && !(el as HTMLButtonElement).disabled,
     );
   const setStop = (el: HTMLElement | undefined) => {
     tabStop = el ?? null;
@@ -873,8 +882,25 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     list[(next + list.length) % list.length]?.focus();
   });
   const keepStop = () => {
-    if (!tabStop || (tabStop as HTMLButtonElement).disabled || tabStop.closest('[inert]')) setStop(stops()[0]);
+    if (!tabStop || (tabStop as HTMLButtonElement).disabled || tabStop.closest('[inert], [hidden]')) setStop(stops()[0]);
   };
+  function setCollapsed(value: boolean) {
+    if (value === collapsed) return;
+    const focused = element.contains(document.activeElement) && document.activeElement !== fold;
+    collapsed = value;
+    closers.forEach((close) => close());
+    element.classList.toggle('oe-collapsed', value);
+    main.hidden = tableRow.hidden = value;
+    if (fold) {
+      fold.title = value ? t.toolbarUnfold : t.toolbarFold;
+      fold.setAttribute('aria-label', fold.title);
+    }
+    // 펼치면 접기 버튼이 아니라 첫 도구부터 시작한다.
+    if (document.activeElement !== fold) tabStop = null;
+    keepStop();
+    // 숨긴 도구에 있던 커서를 잃지 않게 한다.
+    if (focused && value) (fold ?? core).focus();
+  }
   const off = core.on('selection', () => {
     refresh();
     keepStop();
@@ -885,6 +911,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   return {
     element,
     hasItems: items.length > 0,
+    isCollapsed: () => collapsed,
+    setCollapsed,
     refresh,
     focus: () => (tabStop ?? stops()[0])?.focus(),
     /** 편집 화면이 아니면 보기와 관련된 도구만 남긴다. */

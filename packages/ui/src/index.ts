@@ -29,6 +29,10 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   language?: Language;
   /** 보여줄 도구와 순서. '|'는 구분선, false는 툴바 없음 */
   toolbar?: ToolbarItem[] | false;
+  /** 툴바 오른쪽에 접기 버튼을 보여준다. 태그의 data-toolbar-collapsible로도 줄 수 있다. 기본은 true */
+  toolbarCollapsible?: boolean;
+  /** 처음부터 툴바를 접어 둔다. 태그의 data-toolbar-collapsed로도 줄 수 있다. 기본은 false */
+  toolbarCollapsed?: boolean;
   /** 아래쪽의 편집/HTML/미리보기 탭. 기본은 true */
   tabs?: boolean;
   /** 아래쪽에 글자 수를 보여준다. */
@@ -89,6 +93,7 @@ export class NeoEditor {
   private readonly nonce?: string;
   private readonly hasTabs: boolean;
   private readonly wholeHeight: boolean;
+  private readonly collapsible: boolean;
   private updateCount = () => {};
   private destroyed = false;
 
@@ -103,6 +108,7 @@ export class NeoEditor {
     const { dataset } = element;
     const {
       height = sizeFrom(dataset.height), minHeight = sizeFrom(dataset.minHeight), maxHeight = sizeFrom(dataset.maxHeight),
+      toolbarCollapsible = flagFrom(dataset.toolbarCollapsible) ?? true, toolbarCollapsed = flagFrom(dataset.toolbarCollapsed) ?? false,
       language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, ...rest
     } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
@@ -163,12 +169,13 @@ export class NeoEditor {
         custom: Object.fromEntries(
           Object.entries(customTools).map(([name, tool]) => [name, { ...tool, run: () => tool.run(this) }]),
         ),
-      });
+      }, toolbarCollapsible);
     } catch (error) {
       this.core.destroy();
       throw error;
     }
-    this.toolbar.element.hidden = toolbar === false || this.core.isReadOnly();
+    this.collapsible = toolbarCollapsible;
+    this.setToolbarCollapsed(toolbarCollapsed);
     this.root.append(this.toolbar.element, this.findBar.element, this.draftBar, this.notice, area, this.source, this.preview);
     this.createTabs();
     this.tabs.hidden = !tabs || this.core.isReadOnly();
@@ -287,7 +294,7 @@ export class NeoEditor {
     if (readOnly) this.setView('edit', false);
     if (readOnly) this.findBar.close();
     this.core.setReadOnly(readOnly);
-    this.toolbar.element.hidden = readOnly || !this.toolbar.hasItems;
+    this.showToolbar();
     this.tabs.hidden = readOnly || !this.hasTabs;
     this.draftBar.hidden = readOnly || !this.hasDraft;
   }
@@ -346,6 +353,21 @@ export class NeoEditor {
     else this.root.style.setProperty(property, typeof value === 'number' ? `${value}px` : value);
     // 전체의 최소 높이를 정했으면 본문은 남는 자리를 채우기만 한다.
     if (name === 'min' && this.wholeHeight && value !== undefined) this.root.style.setProperty('--oe-body-min', '0px');
+  }
+
+  /** 툴바를 접거나 편다. 접기 버튼을 껐으면(toolbarCollapsible: false) 접었을 때 툴바가 완전히 사라진다. */
+  setToolbarCollapsed(collapsed: boolean): void {
+    this.toolbar.setCollapsed(collapsed);
+    this.showToolbar();
+  }
+
+  isToolbarCollapsed(): boolean {
+    return this.toolbar.isCollapsed();
+  }
+
+  private showToolbar(): void {
+    const { element, hasItems } = this.toolbar;
+    element.hidden = this.core.isReadOnly() || !hasItems || (this.toolbar.isCollapsed() && !this.collapsible);
   }
 
   isFullscreen(): boolean {
@@ -550,6 +572,11 @@ export class NeoEditor {
 function sizeFrom(value?: string): number | string | undefined {
   const size = value?.trim();
   return size && /^\d+(\.\d+)?$/.test(size) ? Number(size) : size || undefined;
+}
+
+/** 태그에 적은 켜기/끄기. 값 없이 이름만 적으면 켠 것으로 본다. */
+function flagFrom(value?: string): boolean | undefined {
+  return value === undefined ? undefined : value.trim().toLowerCase() !== 'false';
 }
 
 /** 호스트 페이지가 덮어쓸 수 있도록 head의 맨 앞에 한 번만 넣는다. */

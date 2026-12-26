@@ -122,6 +122,7 @@ export const ICONS = {
     solid(dot(14.5, 9, 0.8)),
   ],
   fullscreen: [ink('M3.5 7.5v-4h4M16.5 12.5v4h-4'), accent('M12.5 3.5h4v4M16.5 3.5l-5 5M7.5 16.5h-4v-4M3.5 16.5l5-5')],
+  fold: [ink('m5.5 12.5 4.5-4.5 4.5 4.5', 1.4)],
   source: [ink('m6.5 6.5-4 4 4 4M13.5 6.5l4 4-4 4', 1.2), accent('m11.5 4.5-3 12', 1.2)],
 
   rowBefore, rowAfter, rowDelete,
