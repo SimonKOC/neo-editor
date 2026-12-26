@@ -99,7 +99,7 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 | `autosave` | 없음 | `{ key }`. 작성 중인 글을 브라우저에 임시 저장. 아래 [임시 저장](#임시-저장) 참고 |
 | `characterCount` | `false` | 아래쪽에 글자 수 표시 |
 | `trackChanges` | 없음 | `{ author, enabled }`. 변경 기록에 남길 이름과 처음부터 켤지 여부 |
-| `customTools` | 없음 | 직접 만든 버튼. `{ save: { label, icon, run: (editor) => {} } }`로 정의하고 `toolbar`에 `'custom:save'`로 넣음. `icon`은 `<svg>` 문자열이며 생략하면 `label`을 글자로 표시 |
+| `customTools` | 없음 | 직접 만든 버튼. `{ save: { label, icon, run: (editor) => {} } }`로 정의하고 `toolbar`에 `'custom:save'`로 넣음. `icon`은 `<svg>` 문자열이며(`viewBox="0 0 20 20"` 권장, 1px 선으로 표시) 생략하면 `label`을 글자로 표시 |
 | `collaboration` | 없음 | 공동 편집 연결. 아래 [공동 편집](#공동-편집) 참고 |
 | `nonce` | 없음 | CSP를 쓰는 페이지의 스타일 nonce |
 

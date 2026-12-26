@@ -10,7 +10,7 @@ const editor = NeoEditor.create('#editor', {
   customTools: {
     openDocx: {
       label: 'Word 열기',
-      icon: '<svg viewBox="0 0 24 24"><path d="M14 3v5h5M6 3h8l5 5v13H6z"/><path d="M12.5 18v-6M10 14.5l2.5-2.5 2.5 2.5"/></svg>',
+      icon: '<svg viewBox="0 0 20 20"><path d="M8.5 17.5h-4a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1h7l4 4v2M11.5 2.5v4h4M6.5 9.5h4M6.5 12.5h2"/><path stroke="#1a66c9" stroke-width="1.2" d="M13.5 17.5v-7M10.5 13.5l3-3 3 3"/></svg>',
       run: () => {
         const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.docx' });
         input.onchange = async () => {
@@ -28,7 +28,7 @@ const editor = NeoEditor.create('#editor', {
     },
     saveDocx: {
       label: 'Word 저장',
-      icon: '<svg viewBox="0 0 24 24"><path d="M14 3v5h5M6 3h8l5 5v13H6z"/><path d="M12.5 12v6M10 15.5l2.5 2.5 2.5-2.5"/></svg>',
+      icon: '<svg viewBox="0 0 20 20"><path d="M8.5 17.5h-4a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1h7l4 4v2M11.5 2.5v4h4M6.5 9.5h4M6.5 12.5h2"/><path stroke="#1a66c9" stroke-width="1.2" d="M13.5 10.5v7M10.5 14.5l3 3 3-3"/></svg>',
       run: async () => save(await exportDocx(editor.getHTML({ changes: 'accept' })), 'neo-editor.docx'),
     },
   },

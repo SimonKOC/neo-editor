@@ -1,53 +1,167 @@
-import {
-  AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, Baseline, Bold, CodeXml, FilePenLine,
-  Grid2x2, Grid2x2X, Highlighter, Image, Italic, Link, List, ListIndentDecrease, ListIndentIncrease, ListOrdered, Maximize, Minus, Omega,
-  PaintBucket, Paintbrush, Printer, Redo2, RemoveFormatting, Search, Strikethrough, Subscript, Superscript, Table, TableCellsMerge, TableCellsSplit,
-  TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart, TextQuote, Underline, Undo2,
-} from 'lucide';
+/**
+ * [태그, 속성] 목록. 20×20 좌표에 그리고 20px로 보여준다.
+ * 1px 선이 흐려지지 않도록 가로선과 세로선은 .5 좌표에 놓는다.
+ */
+export type Icon = readonly (readonly [string, Readonly<Record<string, string | number>>])[];
+type Shape = Icon[number];
 
-/** [태그, 속성] 목록. 24×24 좌표에 선으로 그린다. */
-export type Icon = readonly (readonly [string, Readonly<Record<string, string | number | undefined>>])[];
+/** 바탕이 되는 모양 */
+const ink = (d: string, width = 1): Shape => ['path', width === 1 ? { d } : { d, 'stroke-width': width }];
+/** 이 도구가 바꾸는 부분 */
+const accent = (d: string, width = 1): Shape => ['path', { d, class: 'oe-i-accent', 'stroke-width': width }];
+const tint = (d: string): Shape => ['path', { d, class: 'oe-i-tint' }];
+const solid = (d: string): Shape => ['path', { d, class: 'oe-i-solid' }];
+const danger = (d: string): Shape => ['path', { d, class: 'oe-i-danger' }];
+/** 채운 모양 위의 흰 선 */
+const knockout = (d: string): Shape => ['path', { d, class: 'oe-i-knockout', 'stroke-width': 1.2 }];
+/** 지금 고른 색을 보여주는 막대 */
+const swatch: Shape = ['rect', { x: 2.5, y: 15.5, width: 15, height: 3, rx: 0.75, class: 'oe-i-swatch' }];
 
-const path = (...lines: string[]): Icon => lines.map((d) => ['path', { d }] as const);
-const PLUS_TOP = 'M12 2v6M9 5h6';
-const CROSS = 'm9 9 6 6M15 9l-6 6';
-/** 행/열 추가와 삭제는 어느 쪽에 생기는지 보이도록 직접 그린다. */
-const rowBefore = path('M4 12h16v9H4z', 'M12 12v9', PLUS_TOP);
-const colBefore = path('M12 4v16h9V4z', 'M12 12h9', 'M2 12h6M5 9v6');
+const box = (x: number, y: number, w: number, h: number, r = 1) =>
+  `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1-${r} ${r}h-${w - 2 * r}a${r} ${r} 0 0 1-${r}-${r}v-${h - 2 * r}a${r} ${r} 0 0 1 ${r}-${r}z`;
+const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0-${2 * r} 0z`;
+/** 가로와 세로를 바꿔 행 아이콘으로 열 아이콘을 만든다. */
+const transpose = (icon: Icon): Icon => icon.map(([tag, attrs]) => [tag, { ...attrs, transform: 'matrix(0 1 1 0 0 0)' }]);
+
+const LETTER = 1.4;
+const TWO = 'c.2-1.1.9-1.7 2-1.7 1.2 0 2 .7 2 1.7 0 1.5-2.1 2.3-4.1 4.3h4.3';
+const LIST_LINES = ink('M8.5 4.5h8M8.5 10.5h8M8.5 16.5h8');
+const INDENT_LINES = ink('M3.5 4.5h13M10.5 8.5h6M10.5 12.5h6M3.5 16.5h13');
+const TABLE = box(2.5, 2.5, 15, 15);
+const CELL = ink(TABLE);
+
+const rowBefore: Icon = [ink(box(2.5, 10.5, 14, 7)), ink('M9.5 10.5v7'), solid(box(2, 2, 15, 7)), knockout('M7.5 5.5h4M9.5 3.5v4')];
+const rowAfter: Icon = [ink(box(2.5, 2.5, 14, 7)), ink('M9.5 2.5v7'), solid(box(2, 11, 15, 7)), knockout('M7.5 14.5h4M9.5 12.5v4')];
+const rowDelete: Icon = [
+  ink('M2.5 4.5v-1a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v1M2.5 14.5v1a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1M9.5 2.5v2M9.5 14.5v2'),
+  danger(box(2, 6, 15, 7)),
+  knockout('m7.8 7.8 3.4 3.4M11.2 7.8l-3.4 3.4'),
+];
+const mergeBase = [tint('M2.5 6.5h14v6h-14z'), ink(box(2.5, 2.5, 14, 14)), ink('M2.5 6.5h14M2.5 12.5h14M9.5 2.5v4M9.5 12.5v4')];
 
 export const ICONS = {
-  undo: Undo2, redo: Redo2,
-  bold: Bold, italic: Italic, underline: Underline, strike: Strikethrough, superscript: Superscript, subscript: Subscript,
-  color: Baseline, background: Highlighter, clear: RemoveFormatting, copyFormat: Paintbrush,
-  caption: path('M4 3h16v11H4z', 'm7 11 3.5-4 2.5 3 1.5-1.5L17 11', 'M5 18h14M8 21.5h8'),
-  alignLeft: TextAlignStart, alignCenter: TextAlignCenter, alignRight: TextAlignEnd, alignJustify: TextAlignJustify,
-  lineHeight: path('M11 6h10M11 12h10M11 18h10', 'M5 4v16M2.5 6.5 5 4l2.5 2.5M2.5 17.5 5 20l2.5-2.5'),
-  letterSpacing: path('m7 13 5-10 5 10M9 9.5h6', 'M3 19h18M5.5 16.5 3 19l2.5 2.5M18.5 16.5 21 19l-2.5 2.5'),
-  bulletList: List, orderedList: ListOrdered, outdent: ListIndentDecrease, indent: ListIndentIncrease,
-  quote: TextQuote, hr: Minus, link: Link, image: Image, table: Table, symbol: Omega,
-  find: Search, track: FilePenLine, print: Printer, fullscreen: Maximize, source: CodeXml,
-  rowBefore,
-  rowAfter: path('M4 3h16v9H4z', 'M12 3v9', 'M12 16v6M9 19h6'),
-  rowDelete: path('M3 7h18v10H3z', CROSS),
-  colBefore,
-  colAfter: path('M3 4v16h9V4z', 'M3 12h9', 'M16 12h6M19 9v6'),
-  colDelete: path('M7 3h10v18H7z', CROSS),
-  merge: TableCellsMerge, split: TableCellsSplit,
-  headerRow: [['rect', { x: 3, y: 3, width: 18, height: 18, rx: 2 }], ['path', { d: 'M3 3h18v6H3z', fill: 'currentColor' }], ['path', { d: 'M3 15h18M12 9v12' }]],
-  tableStyle: [['path', { d: 'M3 4h18v5H3z', fill: 'currentColor', 'fill-opacity': 0.35 }], ['path', { d: 'M3 4h18v16H3zM3 9h18M3 14.5h18M10 9v11' }]],
-  cellColor: PaintBucket, border: Grid2x2, tableDelete: Grid2x2X,
-  valignTop: AlignVerticalJustifyStart, valignMiddle: AlignVerticalJustifyCenter, valignBottom: AlignVerticalJustifyEnd,
+  undo: [ink('M6.5 3.5l-3 3 3 3M3.5 6.5h8a4.5 4.5 0 0 1 0 9h-4', 1.25)],
+  redo: [ink('M13.5 3.5l3 3-3 3M16.5 6.5h-8a4.5 4.5 0 0 0 0 9h4', 1.25)],
+
+  bold: [ink('M6 4h4.5a3 3 0 0 1 0 6H6zM6 10h5.5a3 3 0 0 1 0 6H6z', 2)],
+  italic: [ink('M8.5 3.5h6M5.5 16.5h6M11.5 3.5l-3 13', LETTER)],
+  underline: [ink('M5.5 2.5v6.5a4.5 4.5 0 0 0 9 0V2.5', LETTER), accent('M4.5 17.5h11')],
+  strike: [
+    ink('M14 5.8c-.6-1.5-2-2.3-4-2.3-2.4 0-4 1.2-4 3 0 .7.2 1.3.7 1.8M5.7 13.7c.5 1.8 2.1 2.8 4.3 2.8 2.5 0 4.2-1.2 4.2-3.1 0-.3 0-.6-.1-.9', LETTER),
+    accent('M3.5 10.5h13'),
+  ],
+  superscript: [ink('m3.5 7.5 7 9M10.5 7.5l-7 9', LETTER), accent(`M13 4.2${TWO}`, 1.2)],
+  subscript: [ink('m3.5 3.5 7 9M10.5 3.5l-7 9', LETTER), accent(`M13 13.2${TWO}`, 1.2)],
+  color: [ink('m5.5 12.5 4.5-10 4.5 10M7 9.5h6', LETTER), swatch],
+  background: [
+    tint('m7.5 9-1 1v1.5l-2 2h5l1-1.5z'),
+    ink('m7.5 9 5.6-6.1a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L10.5 12zM7.5 9l-1 1v1.5l-2 2h4.5l1.5-1.5'),
+    swatch,
+  ],
+  copyFormat: [
+    tint('M5.5 10.5h9v7h-9z'),
+    ink('M8.5 6.5v-3a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v3'),
+    ink(box(4.5, 6.5, 11, 4)),
+    accent('M5.5 10.5v7h9v-7M8.5 17.5v-3M11.5 17.5v-4'),
+  ],
+  clear: [
+    ink('m2.5 13.5 4.5-10 2.7 6M4.2 9.5h5', LETTER),
+    tint('m9.5 14 2.2-2.2 3.5 3.5-1.2 1.2h-2z'),
+    accent('m9.5 14 4.5-4.5 3.5 3.5-3.5 3.5h-2zM11.7 11.8l3.5 3.5M14 16.5h3.5'),
+  ],
+
+  alignLeft: [ink('M3.5 4.5h13M3.5 8.5h8M3.5 12.5h13M3.5 16.5h8')],
+  alignCenter: [ink('M3.5 4.5h13M6.5 8.5h7M3.5 12.5h13M6.5 16.5h7')],
+  alignRight: [ink('M3.5 4.5h13M8.5 8.5h8M3.5 12.5h13M8.5 16.5h8')],
+  alignJustify: [ink('M3.5 4.5h13M3.5 8.5h13M3.5 12.5h13M3.5 16.5h13')],
+  lineHeight: [ink('M10.5 4.5h6M10.5 10.5h6M10.5 16.5h6'), accent('M5.5 3.5v14M3.5 5.5l2-2 2 2M3.5 15.5l2 2 2-2')],
+  letterSpacing: [
+    ink('m6.5 11.5 3.5-8 3.5 8M7.8 8.5h4.4', 1.2),
+    accent('M3.5 15.5h13M5.5 13.5l-2 2 2 2M14.5 13.5l2 2-2 2'),
+  ],
+
+  bulletList: [LIST_LINES, solid(dot(4.5, 4.5, 1.5) + dot(4.5, 10.5, 1.5) + dot(4.5, 16.5, 1.5))],
+  orderedList: [
+    LIST_LINES,
+    accent('M3.5 3l1-.5v4M3.3 9.4c.2-.6.6-.9 1.2-.9.7 0 1.2.4 1.2 1 0 .9-1.3 1.6-2.4 3h2.5M3.4 14.5h2.2L4.4 16c.9 0 1.4.5 1.4 1.2 0 .8-.6 1.3-1.3 1.3-.6 0-1-.2-1.3-.7'),
+  ],
+  outdent: [INDENT_LINES, accent('M5.5 8.5l-2 2 2 2M3.5 10.5h4')],
+  indent: [INDENT_LINES, accent('M5.5 8.5l2 2-2 2M3.5 10.5h4')],
+  quote: [
+    tint('M3.5 9.5h5v5h-5zM11.5 9.5h5v5h-5z'),
+    ink('M3.5 9.5h5v5h-5zM3.5 9.5c0-2.4 1.2-4 3.5-4.5M11.5 9.5h5v5h-5zM11.5 9.5c0-2.4 1.2-4 3.5-4.5'),
+  ],
+  hr: [ink('M3.5 4.5h13M3.5 16.5h8'), accent('M3 10h14', 2)],
+
+  link: [ink('M8.5 14.5h-2a4 4 0 0 1 0-8h2M11.5 6.5h2a4 4 0 0 1 0 8h-2', 1.2), accent('M6.5 10.5h7', 1.2)],
+  image: [
+    tint('m3 14 4.5-4.5 3.5 3.5 2-2 4.5 4v1.5h-14z'),
+    ink(box(2.5, 3.5, 15, 13, 1.5)),
+    accent('m3 14 4.5-4.5 3.5 3.5 2-2 4 3.6'),
+    solid(dot(13, 7.2, 1.3)),
+  ],
+  caption: [
+    tint('m4 9.5 3.5-3 3 2.5 2-1.5 4 3v1h-13z'),
+    ink(box(3.5, 2.5, 13, 9)),
+    ink('m4 9.5 3.5-3 3 2.5 2-1.5 3.5 2.5'),
+    accent('M4.5 14.5h11M6.5 17.5h7'),
+  ],
+  table: [tint('M2.5 2.5h15v5h-15z'), CELL, ink('M2.5 7.5h15M2.5 12.5h15M7.5 7.5v10M12.5 7.5v10')],
+  symbol: [ink('M3.5 16.5H8v-2.3C6 13.2 4.8 11.3 4.8 9A5.2 5.2 0 0 1 10 3.5 5.2 5.2 0 0 1 15.2 9c0 2.3-1.2 4.2-3.2 5.2v2.3h4.5', LETTER)],
+
+  find: [tint(dot(8.5, 8.5, 5)), ink(dot(8.5, 8.5, 5), 1.2), accent('m12.6 12.6 4.4 4.4', 2)],
+  track: [
+    ink('M8.5 17.5h-4a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1h7l3 3v2M11.5 2.5v3h3M6.5 8.5h5M6.5 11.5h3'),
+    tint('m9.5 17.5.7-2.7 5.3-5.3 2 2-5.3 5.3z'),
+    accent('m9.5 17.5.7-2.7 5.3-5.3 2 2-5.3 5.3z'),
+  ],
+  print: [
+    ink('M5.5 6.5v-4h9v4M5.5 14.5h-2a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2'),
+    tint('M5.5 11.5h9v6h-9z'),
+    accent('M5.5 11.5h9v6h-9zM7.5 14.5h5'),
+    solid(dot(14.5, 9, 0.8)),
+  ],
+  fullscreen: [ink('M3.5 7.5v-4h4M16.5 12.5v4h-4'), accent('M12.5 3.5h4v4M16.5 3.5l-5 5M7.5 16.5h-4v-4M3.5 16.5l5-5')],
+  source: [ink('m6.5 6.5-4 4 4 4M13.5 6.5l4 4-4 4', 1.2), accent('m11.5 4.5-3 12', 1.2)],
+
+  rowBefore, rowAfter, rowDelete,
+  colBefore: transpose(rowBefore), colAfter: transpose(rowAfter), colDelete: transpose(rowDelete),
+  merge: [...mergeBase, accent('M4.5 9.5h3M6 8l1.5 1.5L6 11M14.5 9.5h-3M13 8l-1.5 1.5L13 11')],
+  split: [...mergeBase, accent('M9.5 6.5v6M7.5 9.5h-3M6 8 4.5 9.5 6 11M11.5 9.5h3M13 8l1.5 1.5L13 11')],
+  headerRow: [CELL, ink('M2.5 12.5h15M10.5 7.5v10'), solid('M3 2h14a1 1 0 0 1 1 1v5H2V3a1 1 0 0 1 1-1z')],
+  tableStyle: [
+    tint('M2.5 9.5h9v3h-9z'),
+    ink('M7.5 16.5h-4a1 1 0 0 1-1-1v-9M2.5 9.5h9M2.5 12.5h6'),
+    solid('M3 2h13a1 1 0 0 1 1 1v3H2V3a1 1 0 0 1 1-1z'),
+    accent('m17.5 9.5-4.3 4.7', 1.6),
+    solid('M12.6 13.8c-1.6 0-2.4 1-2.4 2.1 0 .8-.5 1.3-1.2 1.5 2.4 1.1 5.4.3 5.4-2z'),
+  ],
+  cellColor: [
+    tint('M4.5 8.5h10l-5 5z'),
+    ink('m9 3.5 5.3 5.2-4.4 4.4a1.2 1.2 0 0 1-1.7 0L4.4 9.3a1.2 1.2 0 0 1 0-1.7zM7.2 1.7 9 3.5M4.2 8.5h9.9'),
+    solid('M16.4 9.6c1 1.3 1.4 2 1.4 2.6a1.4 1.4 0 0 1-2.8 0c0-.6.4-1.3 1.4-2.6z'),
+    swatch,
+  ],
+  border: [ink('M9.5 4v11M4 9.5h11'), accent('M3 3h13v13H3z', 2)],
+  valignTop: [CELL, accent('M5.5 5.5h9M5.5 8.5h6')],
+  valignMiddle: [CELL, accent('M5.5 8.5h9M5.5 11.5h6')],
+  valignBottom: [CELL, accent('M5.5 11.5h9M5.5 14.5h6')],
+  tableDelete: [
+    ink('M8.5 16.5h-5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v4M2.5 7.5h14M2.5 12.5h5M7.5 7.5v9'),
+    danger(dot(14, 14, 4.5)),
+    knockout('m12.3 12.3 3.4 3.4M15.7 12.3l-3.4 3.4'),
+  ],
 } satisfies Record<string, Icon>;
 
 export function drawIcon(icon: Icon): SVGSVGElement {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('viewBox', '0 0 20 20');
   svg.setAttribute('class', 'oe-icon');
   svg.setAttribute('aria-hidden', 'true');
   for (const [tag, attrs] of icon) {
     const el = document.createElementNS(ns, tag);
-    for (const [name, value] of Object.entries(attrs)) if (value !== undefined) el.setAttribute(name, String(value));
+    for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, String(value));
     svg.append(el);
   }
   return svg;

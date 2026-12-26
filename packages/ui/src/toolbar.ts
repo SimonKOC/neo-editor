@@ -337,7 +337,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     // 아이콘은 편집기를 설치하는 개발자가 넣는 값이다. 사용자 입력을 넣으면 안 된다.
     el.innerHTML = icon;
     const svg = el.querySelector('svg');
-    svg?.classList.add('oe-icon');
+    svg?.classList.add('oe-icon', 'oe-custom-icon');
     svg?.setAttribute('aria-hidden', 'true');
     return el;
   }

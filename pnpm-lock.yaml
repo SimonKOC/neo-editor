@@ -236,10 +236,6 @@ importers:
       '@neo-editor/paste':
         specifier: workspace:*
         version: link:../paste
-    devDependencies:
-      lucide:
-        specifier: ^1.96.0
-        version: 1.96.0
 
   packages/vue:
     dependencies:
@@ -1035,9 +1031,6 @@ packages:
   lru-cache@11.6.6:
     resolution: {integrity: sha512-Heyr7jU6mBSH7OHibrSrq9YqnGbWmIoYpJgGwhht+5bKBRHK1yPNf/OFk+1MnWTewID1IoALBqctcte5zvu/Kw==}
     engines: {node: 20 || >=22}
-
-  lucide@1.96.0:
-    resolution: {integrity: sha512-ghqF7plsmPz9v5I7i6bk26/y+wuv79yc6k0/0ZVj8rk+GcKYEvRbmXFHKzg9323yULu1BUudS5wBtZVJJ5yfQQ==}
 
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
@@ -2037,8 +2030,6 @@ snapshots:
   linkifyjs@4.4.0: {}
 
   lru-cache@11.6.6: {}
-
-  lucide@1.96.0: {}
 
   magic-string@0.30.21:
     dependencies:

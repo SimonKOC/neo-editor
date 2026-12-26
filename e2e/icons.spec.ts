@@ -11,7 +11,7 @@ test('툴바의 버튼은 모두 아이콘이고 이름을 가진다', async ({ 
       .filter((el) => {
         const icon = el.querySelector('svg.oe-icon');
         const name = el.getAttribute('aria-label') ?? el.querySelector('input, select')?.getAttribute('aria-label');
-        return !name || !icon?.childElementCount || icon.getBoundingClientRect().width !== 18;
+        return !name || !icon?.childElementCount || icon.getBoundingClientRect().width !== 20;
       })
       .map((el) => el.outerHTML),
   );
