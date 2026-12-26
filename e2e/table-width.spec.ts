@@ -15,26 +15,32 @@ const insert = async (page: Page, rows: number, cols: number) => {
   await page.getByRole('button', { name: `${rows}행 ${cols}열 표 넣기` }).click();
 };
 
-for (const width of [1280, 700]) {
-  test(`새 표와 열 추가가 본문 안에 들어온다 (창 너비 ${width})`, async ({ page }) => {
+/** 높이를 고정하면 본문 안에, 아니면 페이지에 스크롤이 생긴다. 스크롤바 자리만큼 본문 너비가 다르다. */
+const open = async (page: Page, height: number | null = null) => {
+  await page.goto('/');
+  await page.evaluate((value) => (window as any).editor.setHeight(value), height);
+};
+
+for (const [width, height] of [[1280, null], [700, null], [1280, 300]] as const) {
+  test(`새 표와 열 추가가 본문 안에 들어온다 (창 너비 ${width}, 높이 ${height ?? '자동'})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 600 });
-    await page.goto('/');
+    await open(page, height);
     for (const cols of [1, 3, 7, 8]) {
       await page.evaluate(() => (window as any).editor.setHTML(''));
       await page.locator('.oe-content').click();
-      await insert(page, 8, cols); // 창이 낮아 페이지에 세로 스크롤이 생긴다
+      await insert(page, 8, cols); // 세로 스크롤이 생긴다
       expect(await overflow(page), `${cols}열`).toEqual([]);
       await page.getByRole('button', { name: '오른쪽에 열' }).click();
       await page.getByRole('button', { name: '왼쪽에 열' }).click();
       await expect(page.locator('.oe-content tr').first().locator('td')).toHaveCount(cols + 2);
       expect(await overflow(page), `${cols}열에 추가`).toEqual([]);
     }
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tw-${width}.png` });
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tw-${width}-${height}.png` });
   });
 }
 
 test('목록과 셀 안의 표, 예전 표, 굵은 테두리도 넘치지 않는다', async ({ page }) => {
-  await page.goto('/');
+  await open(page);
   const set = (html: string) => page.evaluate((h) => (window as any).editor.setHTML(h), html);
   await set('<ul><li><p>목록</p></li></ul>');
   await page.locator('.oe-content li p').click();
@@ -51,7 +57,7 @@ test('목록과 셀 안의 표, 예전 표, 굵은 테두리도 넘치지 않는
 });
 
 test('일부러 넓힌 표는 열을 추가해도 줄이지 않고, 한 번에 실행 취소된다', async ({ page }) => {
-  await page.goto('/');
+  await open(page);
   const html = () => page.evaluate(() => (window as any).editor.getHTML());
   const table = (w: number) => `<table><tbody><tr><td colwidth="${w}"><p>1</p></td><td colwidth="100"><p>2</p></td></tr></tbody></table>`;
   for (const [w, kept] of [[1500, true], [842, false]] as const) {

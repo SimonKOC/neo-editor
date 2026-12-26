@@ -59,18 +59,37 @@
 .oe-notice span { margin-right: auto; }
 .oe-notice .oe-btn { border-color: #ecd88f; background: #fff; }
 .oe-notice[hidden] { display: none; }
-.oe-root .oe-source { display: none; width: 100%; height: var(--oe-view-height); min-height: 460px; padding: 16px; border: 0; outline: 0; resize: vertical; font: 13px/1.6 Consolas, monospace; }
+.oe-root .oe-source, .oe-root .oe-preview { display: none; width: 100%; height: var(--oe-view-height); min-height: var(--oe-body-min, 460px); max-height: var(--oe-body-max, none); border: 0; }
+.oe-root .oe-source { padding: 16px; outline: 0; resize: none; font: 13px/1.6 Consolas, monospace; }
+.oe-root .oe-preview { background: #fff; }
+.oe-area { max-height: var(--oe-body-max, none); }
+.oe-limited .oe-area { overflow-y: auto; }
+/* 높이에 툴바까지 들어가면 본문이 남는 자리를 채운다 */
+.oe-whole { display: flex; flex-direction: column; box-sizing: border-box; min-height: var(--oe-whole-min, 0); max-height: var(--oe-whole-max, none); }
+.oe-whole > * { flex: none; }
+.oe-whole .oe-area { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.oe-whole .oe-area .oe-content { flex: 1 0 auto; }
+.oe-whole .oe-source, .oe-whole .oe-preview { flex: 0 1 auto; min-height: 0; }
 .oe-source-open .oe-area, .oe-preview-open .oe-area { display: none; }
-.oe-preview { display: none; width: 100%; height: var(--oe-view-height); min-height: 460px; border: 0; background: #fff; }
-.oe-preview-open .oe-preview { display: block; }
-.oe-root.oe-source-open .oe-source { display: block; }
-.oe-fixed .oe-area { height: var(--oe-height); overflow-y: auto; }
-/* 글이 길어져 스크롤바가 생겨도 본문 너비가 바뀌지 않게 한다. */
-.oe-fixed .oe-area, .oe-fullscreen .oe-area { scrollbar-gutter: stable; }
-.oe-fixed .oe-source, .oe-fixed .oe-preview { height: var(--oe-height); min-height: 0; }
+.oe-root.oe-preview-open .oe-preview, .oe-root.oe-source-open .oe-source { display: block; }
+.oe-fixed .oe-area { overflow-y: auto; }
+.oe-fixed .oe-area, .oe-fixed .oe-source, .oe-fixed .oe-preview { height: var(--oe-body-height); min-height: var(--oe-body-min, 0); }
 .oe-fixed .oe-area .oe-content { min-height: 100%; }
+.oe-whole.oe-fixed { height: var(--oe-whole-height); }
+.oe-whole.oe-fixed .oe-area, .oe-whole.oe-fixed .oe-source, .oe-whole.oe-fixed .oe-preview { flex: 1 1 0; height: auto; min-height: 0; }
+.oe-whole.oe-fixed .oe-area .oe-content { min-height: 0; }
+/* 글이 길어져 스크롤바가 생겨도 본문 너비가 바뀌지 않게 한다. */
+.oe-fixed .oe-area, .oe-limited .oe-area, .oe-fullscreen .oe-area { scrollbar-gutter: stable; }
+/* 아래쪽 막대의 빈 자리가 모두 손잡이다 */
+.oe-resize { flex: 1; align-self: stretch; display: flex; align-items: center; justify-content: center; min-width: 32px; min-height: 12px; cursor: ns-resize; touch-action: none; }
+.oe-resize::before { content: ''; width: 32px; height: 4px; border-radius: 2px; background: #b9c0ca; transition: background-color 0.12s; }
+.oe-resize:hover::before, .oe-resizing .oe-resize::before { background: #1a66c9; }
+.oe-resize:focus-visible { outline: 2px solid #1a66c9; outline-offset: -2px; }
+.oe-resizing, .oe-tabs, .oe-resize { user-select: none; }
+.oe-resizing .oe-preview { pointer-events: none; }
+.oe-fullscreen .oe-resize { visibility: hidden; }
 
-.oe-area .oe-content { min-height: 460px; padding: 24px 28px; outline: 0; }
+.oe-area .oe-content { min-height: var(--oe-body-min, 460px); padding: 24px 28px; outline: 0; }
 .oe-content > .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: #7b838d; pointer-events: none; }
 /* 표의 바깥 테두리는 너비 밖으로 조금 나가므로 여유를 둔다. 없으면 테두리가 잘리고 스크롤이 생긴다. */
 .oe-content .tableWrapper { margin: 4px -4px 4px 0; overflow-x: auto; }
@@ -99,8 +118,8 @@
 .oe-changes small { color: #5b636d; }
 .oe-content .collaboration-carets__caret { position: relative; margin: 0 -1px; border-left: 1px solid; border-right: 1px solid; pointer-events: none; word-break: normal; }
 .oe-content .collaboration-carets__label { position: absolute; top: -1.4em; left: -1px; padding: 0 4px; border-radius: 3px 3px 3px 0; color: #fff; font: 12px/1.4 'Malgun Gothic', sans-serif; white-space: nowrap; user-select: none; }
-.oe-footer { position: sticky; bottom: 0; z-index: 9; display: flex; align-items: center; justify-content: space-between; min-height: 30px; background: #f6f7f9; border-top: 1px solid #c9ced6; border-radius: 0 0 6px 6px; }
-.oe-tabs { display: flex; align-self: stretch; padding-left: 8px; }
+.oe-footer { position: sticky; bottom: 0; z-index: 9; display: flex; align-items: center; justify-content: space-between; min-height: 12px; background: #f6f7f9; border-top: 1px solid #c9ced6; border-radius: 0 0 6px 6px; }
+.oe-tabs { min-height: 30px; display: flex; align-self: stretch; padding-left: 8px; }
 .oe-tabs[hidden] { display: none; }
 .oe-root .oe-tab { margin-top: -1px; padding: 5px 16px; border: 1px solid transparent; border-top: 0; border-radius: 0 0 5px 5px; background: transparent; color: #5b636d; font: inherit; cursor: pointer; }
 .oe-root .oe-tab:hover { color: #1f2328; background: #e4e8ee; }
@@ -108,10 +127,10 @@
 .oe-root .oe-tab:focus-visible { outline: 2px solid #1a66c9; outline-offset: -2px; }
 .oe-count { margin-left: auto; padding: 4px 12px; color: #5b636d; }
 .oe-has-fullscreen { overflow: hidden; }
-.oe-root.oe-fullscreen { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; border: 0; border-radius: 0; }
-.oe-fullscreen .oe-area { flex: 1; height: auto; min-height: 0; overflow-y: auto; }
-.oe-fullscreen .oe-source, .oe-fullscreen .oe-preview { flex: 1; height: auto; min-height: 0; }
-.oe-fullscreen .oe-area .oe-content { max-width: 1000px; min-height: 100%; margin: 0 auto; }
+.oe-root.oe-fullscreen { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; height: auto; min-height: 0; max-height: none; border: 0; border-radius: 0; }
+.oe-root.oe-fullscreen .oe-area { flex: 1; height: auto; min-height: 0; max-height: none; overflow-y: auto; }
+.oe-root.oe-fullscreen .oe-source, .oe-root.oe-fullscreen .oe-preview { flex: 1; height: auto; min-height: 0; max-height: none; }
+.oe-root.oe-fullscreen .oe-area .oe-content { width: 100%; max-width: 1000px; min-height: 100%; margin: 0 auto; }
 .oe-palette { display: grid; grid-template-columns: repeat(10, 24px); gap: 4px; }
 .oe-root .oe-palette button { width: 24px; height: 24px; padding: 0; border: 1px solid rgb(0 0 0 / 20%); border-radius: 3px; cursor: pointer; }
 .oe-root .oe-palette button:hover, .oe-root .oe-palette button:focus-visible { outline: 2px solid #8db4ec; outline-offset: 0; }

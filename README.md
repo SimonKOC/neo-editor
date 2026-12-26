@@ -92,6 +92,9 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 | `language` | `'ko'` | `'ko'` 또는 `'en'` |
 | `toolbar` | 전체 | 보여줄 도구 이름의 배열. `'\|'`는 구분선, `false`는 툴바 없음 |
 | `height` | 내용에 맞춤 | 본문 높이. 숫자(px) 또는 `'60vh'` 같은 CSS 값 |
+| `minHeight`, `maxHeight` | 없음 | 최소, 최대 높이. `height` 없이 `{ minHeight: 300, maxHeight: 800 }`으로 주면 300px에서 시작해 내용에 맞춰 800px까지 늘어나고, 그다음은 안에서 스크롤됨 |
+| `heightIncludesToolbar` | `false` | `true`면 위의 높이를 툴바와 아래쪽 막대까지 포함한 전체 높이로 봄 |
+| `resizable` | `true` | 아래쪽 막대를 끌어 높이 조절. 두 번 누르면 처음 높이로 돌아감 |
 | `placeholder` | 없음 | 비어 있을 때 보여줄 안내 문구 |
 | `readOnly` | `false` | 읽기 전용 |
 | `uploadImage` | 없음 | `async (file) => ({ url })`. 없으면 base64로 문서에 넣음 |
@@ -107,12 +110,20 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 
 도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `caption` `table` `symbol` `find` `track` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
 
+높이는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`를 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
+
+```html
+<div id="editor" data-height="500"></div>
+<textarea id="body" data-min-height="300" data-max-height="60vh"></textarea>
+```
+
 ### 메서드
 
 | 메서드 | 설명 |
 |---|---|
 | `getHTML()` | 저장용 HTML. 빈 문서는 `''`. 추적 중인 변경을 적용한 최종본은 `getHTML({ changes: 'accept' })` |
 | `setHTML(html)` | 문서 불러오기. 실행 취소 기록은 새로 시작. 정리된 항목을 `{ removed }`로 반환 |
+| `setHeight(height)`, `getHeight()` | 높이 바꾸기(숫자는 px, `null`이면 내용에 맞춤), 지금 높이(px) 얻기 |
 | `getText()`, `isEmpty()` | 텍스트만 얻기, 빈 문서인지 확인 |
 | `isUploading()` | 이미지를 업로드하는 중인지 확인. 끝나지 않은 이미지는 `getHTML()`에 없으므로 저장 전에 확인 |
 | `focus()`, `setReadOnly(true)` | 커서 두기, 읽기 전용 전환 |

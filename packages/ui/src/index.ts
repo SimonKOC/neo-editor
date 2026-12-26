@@ -12,6 +12,7 @@ import { DraftKeeper, type AutosaveOptions, type Draft } from './drafts';
 import { createFindBar } from './find';
 import { DEFAULT_FONTS, toFont, type FontOption } from './fonts';
 import { format, MESSAGES, type Language, type Messages } from './i18n';
+import { createResizeHandle } from './resize';
 import contentCss from './content.css?inline';
 import css from './style.css?inline';
 import { createToolbar, DEFAULT_TOOLBAR, type ToolbarItem } from './toolbar';
@@ -40,8 +41,16 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   localFonts?: boolean;
   /** toolbar에서 'custom:이름'으로 넣을 버튼 */
   customTools?: Record<string, CustomTool>;
-  /** 본문 높이. 숫자는 px. 생략하면 내용에 맞춰 늘어난다. */
+  /** 본문 높이. 숫자는 px. 태그의 data-height로도 줄 수 있다. 생략하면 내용에 맞춰 늘어난다. */
   height?: number | string;
+  /** 내용이 적거나 끌어서 줄여도 이보다 작아지지 않는다. */
+  minHeight?: number | string;
+  /** 내용에 맞춰 늘어나거나 끌어서 늘려도 이보다 커지지 않는다. 넘치면 안에서 스크롤된다. */
+  maxHeight?: number | string;
+  /** height, minHeight, maxHeight를 툴바와 아래쪽 막대까지 포함한 전체 높이로 본다. */
+  heightIncludesToolbar?: boolean;
+  /** 아래쪽을 끌어 높이를 바꿀 수 있게 한다. 기본은 true */
+  resizable?: boolean;
 }
 
 export interface CustomTool {
@@ -79,6 +88,7 @@ export class NeoEditor {
   private readonly tabs = document.createElement('div');
   private readonly nonce?: string;
   private readonly hasTabs: boolean;
+  private readonly wholeHeight: boolean;
   private updateCount = () => {};
   private destroyed = false;
 
@@ -90,7 +100,11 @@ export class NeoEditor {
   }
 
   private constructor(element: HTMLElement, options: NeoEditorOptions) {
-    const { language = 'ko', tabs = true, height, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, ...rest } = options;
+    const { dataset } = element;
+    const {
+      height = sizeFrom(dataset.height), minHeight = sizeFrom(dataset.minHeight), maxHeight = sizeFrom(dataset.maxHeight),
+      language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, ...rest
+    } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
     const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], ...coreOptions } = rest;
     this.nonce = options.nonce;
@@ -110,10 +124,12 @@ export class NeoEditor {
     this.notice.className = 'oe-notice';
     this.notice.setAttribute('role', 'status');
     this.notice.hidden = true;
-    if (height !== undefined) {
-      this.root.classList.add('oe-fixed');
-      this.root.style.setProperty('--oe-height', typeof height === 'number' ? `${height}px` : height);
-    }
+    this.wholeHeight = heightIncludesToolbar;
+    this.root.classList.toggle('oe-whole', heightIncludesToolbar);
+    this.root.classList.toggle('oe-limited', maxHeight !== undefined);
+    this.setSize('min', minHeight);
+    this.setSize('max', maxHeight);
+    this.setHeight(height);
 
     const field = element instanceof HTMLTextAreaElement ? element : null;
     this.core = new EditorCore(area, {
@@ -161,10 +177,22 @@ export class NeoEditor {
     this.draftBar.setAttribute('role', 'status');
     this.draftBar.hidden = true;
     const keepDrafts = autosave && !options.collaboration;
-    if (tabs || characterCount || keepDrafts) {
+    if (tabs || characterCount || keepDrafts || resizable) {
       const footer = document.createElement('div');
       footer.className = 'oe-footer';
       footer.append(this.tabs);
+      if (resizable) {
+        footer.append(
+          createResizeHandle({
+            root: this.root,
+            label: this.messages.resize,
+            body: () => ({ edit: area, source: this.source, preview: this.preview })[this.view],
+            whole: heightIncludesToolbar,
+            setHeight: (value) => this.setHeight(value),
+            reset: () => this.setHeight(height),
+          }),
+        );
+      }
       this.saved.className = 'oe-saved';
       if (keepDrafts) footer.append(this.saved);
       if (characterCount) footer.append(this.createCounter());
@@ -298,6 +326,26 @@ export class NeoEditor {
   /** 반환된 함수를 부르면 해제된다. */
   on(event: EditorEvent, handler: () => void): () => void {
     return this.core.on(event, handler);
+  }
+
+  /** 높이를 바꾼다. 숫자는 px. 생략하거나 null이면 내용에 맞춰 늘어난다. */
+  setHeight(height?: number | string | null): void {
+    this.root.classList.toggle('oe-fixed', height !== undefined && height !== null);
+    this.setSize('height', height);
+  }
+
+  /** 지금 높이(px). heightIncludesToolbar를 켰으면 전체 높이, 아니면 본문 높이다. */
+  getHeight(): number {
+    const body = { edit: this.area, source: this.source, preview: this.preview }[this.view];
+    return (this.wholeHeight ? this.root : body).offsetHeight;
+  }
+
+  private setSize(name: 'height' | 'min' | 'max', value?: number | string | null): void {
+    const property = `--oe-${this.wholeHeight ? 'whole' : 'body'}-${name}`;
+    if (value === undefined || value === null) this.root.style.removeProperty(property);
+    else this.root.style.setProperty(property, typeof value === 'number' ? `${value}px` : value);
+    // 전체의 최소 높이를 정했으면 본문은 남는 자리를 채우기만 한다.
+    if (name === 'min' && this.wholeHeight && value !== undefined) this.root.style.setProperty('--oe-body-min', '0px');
   }
 
   isFullscreen(): boolean {
@@ -496,6 +544,12 @@ export class NeoEditor {
     this.notice.replaceChildren(text, ...(action ? [button(action.label, action.run)] : []), button(this.messages.close));
     this.notice.hidden = false;
   }
+}
+
+/** 태그에 적은 높이. 숫자만 있으면 px로 본다. */
+function sizeFrom(value?: string): number | string | undefined {
+  const size = value?.trim();
+  return size && /^\d+(\.\d+)?$/.test(size) ? Number(size) : size || undefined;
 }
 
 /** 호스트 페이지가 덮어쓸 수 있도록 head의 맨 앞에 한 번만 넣는다. */
