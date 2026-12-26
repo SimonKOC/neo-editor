@@ -30,7 +30,11 @@ export const NeoEditor = forwardRef<Editor | null, NeoEditorProps>(function NeoE
       ...options,
       readOnly,
       content: value,
-      uploadImage: options.uploadImage && ((file) => latest.current.uploadImage!(file)),
+      // 함수는 렌더링마다 새로 만들어질 수 있으므로 항상 최신 것을 부른다.
+      uploadImage:
+        typeof options.uploadImage === 'function'
+          ? (file) => (latest.current.uploadImage as typeof options.uploadImage & ((file: File) => Promise<{ url: string }>))(file)
+          : options.uploadImage,
     });
     const bound = bindValue(instance, (html) => latest.current.onChange?.(html));
     editor.current = instance;

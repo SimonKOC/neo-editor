@@ -12,7 +12,7 @@ import { DraftKeeper, type AutosaveOptions, type Draft } from './drafts';
 import { createFindBar } from './find';
 import { DEFAULT_FONTS, toFont, type FontOption } from './fonts';
 import { format, MESSAGES, type Language, type Messages } from './i18n';
-import { createResizeHandle } from './resize';
+import { createResizeHandle, createWidthHandle } from './resize';
 import contentCss from './content.css?inline';
 import css from './style.css?inline';
 import { createSelectionBar } from './selection-bar';
@@ -32,6 +32,8 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   toolbar?: ToolbarItem[] | false;
   /** 글자를 선택하면 뜨는 메뉴의 도구. false면 뜨지 않는다. 생략하면 기본 구성에서 toolbar에 있는 도구만 보여준다. */
   selectionToolbar?: ToolbarItem[] | false;
+  /** 이미지를 선택하면 너비를 적거나 고르는 메뉴를 띄운다. 기본은 true이고, toolbar가 false면 false */
+  imageToolbar?: boolean;
   /** 툴바 오른쪽에 접기 버튼을 보여준다. 태그의 data-toolbar-collapsible로도 줄 수 있다. 기본은 true */
   toolbarCollapsible?: boolean;
   /** 처음부터 툴바를 맨 윗줄만 남기고 접어 둔다. 태그의 data-toolbar-collapsed로도 줄 수 있다. 기본은 false */
@@ -56,8 +58,14 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   maxHeight?: number | string;
   /** height, minHeight, maxHeight를 툴바와 아래쪽 막대까지 포함한 전체 높이로 본다. */
   heightIncludesToolbar?: boolean;
-  /** 아래쪽을 끌어 높이를 바꿀 수 있게 한다. 기본은 true */
-  resizable?: boolean;
+  /** 편집기 전체의 너비. 숫자는 px. 태그의 data-width로도 줄 수 있다. 생략하면 놓인 자리를 채운다. 그 자리보다 넓어지지는 않는다. */
+  width?: number | string;
+  /** 끌어서 줄여도 이보다 좁아지지 않는다. */
+  minWidth?: number | string;
+  /** 끌어서 늘려도 이보다 넓어지지 않는다. */
+  maxWidth?: number | string;
+  /** 아래쪽을 끌어 크기를 바꿀 수 있게 한다. 'height'나 'width'를 주면 그쪽만 바꾼다. 기본은 true */
+  resizable?: boolean | 'height' | 'width';
 }
 
 export interface CustomTool {
@@ -88,6 +96,7 @@ export class NeoEditor {
   private hasDraft = false;
   private readonly toolbar: ReturnType<typeof createToolbar>;
   private readonly selectionBar: ReturnType<typeof createSelectionBar> | null;
+  private readonly imageBar: ReturnType<typeof createSelectionBar> | null;
   private readonly findBar: ReturnType<typeof createFindBar>;
   private readonly releaseField: () => void;
   private sourceBefore: string | null = null;
@@ -113,11 +122,12 @@ export class NeoEditor {
     const { dataset } = element;
     const {
       height = sizeFrom(dataset.height), minHeight = sizeFrom(dataset.minHeight), maxHeight = sizeFrom(dataset.maxHeight),
+      width = sizeFrom(dataset.width), minWidth = sizeFrom(dataset.minWidth), maxWidth = sizeFrom(dataset.maxWidth),
       toolbarCollapsible = flagFrom(dataset.toolbarCollapsible) ?? true, toolbarCollapsed = flagFrom(dataset.toolbarCollapsed) ?? false,
       language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, ...rest
     } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
-    const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], selectionToolbar, ...coreOptions } = rest;
+    const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], selectionToolbar, imageToolbar = toolbar !== false, ...coreOptions } = rest;
     const shown: readonly ToolbarItem[] = toolbar || [];
     const selectionItems = selectionToolbar ?? DEFAULT_SELECTION_TOOLBAR.filter((item) => item === '|' || shown.includes(item));
     this.nonce = options.nonce;
@@ -143,6 +153,9 @@ export class NeoEditor {
     this.setSize('min', minHeight);
     this.setSize('max', maxHeight);
     this.setHeight(height);
+    this.setWidthLimit('min', minWidth);
+    this.setWidthLimit('max', maxWidth);
+    this.setWidth(width);
 
     const field = element instanceof HTMLTextAreaElement ? element : null;
     this.core = new EditorCore(area, {
@@ -184,7 +197,8 @@ export class NeoEditor {
     this.collapsible = toolbarCollapsible;
     this.setToolbarCollapsed(toolbarCollapsed);
     this.root.append(this.toolbar.element, this.findBar.element, this.draftBar, this.notice, area, this.source, this.preview);
-    const { selectionTools } = this.toolbar;
+    const { selectionTools, imageTools } = this.toolbar;
+    this.imageBar = imageToolbar ? createSelectionBar(this.core, this.root, this.toolbar.element, imageTools, this.messages, 'image') : null;
     this.selectionBar = selectionTools && createSelectionBar(this.core, this.root, this.toolbar.element, selectionTools, this.messages);
     this.createTabs();
     this.tabs.hidden = !tabs || this.core.isReadOnly();
@@ -197,7 +211,7 @@ export class NeoEditor {
       const footer = document.createElement('div');
       footer.className = 'oe-footer';
       footer.append(this.tabs);
-      if (resizable) {
+      if (resizable === true || resizable === 'height') {
         footer.append(
           createResizeHandle({
             root: this.root,
@@ -212,6 +226,16 @@ export class NeoEditor {
       this.saved.className = 'oe-saved';
       if (keepDrafts) footer.append(this.saved);
       if (characterCount) footer.append(this.createCounter());
+      if (resizable === true || resizable === 'width') {
+        footer.append(
+          createWidthHandle({
+            root: this.root,
+            label: this.messages.resizeWidth,
+            setWidth: (value) => this.setWidth(value),
+            reset: () => this.setWidth(width),
+          }),
+        );
+      }
       this.root.append(footer);
     }
     // 본문에서 Alt+F10으로 툴바에 간다. Tab은 표와 목록에서 쓰이기 때문이다.
@@ -293,6 +317,17 @@ export class NeoEditor {
     return this.core.isUploading();
   }
 
+  /**
+   * 본문에 base64로 들어 있는 이미지를 모두 uploadImage로 올려 주소로 바꾼다. 남은 것이 없으면 true
+   * Word 파일을 열거나 예전 글을 불러왔을 때 부른다. 붙여넣은 이미지는 자동으로 올린다.
+   */
+  async uploadEmbeddedImages(): Promise<boolean> {
+    this.applySource();
+    const done = await this.core.uploadEmbeddedImages();
+    if (!this.destroyed && this.view === 'source' && this.source.value === this.sourceBefore) this.fillSource();
+    return done;
+  }
+
   focus(): void {
     if (this.view === 'source') this.source.focus();
     else if (this.view === 'preview') this.preview.focus();
@@ -304,6 +339,7 @@ export class NeoEditor {
     if (readOnly) this.findBar.close();
     this.core.setReadOnly(readOnly);
     this.selectionBar?.update();
+    this.imageBar?.update();
     this.showToolbar();
     this.tabs.hidden = readOnly || !this.hasTabs;
     this.draftBar.hidden = readOnly || !this.hasDraft;
@@ -357,10 +393,26 @@ export class NeoEditor {
     return (this.wholeHeight ? this.root : body).offsetHeight;
   }
 
+  /** 편집기 전체의 너비를 바꾼다. 숫자는 px. 생략하거나 null이면 놓인 자리를 채운다. */
+  setWidth(width?: number | string | null): void {
+    if (width === undefined || width === null) this.root.style.removeProperty('--oe-width');
+    else this.root.style.setProperty('--oe-width', cssSize(width));
+  }
+
+  /** 지금 너비(px) */
+  getWidth(): number {
+    return this.root.offsetWidth;
+  }
+
+  /** 좁은 화면에서 페이지가 옆으로 밀리지 않도록, 놓인 자리보다 넓게는 만들지 않는다. */
+  private setWidthLimit(name: 'min' | 'max', value?: number | string): void {
+    if (value !== undefined) this.root.style.setProperty(`--oe-${name}-width`, `min(100%, ${cssSize(value)})`);
+  }
+
   private setSize(name: 'height' | 'min' | 'max', value?: number | string | null): void {
     const property = `--oe-${this.wholeHeight ? 'whole' : 'body'}-${name}`;
     if (value === undefined || value === null) this.root.style.removeProperty(property);
-    else this.root.style.setProperty(property, typeof value === 'number' ? `${value}px` : value);
+    else this.root.style.setProperty(property, cssSize(value));
     // 전체의 최소 높이를 정했으면 본문은 남는 자리를 채우기만 한다.
     if (name === 'min' && this.wholeHeight && value !== undefined) this.root.style.setProperty('--oe-body-min', '0px');
   }
@@ -422,6 +474,7 @@ export class NeoEditor {
     this.releaseField();
     this.destroyed = true;
     this.selectionBar?.destroy();
+    this.imageBar?.destroy();
     this.toolbar.destroy();
     this.findBar.destroy();
     this.core.destroy();
@@ -580,6 +633,8 @@ export class NeoEditor {
 }
 
 /** 태그에 적은 높이. 숫자만 있으면 px로 본다. */
+const cssSize = (value: number | string) => (typeof value === 'number' ? `${value}px` : value);
+
 function sizeFrom(value?: string): number | string | undefined {
   const size = value?.trim();
   return size && /^\d+(\.\d+)?$/.test(size) ? Number(size) : size || undefined;

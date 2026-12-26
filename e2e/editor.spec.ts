@@ -105,7 +105,7 @@ test('클립보드 이미지를 붙여넣고 비율을 유지하며 크기를 �
   });
   const img = page.locator('.oe-content img');
   await expect(img).toBeVisible();
-  expect(await getHTML(page)).toContain('width="300" height="150"');
+  expect(await getHTML(page)).toContain('width="240" height="120"');
   await img.hover();
   const handle = (await page.locator('[data-resize-handle="bottom-right"]').boundingBox())!;
   await page.mouse.move(handle.x + 5, handle.y + 5);
@@ -113,7 +113,7 @@ test('클립보드 이미지를 붙여넣고 비율을 유지하며 크기를 �
   await page.mouse.move(handle.x - 95, handle.y - 45, { steps: 5 });
   await page.mouse.up();
   const [, w, h] = /width="(\d+)" height="(\d+)"/.exec(await getHTML(page))!.map(Number);
-  expect(Math.abs(w - 200)).toBeLessThan(6);
+  expect(Math.abs(w - 140)).toBeLessThan(6);
   expect(Math.abs(w / h - 2)).toBeLessThan(0.05);
   await page.getByRole('button', { name: '가운데 정렬' }).click();
   expect(await getHTML(page)).toContain('data-align="center"');

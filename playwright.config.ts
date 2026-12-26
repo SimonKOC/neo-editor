@@ -10,6 +10,7 @@ export default defineConfig({
     {
       command: 'node node_modules/vite/bin/vite.js preview apps/demo --host 127.0.0.1 --port 5199 --strictPort',
       url: 'http://127.0.0.1:5199',
+      env: { UPLOAD_DIR: 'test-results/uploads' },
       reuseExistingServer: true,
     },
     { command: 'node --conditions=@neo-editor/source examples/collab/server.mjs', url: 'http://127.0.0.1:5190', reuseExistingServer: true },

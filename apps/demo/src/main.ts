@@ -5,6 +5,7 @@ const LOST = { images: '그림', shapes: '도형', notes: '각주', equations: '
 const editor = NeoEditor.create('#editor', {
   toolbar: [...NeoEditor.defaultToolbar, '|', 'custom:openDocx', 'custom:saveDocx'],
   characterCount: true,
+  uploadImage: '/api/images', // vite.config.ts가 받아 서버 폴더에 저장한다
   autosave: { key: 'demo' },
   trackChanges: { author: '데모 사용자' },
   customTools: {
@@ -17,6 +18,7 @@ const editor = NeoEditor.create('#editor', {
           try {
             const { html, lost } = await importDocx(input.files![0]);
             editor.setHTML(html);
+            void editor.uploadEmbeddedImages(); // Word 파일 속 그림도 서버에 저장한다
             const names = Object.entries(lost).map(([kind, count]) => `${LOST[kind as keyof typeof LOST]} ${count}개`);
             result.replaceChildren(...(names.length ? [paragraph(`옮기지 못한 항목이 있습니다. ${names.join(', ')}`)] : []));
           } catch (error) {
@@ -36,7 +38,13 @@ const editor = NeoEditor.create('#editor', {
 const result = document.querySelector<HTMLElement>('#result')!;
 Object.assign(window, { editor, toEml });
 
-document.querySelector<HTMLButtonElement>('#save')!.addEventListener('click', () => {
+document.querySelector<HTMLButtonElement>('#save')!.addEventListener('click', async () => {
+  if (editor.isUploading() || !(await editor.uploadEmbeddedImages())) {
+    result.textContent = '아직 올리지 못한 이미지가 있습니다. 잠시 뒤에 다시 저장해 주세요.';
+    return;
+  }
+  result.textContent = '';
+
   // 1. 편집한 본문을 변수에 담는다.
   const contents: string = editor.getHTML();
 

@@ -4,15 +4,15 @@ import type { Messages } from './i18n';
 const GAP = 8;
 const EDGE = 4;
 
-/** 글자를 선택하면 그 근처에 뜨는 메뉴. 보이지 않을 때는 문서에서 뺀다. */
-export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar: HTMLElement, tools: HTMLElement, t: Messages) {
+/** 글자나 이미지를 선택하면 그 근처에 뜨는 메뉴. 보이지 않을 때는 문서에서 뺀다. */
+export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar: HTMLElement, tools: HTMLElement, t: Messages, target: 'text' | 'image' = 'text') {
   const { engine } = core;
   const { view } = engine;
   const dom = view.dom;
   const element = document.createElement('div');
   element.className = 'oe-selection-bar oe-bar';
   element.setAttribute('role', 'group');
-  element.setAttribute('aria-label', t.selectionToolbar);
+  element.setAttribute('aria-label', target === 'image' ? t.imageSize : t.selectionToolbar);
   element.append(tools);
 
   let dragging = false;
@@ -21,8 +21,9 @@ export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar:
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const key = () => `${engine.state.selection.from}-${engine.state.selection.to}`;
-  const hasText = () => {
+  const hasTarget = () => {
     const { selection, doc } = engine.state;
+    if (target === 'image') return core.canInsertBeside();
     // 셀을 여러 개 선택했거나 이미지를 고른 것은 글자 선택이 아니다.
     if (selection.empty || '$anchorCell' in selection || 'node' in selection) return false;
     return !!doc.textBetween(selection.from, selection.to, ' ').trim();
@@ -30,7 +31,8 @@ export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar:
 
   const place = () => {
     const { from, to } = engine.state.selection;
-    const [start, end] = [view.coordsAtPos(from, 1), view.coordsAtPos(to, -1)];
+    const image = target === 'image' && (view.nodeDOM(from) as HTMLElement | null)?.querySelector('img')?.getBoundingClientRect();
+    const [start, end] = image ? [image, image] : [view.coordsAtPos(from, 1), view.coordsAtPos(to, -1)];
     const box = root.getBoundingClientRect();
     const area = dom.parentElement!.getBoundingClientRect();
     // 스크롤해서 선택한 글자가 보이지 않으면 메뉴도 숨긴다.
@@ -56,7 +58,7 @@ export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar:
     const focused = view.hasFocus() || element.contains(document.activeElement);
     // 메뉴의 입력 칸으로 옮겨 가는 중에는 잠깐 아무 데도 포커스가 없다. 이때 메뉴를 빼면 입력할 수 없다.
     if (!focused && !settled && element.isConnected) return later();
-    if (dragging || dismissed || !focused || !engine.isEditable || view.composing || !hasText()) return element.remove();
+    if (dragging || dismissed || !focused || !engine.isEditable || view.composing || !hasTarget()) return element.remove();
     if (!element.isConnected) root.prepend(element);
     place();
   };

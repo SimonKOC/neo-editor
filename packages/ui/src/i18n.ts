@@ -1,5 +1,5 @@
 const ko = {
-  resize: '높이 조절 (두 번 누르면 원래대로)',
+  resize: '높이 조절 (두 번 누르면 원래대로)', resizeWidth: '너비 조절 (두 번 누르면 원래대로)',
   toolbarFold: '도구 접기', toolbarUnfold: '도구 펼치기',
   selectionToolbar: '선택한 글자 서식',
   toolbar: '편집 도구', editorArea: '본문 편집', htmlSource: 'HTML 소스', close: '닫기',
@@ -16,7 +16,7 @@ const ko = {
   bulletList: '글머리 목록', orderedList: '번호 목록',
   indent: '들여쓰기 (Ctrl+])', outdent: '내어쓰기 (Ctrl+[)',
   quote: '인용', hr: '구분선',
-  link: '링크', linkUrl: '주소', linkText: '표시할 글자', linkRemove: '링크 해제', linkInvalid: '사용할 수 없는 주소입니다.', image: '이미지 넣기', imageBeside: '이미지 나란히 넣기', caption: '이미지 캡션', captionPlaceholder: '캡션을 입력하세요',
+  link: '링크', linkUrl: '주소', linkText: '표시할 글자', linkRemove: '링크 해제', linkInvalid: '사용할 수 없는 주소입니다.', image: '이미지 넣기', imageBeside: '이미지 나란히 넣기', imageSize: '이미지 크기', imageWidthLabel: '너비', imageWidth: '이미지 너비 (px)', imageFull: '본문 너비', imageOriginal: '원래 크기', caption: '이미지 캡션', captionPlaceholder: '캡션을 입력하세요',
   table: '표 넣기', tablePick: '표 크기 선택', tableSize: '{0}행 × {1}열', tableInsert: '{0}행 {1}열 표 넣기',
   source: 'HTML 소스 보기', tabs: '보기 전환', tabEdit: '편집', tabPreview: '미리보기',
   rowBefore: '위에 행', rowAfter: '아래에 행', rowDelete: '행 삭제',
@@ -36,12 +36,13 @@ const ko = {
   lostImages: '그림 {0}개는 붙여넣을 수 없었습니다. 그림만 따로 복사하거나 이미지 버튼으로 넣어 주세요.',
   removed: '지원하지 않는 항목을 정리했습니다: {0}',
   'unsupported-image': '지원하지 않는 이미지 형식입니다: {0}',
+  'upload-failed': '이미지를 올리지 못했습니다: {0}',
 };
 
 export type Messages = typeof ko;
 
 const en: Messages = {
-  resize: 'Resize (double-click to reset)',
+  resize: 'Resize height (double-click to reset)', resizeWidth: 'Resize width (double-click to reset)',
   toolbarFold: 'Hide tools', toolbarUnfold: 'Show tools',
   selectionToolbar: 'Format selected text',
   toolbar: 'Editing tools', editorArea: 'Document body', htmlSource: 'HTML code', close: 'Close',
@@ -58,7 +59,7 @@ const en: Messages = {
   bulletList: 'Bulleted list', orderedList: 'Numbered list',
   indent: 'Increase indent (Ctrl+])', outdent: 'Decrease indent (Ctrl+[)',
   quote: 'Quote', hr: 'Divider',
-  link: 'Link', linkUrl: 'Address', linkText: 'Text to show', linkRemove: 'Remove link', linkInvalid: 'This address cannot be used.', image: 'Insert image', imageBeside: 'Place image beside', caption: 'Image caption', captionPlaceholder: 'Write a caption',
+  link: 'Link', linkUrl: 'Address', linkText: 'Text to show', linkRemove: 'Remove link', linkInvalid: 'This address cannot be used.', image: 'Insert image', imageBeside: 'Place image beside', imageSize: 'Image size', imageWidthLabel: 'Width', imageWidth: 'Image width (px)', imageFull: 'Full width', imageOriginal: 'Original size', caption: 'Image caption', captionPlaceholder: 'Write a caption',
   table: 'Insert table', tablePick: 'Choose a size', tableSize: '{0} × {1}', tableInsert: 'Insert {0} by {1} table',
   source: 'View HTML source', tabs: 'Views', tabEdit: 'Edit', tabPreview: 'Preview',
   rowBefore: 'Row above', rowAfter: 'Row below', rowDelete: 'Delete row',
@@ -78,6 +79,7 @@ const en: Messages = {
   lostImages: '{0} image(s) could not be pasted. Copy each image by itself or use the Image button.',
   removed: 'Unsupported content was removed: {0}',
   'unsupported-image': 'Unsupported image format: {0}',
+  'upload-failed': 'Could not upload the image: {0}',
 };
 
 export type Language = 'ko' | 'en';

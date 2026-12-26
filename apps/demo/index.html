@@ -12,6 +12,8 @@
       h1 { font-size: 18px; margin: 0; }
       #save { padding: 6px 18px; border: 0; border-radius: 5px; background: #1a66c9; color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
       #save:hover { background: #1555a8; }
+      /* 너비를 가운데 단보다 넓게도 끌어 볼 수 있게 화면 오른쪽 끝까지 자리를 준다 */
+      #editor { margin-right: calc((100% - 100vw) / 2 + 20px); }
       #result { margin-top: 16px; }
     </style>
   </head>
@@ -21,7 +23,7 @@
         <h1>Neo Editor</h1>
         <button type="button" id="save">저장</button>
       </header>
-      <div id="editor" data-height="500"></div>
+      <div id="editor" data-height="500" data-width="1000"></div>
       <div id="result" aria-live="polite"></div>
     </main>
     <script type="module" src="/src/main.ts"></script>

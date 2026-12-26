@@ -10,6 +10,7 @@ const provider = new WebsocketProvider('ws://127.0.0.1:5190/collab', params.get(
 const editor = NeoEditor.create('#editor', {
   readOnly: true, // 내용을 받기 전에는 편집하지 못하게 한다
   trackChanges: { author: name },
+  uploadImage: '/api/images',
   collaboration: createCollaboration({ document: doc, awareness: provider.awareness, user: { name } }),
 });
 Object.assign(window, { editor });

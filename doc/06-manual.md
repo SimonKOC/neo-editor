@@ -20,9 +20,12 @@
 
 툴바 오른쪽 위의 `∧`를 누르면 맨 윗줄만 남고, 둘째 줄부터와 표 도구는 접힙니다. 같은 자리의 `∨`를 누르면 다시 펼쳐집니다. 창 너비에 따라 맨 윗줄에 들어가는 도구가 달라집니다. 접은 동안에도 단축키는 그대로 쓸 수 있습니다.
 
-### 높이 조절
+### 크기 조절
 
-아래쪽 막대의 손잡이를 끌거나, 손잡이를 선택하고 위아래 화살표를 누릅니다. 두 번 누르면 처음 높이로 돌아갑니다.
+- **높이:** 아래쪽 막대 가운데의 가로 손잡이를 위아래로 끕니다.
+- **너비:** 아래쪽 막대 오른쪽 끝의 세로 손잡이를 좌우로 끕니다. 페이지에서 에디터가 놓인 자리보다 넓어지지는 않습니다.
+
+손잡이를 선택하고 화살표 키를 눌러도 되고, 두 번 누르면 처음 크기로 돌아갑니다.
 
 ### 글자와 문단
 
@@ -43,9 +46,9 @@
 
 ### 이미지
 
-- **넣기:** `이미지 넣기`로 고르거나, 붙여넣거나, 본문에 끌어다 놓습니다. PNG, JPG, GIF, WebP, BMP를 쓸 수 있습니다.
+- **넣기:** `이미지 넣기`로 고르거나, 붙여넣거나, 본문에 끌어다 놓습니다. PNG, JPG, GIF, WebP, BMP를 쓸 수 있습니다. 처음에는 너비 240px로 작게 들어갑니다.
 - **나란히 넣기:** 이미지를 누르고 `이미지 나란히 넣기`로 사진을 고르면 오른쪽 옆에 같은 높이로 들어갑니다. 여러 장을 한 번에 고를 수 있고, 다시 누르면 같은 줄에 이어서 들어갑니다. 테두리 없는 표에 담기므로, 사진 사이의 경계를 끌면 칸 너비가 바뀌고 표 도구의 `열 삭제`로 사진을 칸째 뺄 수 있습니다.
-- **크기와 위치:** 모서리를 끌어 크기를 바꾸고, 정렬 버튼으로 위치를 정합니다.
+- **크기와 위치:** 이미지를 누르면 뜨는 메뉴에 너비(px)를 적고 `적용`이나 `Enter`를 누르거나, `본문 너비`, `원래 크기`를 누르거나, 모서리를 끌어 크기를 바꾸고, 정렬 버튼으로 위치를 정합니다.
 - **캡션:** 이미지를 선택하고 `이미지 캡션`을 누릅니다.
 
 ### Word, Excel, 한글에서 붙여넣기
@@ -123,7 +126,9 @@
 
 <script>
   document.querySelector('#save').addEventListener('click', async () => {
-    if (editor.isUploading()) return alert('이미지를 올리는 중입니다. 잠시 뒤에 저장해 주세요.');
+    if (editor.isUploading() || !(await editor.uploadEmbeddedImages())) {
+      return alert('아직 올리지 못한 이미지가 있습니다. 잠시 뒤에 저장해 주세요.');
+    }
 
     const contents = editor.getHTML(); // 편집한 본문(HTML 문자열)
     await fetch('/api/save', { method: 'POST', body: contents }); // 주소는 예시
@@ -152,21 +157,63 @@ editor.setHTML(contents);
 
 ## 이미지 업로드
 
-`uploadImage`를 주지 않으면 이미지가 base64로 HTML 안에 들어가 본문이 매우 커집니다. 실제 서비스에서는 서버에 올리고 주소를 돌려주세요.
+이미지를 서버의 정해진 폴더에 저장하고, 본문에는 주소만 넣습니다. 이미지를 받을 서버 주소를 `uploadImage`에 적습니다.
+
+```js
+NeoEditor.create('#editor', { uploadImage: '/api/images' }); // 주소는 예시
+```
+
+`uploadImage`를 주지 않으면 이미지가 base64로 HTML 안에 들어가 본문이 매우 커집니다.
+
+### 서버가 할 일
+
+| | 내용 |
+|---|---|
+| 요청 | `POST`, `multipart/form-data`. 이미지 파일은 `file` 칸에 하나씩 |
+| 성공 응답 | `{ "url": "/uploads/2026/12/이름.png" }` |
+| 실패 응답 | 400 이상의 상태와 `{ "message": "이유" }`. 이유가 에디터 위쪽에 표시됨 |
+
+Node 예제는 `examples/image-server/images.mjs`에 있고, 데모가 이 파일을 씁니다. 저장할 폴더는 `dir`, 보여줄 주소는 `publicPath`로 정합니다.
+
+```js
+const images = createImageHandler({
+  dir: 'D:/files/images',
+  publicPath: '/uploads',
+  authorize: (req) => isLoggedIn(req), // 로그인 확인. 직접 구현
+});
+```
+
+데모의 저장 폴더는 `examples/image-server/out`이고, `UPLOAD_DIR` 환경 변수로 바꿀 수 있습니다.
+
+- **검증:** 로그인, 파일 크기, 실제 파일 내용이 이미지인지 서버에서 확인하세요. SVG는 스크립트를 담을 수 있으므로 받지 않는 것이 안전합니다.
+- **파일 이름:** 사용자가 준 이름을 그대로 쓰지 말고 새로 만드세요.
+- **메일:** `/uploads/...`처럼 도메인 없는 주소를 돌려주면 메일을 보낼 때 이미지가 첨부됩니다. `https://`로 시작하는 주소는 링크로 나가므로, 받는 사람이 로그인 없이 열 수 있어야 합니다.
+- **정리:** 본문에서 지운 이미지의 파일은 서버에 남습니다.
+
+### 직접 올리기
+
+인증 헤더를 붙이거나 응답 형식이 다르면 주소 대신 함수를 줍니다. 오류를 던지면 메시지가 에디터 위쪽에 표시됩니다.
 
 ```js
 NeoEditor.create('#editor', {
   uploadImage: async (file) => {
     const form = new FormData();
     form.append('file', file);
-    const response = await fetch('/api/images', { method: 'POST', body: form }); // 주소는 예시
+    const response = await fetch('/api/images', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
     if (!response.ok) throw new Error('이미지를 올리지 못했습니다.');
     return { url: (await response.json()).url };
   },
 });
 ```
 
-오류를 던지면 메시지가 에디터 위쪽에 표시됩니다.
+### 이미 base64로 들어 있는 이미지
+
+Word에서 붙여넣은 그림은 자동으로 올립니다. Word 파일을 열거나 예전에 base64로 저장한 글을 불러왔을 때는 직접 부릅니다.
+
+```js
+editor.setHTML(html);
+await editor.uploadEmbeddedImages(); // 모두 바꿨으면 true
+```
 
 ## Vue
 
@@ -254,15 +301,19 @@ function Page() {
 | `language` | `'ko'` | `'ko'` 또는 `'en'` |
 | `toolbar` | 전체 | 보여줄 도구 이름의 배열. `'\|'`는 구분선, `false`는 툴바 없음 |
 | `selectionToolbar` | 글꼴, 크기, 서식, 색, 링크 | 글자를 선택하면 뜨는 메뉴의 도구 이름 배열. `false`면 뜨지 않음. 생략하면 `NeoEditor.defaultSelectionToolbar` 중 `toolbar`에 있는 도구만 보임 |
+| `imageToolbar` | `true` | 이미지를 누르면 너비를 적거나 고르는 메뉴 표시. `toolbar`가 `false`면 기본이 `false` |
+| `imageWidth` | `240` | 새로 넣는 이미지의 최대 너비(px). `'full'`이면 본문 너비까지. 이보다 작은 이미지는 키우지 않음 |
 | `toolbarCollapsible` | `true` | 툴바 오른쪽에 접기 버튼 표시. `false`면 버튼이 없고 `setToolbarCollapsed()`로만 접을 수 있으며, 접으면 툴바가 완전히 사라짐 |
 | `toolbarCollapsed` | `false` | `true`면 처음부터 툴바를 맨 윗줄만 남기고 접어 둠 |
 | `height` | 내용에 맞춤 | 본문 높이. 숫자(px) 또는 `'60vh'` 같은 CSS 값 |
 | `minHeight`, `maxHeight` | 없음 | 최소, 최대 높이. `height` 없이 `{ minHeight: 300, maxHeight: 800 }`으로 주면 300px에서 시작해 내용에 맞춰 800px까지 늘어나고, 그다음은 안에서 스크롤됨 |
 | `heightIncludesToolbar` | `false` | `true`면 위의 높이를 툴바와 아래쪽 막대까지 포함한 전체 높이로 봄 |
-| `resizable` | `true` | 아래쪽 막대를 끌어 높이 조절. 두 번 누르면 처음 높이로 돌아감 |
+| `width` | 놓인 자리를 채움 | 에디터 전체의 너비. 숫자(px) 또는 `'80%'` 같은 CSS 값. 놓인 자리(부모 요소)보다 넓어지지는 않음 |
+| `minWidth`, `maxWidth` | 없음 | 최소, 최대 너비 |
+| `resizable` | `true` | 아래쪽 막대의 손잡이로 높이와 너비 조절. `'height'`나 `'width'`를 주면 그쪽만, `false`면 둘 다 끔 |
 | `placeholder` | 없음 | 비어 있을 때 보여줄 안내 문구 |
 | `readOnly` | `false` | 읽기 전용 |
-| `uploadImage` | 없음 | `async (file) => ({ url })`. 없으면 base64로 문서에 넣음 |
+| `uploadImage` | 없음 | 이미지를 받을 서버 주소(`'/api/images'`) 또는 `async (file) => ({ url })`. 없으면 base64로 문서에 넣음. [이미지 업로드](#이미지-업로드) 참고 |
 | `tabs` | `true` | 아래쪽의 편집/HTML/미리보기 탭 |
 | `autosave` | 없음 | `{ key }`. 작성 중인 글을 브라우저에 임시 저장. 아래 [임시 저장](#임시-저장) 참고 |
 | `characterCount` | `false` | 아래쪽에 글자 수 표시 |
@@ -275,10 +326,10 @@ function Page() {
 
 도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `table` `symbol` `find` `track` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
 
-높이와 툴바 접기는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`, `data-toolbar-collapsible`, `data-toolbar-collapsed`를 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
+크기와 툴바 접기는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`, `data-width`, `data-min-width`, `data-max-width`, `data-toolbar-collapsible`, `data-toolbar-collapsed`를 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
 
 ```html
-<div id="editor" data-height="500"></div>
+<div id="editor" data-height="500" data-width="800"></div>
 <textarea id="body" data-min-height="300" data-max-height="60vh"></textarea>
 <div id="memo" data-toolbar-collapsed="true"></div>
 ```
@@ -290,9 +341,11 @@ function Page() {
 | `getHTML()` | 저장용 HTML. 빈 문서는 `''`. 추적 중인 변경을 적용한 최종본은 `getHTML({ changes: 'accept' })` |
 | `setHTML(html)` | 문서 불러오기. 실행 취소 기록은 새로 시작. 정리된 항목을 `{ removed }`로 반환 |
 | `setHeight(height)`, `getHeight()` | 높이 바꾸기(숫자는 px, `null`이면 내용에 맞춤), 지금 높이(px) 얻기 |
+| `setWidth(width)`, `getWidth()` | 너비 바꾸기(숫자는 px, `null`이면 놓인 자리를 채움), 지금 너비(px) 얻기 |
 | `setToolbarCollapsed(true)`, `isToolbarCollapsed()` | 툴바를 맨 윗줄만 남기고 접기/펴기, 접혀 있는지 확인 |
 | `getText()`, `isEmpty()` | 텍스트만 얻기, 빈 문서인지 확인 |
 | `isUploading()` | 이미지를 업로드하는 중인지 확인. 끝나지 않은 이미지는 `getHTML()`에 없으므로 저장 전에 확인 |
+| `uploadEmbeddedImages()` | 본문에 base64로 들어 있는 이미지를 `uploadImage`로 올려 주소로 바꿈. 끝나면 남은 base64가 없는지를 `true`/`false`로 반환 |
 | `focus()`, `setReadOnly(true)` | 커서 두기, 읽기 전용 전환 |
 | `on(event, handler)` | `change`, `selection`, `focus`, `blur`. 반환된 함수를 부르면 해제. `change`는 사용자가 편집했을 때만 발생 |
 | `setView('edit')`, `getView()` | 화면 전환. `'edit'`, `'source'`, `'preview'` |

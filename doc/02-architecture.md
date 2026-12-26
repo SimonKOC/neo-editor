@@ -47,7 +47,7 @@ my-editor/
 
 - `setHTML()`은 문서를 새로 여는 것이다. 실행 취소 기록을 새로 시작하고 `change`를 내지 않는다. 사용자 편집에 해당하는 교체(소스 보기)는 내부의 `replaceHTML()`을 쓴다.
 - 빈 문서의 `getHTML()`은 빈 문자열이다.
-- 이미지 저장 위치는 라이브러리가 정하지 않고 `uploadImage`로 사용하는 쪽에 맡긴다.
+- 이미지 저장 위치는 라이브러리가 정하지 않고 `uploadImage`로 사용하는 쪽에 맡긴다. 서버 예제는 `examples/image-server`에 있다.
 - 화면 문구는 `packages/ui/src/i18n.ts`에만 둔다. `core`는 문구 대신 오류 코드(`EditorError`)를 낸다.
 - 스타일은 `<head>` 맨 앞에 한 번만 넣어 호스트 페이지가 덮어쓸 수 있게 한다.
 

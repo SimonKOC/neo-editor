@@ -3,7 +3,7 @@ import { NodeSelection, type EditorState, type Transaction } from '@tiptap/pm/st
 import { BORDER, MIN } from './table-width';
 
 /** 셀의 좌우 여백 */
-const PADDING = 16;
+export const PADDING = 16;
 const NONE = { top: 'none', right: 'none', bottom: 'none', left: 'none' };
 
 export interface ImageAttrs {

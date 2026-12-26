@@ -5,3 +5,4 @@ playwright-report/
 *.tsbuildinfo
 examples/mail-server/out/
 examples/collab/out/
+examples/image-server/out/

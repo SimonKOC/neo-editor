@@ -7,8 +7,8 @@ import { fromStorageHTML, toStorageHTML } from './html';
 import { findRemoved, sanitizeHTML } from './sanitize';
 import { searchStatus, type SearchStatus } from './search';
 import { isSuggestChangesEnabled, listChanges, resolvedDoc, suggestChangesKey, trackCommands, type TrackedChange } from './track';
-import { imageRowAt, placeBeside, type ImageAttrs } from './image-row';
-import { columnWidths, equalWidths, fitWidths, setColumnWidths, tableAt } from './table-width';
+import { imageRowAt, PADDING, placeBeside, type ImageAttrs } from './image-row';
+import { BORDER, columnWidths, equalWidths, fitWidths, setColumnWidths, tableAt } from './table-width';
 import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from './uploads';
 
 export { formatSource } from './html';
@@ -31,12 +31,22 @@ export interface EditorCoreOptions {
   collaboration?: { extensions: Extensions };
   /** CSP에서 인라인 스타일에 nonce가 필요할 때 */
   nonce?: string;
-  /** 이미지 저장 위치는 사용하는 쪽이 정한다. 없으면 base64로 문서에 넣는다. */
-  uploadImage?: (file: File) => Promise<{ url: string }>;
+  /**
+   * 이미지를 받아 저장할 서버 주소, 또는 직접 올리고 주소를 돌려주는 함수. 없으면 base64로 문서에 넣는다.
+   * 주소를 주면 multipart/form-data의 file로 보내고 { url }을 받는다.
+   */
+  uploadImage?: string | ((file: File) => Promise<{ url: string }>);
+  /** 새로 넣는 이미지의 최대 너비(px). 'full'이면 본문 너비까지. 기본은 240 */
+  imageWidth?: number | 'full';
   onError?: (error: unknown) => void;
   /** 붙여넣은 HTML을 XSS 필터 전에 바꾼다. */
   transformPaste?: (html: string, rtf: string) => string;
 }
+
+/** 너비(px), 본문이나 칸을 채우는 full, 원래 크기인 original. 모두 놓인 자리를 넘지 않는다. */
+export type ImageSize = number | 'full' | 'original';
+const DEFAULT_IMAGE_WIDTH = 240;
+const MIN_IMAGE_WIDTH = 24;
 
 export interface SetHTMLResult {
   /** 지원하지 않아 정리된 태그, 속성, 스타일 */
@@ -49,7 +59,7 @@ const ENGINE_EVENT = { change: 'update', selection: 'transaction', focus: 'focus
 
 export class EditorError extends Error {
   constructor(
-    readonly code: 'unsupported-image',
+    readonly code: 'unsupported-image' | 'upload-failed',
     readonly detail: string,
   ) {
     super(`${code}: ${detail}`);
@@ -65,6 +75,8 @@ export class EditorCore {
   readonly engine: Editor;
   private readonly options: EditorCoreOptions;
   private pastedRtf = '';
+  /** 올리는 중인 base64 이미지 */
+  private readonly embedded = new Map<string, Promise<void>>();
 
   constructor(element: HTMLElement, options: EditorCoreOptions = {}) {
     this.options = options;
@@ -90,7 +102,10 @@ export class EditorCore {
         transformPastedHTML: (html) => {
           const rtf = this.pastedRtf;
           this.pastedRtf = '';
-          return prepare(options.transformPaste?.(html, rtf) ?? html);
+          const result = prepare(options.transformPaste?.(html, rtf) ?? html);
+          // Word의 그림처럼 HTML에 들어 있는 이미지도 문서에 들어간 다음 올린다.
+          if (options.uploadImage && /src="data:image/i.test(result)) setTimeout(() => void this.uploadEmbeddedImages());
+          return result;
         },
         // 이미지로 시작하는 문서는 처음부터 그 이미지가 선택되어 있다. 엔진은 이때의 클릭을 바뀐 것이 없다고 넘기고,
         // 이어서 브라우저의 커서를 따라가 선택을 풀어 버리므로 다시 선택한다.
@@ -283,7 +298,9 @@ export class EditorCore {
   async insertImages(files: File[]): Promise<void> {
     const { engine } = this;
     const pos = engine.state.selection.from;
-    const jobs = files.map((file) => ({ id: {}, loaded: this.loadImage(file).catch((error: unknown) => ({ error })) }));
+    const { imageWidth = DEFAULT_IMAGE_WIDTH } = this.options;
+    const limit = imageWidth === 'full' ? Infinity : imageWidth;
+    const jobs = files.map((file) => ({ id: {}, loaded: this.loadImage(file, limit).catch((error: unknown) => ({ error })) }));
     engine.view.dispatch(engine.state.tr.setMeta(uploadKey, { add: jobs.map(({ id }) => ({ id, pos })) }));
     // 업로드는 동시에 하고, 넣을 때는 고른 순서를 지킨다.
     for (const [i, { id, loaded }] of jobs.entries()) {
@@ -339,19 +356,122 @@ export class EditorCore {
     for (const result of results) if ('error' in result) (this.options.onError ?? console.error)(result.error);
   }
 
+  /** 선택한 이미지의 크기를 바꾸는 데 필요한 값. 이미지를 선택하지 않았으면 null */
+  private selectedImage() {
+    if (!this.canInsertBeside()) return null;
+    const { state, view } = this.engine;
+    const { from: pos, node } = state.selection as NodeSelection;
+    const dom = view.nodeDOM(pos) as HTMLElement | null;
+    const img = dom?.querySelector('img');
+    const [width, height] = img?.naturalWidth ? [img.naturalWidth, img.naturalHeight] : [node.attrs.width, node.attrs.height];
+    if (!width || !height) return null;
+    // 나란히 놓은 이미지는 칸도 함께 바뀌므로, 줄에서 다른 칸이 쓰고 남은 너비까지 커질 수 있다.
+    const row = imageRowAt(state.doc, pos);
+    const columns = row && columnWidths(row.node);
+    const space = row
+      ? this.tableSpace(row.pos) - BORDER - PADDING - columns!.reduce((sum, w, i) => (i === row.index ? sum : sum + w), 0)
+      : this.contentWidth(dom?.parentElement);
+    const widthOf = (size: ImageSize) =>
+      Math.max(MIN_IMAGE_WIDTH, Math.floor(Math.min(size === 'full' ? Infinity : size === 'original' ? width : size, space)));
+    const current: number = node.attrs.width ?? img?.offsetWidth ?? width;
+    return { pos, current, widthOf, ratio: height / width, row, columns };
+  }
+
+  /** 선택한 이미지의 너비(px). 이미지를 선택하지 않았으면 null */
+  getImageWidth(): number | null {
+    return this.selectedImage()?.current ?? null;
+  }
+
+  /** 선택한 이미지가 이미 그 크기인지 */
+  isImageSize(size: ImageSize): boolean {
+    const image = this.selectedImage();
+    return !!image && Math.abs(image.widthOf(size) - image.current) <= 1;
+  }
+
+  /** 선택한 이미지의 크기를 원래 비율로 바꾼다. */
+  setImageSize(size: ImageSize): void {
+    const image = this.selectedImage();
+    if (!image) return;
+    const { pos, widthOf, ratio, row, columns } = image;
+    const width = widthOf(size);
+    const { tr } = this.engine.state;
+    tr.setNodeAttribute(pos, 'width', width).setNodeAttribute(pos, 'height', Math.max(1, Math.round(width * ratio)));
+    if (row) setColumnWidths(tr, { node: tr.doc.nodeAt(row.pos)!, pos: row.pos }, columns!.map((w, i) => (i === row.index ? width + PADDING : w)));
+    this.engine.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
+  }
+
   isUploading(): boolean {
-    return hasUploads(this.engine.state);
+    return hasUploads(this.engine.state) || this.embedded.size > 0;
+  }
+
+  /**
+   * 본문에 base64로 들어 있는 이미지를 모두 올려 주소로 바꾼다. 남은 것이 없으면 true
+   * 붙여넣은 이미지는 자동으로 올리므로, Word 파일을 열거나 예전 글을 불러왔을 때 부른다.
+   */
+  async uploadEmbeddedImages(): Promise<boolean> {
+    if (this.options.uploadImage && !this.engine.isDestroyed) {
+      const sources = this.embeddedSources().filter((src) => IMAGE_TYPES.includes(dataType(src)));
+      await Promise.all(
+        sources.map((src) => {
+          if (!this.embedded.has(src)) this.embedded.set(src, this.uploadEmbedded(src).finally(() => this.embedded.delete(src)));
+          return this.embedded.get(src);
+        }),
+      );
+    }
+    return this.engine.isDestroyed || !this.embeddedSources().length;
+  }
+
+  private embeddedSources(): string[] {
+    const found = new Set<string>();
+    this.engine.state.doc.descendants((node) => {
+      if (node.type.name === 'image' && dataType(node.attrs.src)) found.add(node.attrs.src);
+    });
+    return [...found];
+  }
+
+  private async uploadEmbedded(src: string): Promise<void> {
+    const { engine } = this;
+    try {
+      const type = dataType(src);
+      const bytes = Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+      const url = await this.upload(new File([bytes], `image.${type.slice(6).replace('jpeg', 'jpg')}`, { type }));
+      if (engine.isDestroyed) return;
+      // 올리는 동안 옮기거나 복사했을 수 있으므로 그 이미지를 모두 찾아 바꾼다. 사용자의 편집이 아니므로 실행 취소와 변경 추적에서 뺀다.
+      const tr = engine.state.tr.setMeta('addToHistory', false).setMeta(suggestChangesKey, { skip: true });
+      engine.state.doc.descendants((node, pos) => {
+        if (node.type.name === 'image' && node.attrs.src === src) tr.setNodeAttribute(pos, 'src', url);
+      });
+      if (tr.docChanged) engine.view.dispatch(tr);
+    } catch (error) {
+      (this.options.onError ?? console.error)(error);
+    }
+  }
+
+  private async upload(file: File): Promise<string> {
+    const { uploadImage } = this.options;
+    if (!uploadImage) return readDataURL(file);
+    if (typeof uploadImage === 'function') return (await uploadImage(file)).url;
+    const body = new FormData();
+    body.append('file', file, file.name);
+    const response = await fetch(uploadImage, { method: 'POST', body }).catch((error: Error) => {
+      throw new EditorError('upload-failed', error.message);
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || typeof result?.url !== 'string' || !result.url) {
+      throw new EditorError('upload-failed', typeof result?.message === 'string' ? result.message : `HTTP ${response.status}`);
+    }
+    return result.url;
   }
 
   searchStatus(): SearchStatus {
     return searchStatus(this.engine.state);
   }
 
-  private async loadImage(file: File) {
+  private async loadImage(file: File, limit = Infinity) {
     if (!IMAGE_TYPES.includes(file.type)) throw new EditorError('unsupported-image', file.type || file.name);
-    const src = this.options.uploadImage ? (await this.options.uploadImage(file)).url : await readDataURL(file);
+    const src = await this.upload(file);
     const natural = await imageSize(src);
-    const scale = natural ? Math.min(1, this.contentWidth() / natural.width) : 1;
+    const scale = natural ? Math.min(1, Math.min(this.contentWidth(), limit) / natural.width) : 1;
     return {
       src,
       alt: file.name.replace(/\.[^.]+$/, ''),
@@ -391,6 +511,9 @@ function prepare(html: string): string {
 function imageFiles(data: DataTransfer | null): File[] {
   return [...(data?.files ?? [])].filter((file) => IMAGE_TYPES.includes(file.type));
 }
+
+/** base64 이미지의 형식. 주소로 된 이미지면 '' */
+const dataType = (src: unknown) => /^data:(image\/[\w.+-]+)[;,]/i.exec(String(src))?.[1].toLowerCase() ?? '';
 
 function readDataURL(file: File): Promise<string> {
   return new Promise((resolve, reject) => {

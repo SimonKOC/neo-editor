@@ -305,6 +305,13 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   });
   const selectionTools = row();
   fill(selectionTools, selectionItems);
+  const imageTools = row();
+  group(imageTools, ...imageWidthInput());
+  group(
+    imageTools,
+    button(t.imageFull, t.imageFull, () => core.setImageSize('full'), { active: () => core.isImageSize('full') }),
+    button(t.imageOriginal, t.imageOriginal, () => core.setImageSize('original'), { active: () => core.isImageSize('original') }),
+  );
 
   group(
     tableRow,
@@ -597,6 +604,49 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     });
     row.append(...(first ? [first] : []), cancel, ok);
     return row;
+  }
+
+  /** 적용 버튼이나 Enter를 누르거나 칸을 벗어나면 적용한다. 화살표로 바꾸면 바로 적용된다. */
+  function imageWidthInput(): HTMLElement[] {
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '24';
+    input.className = 'oe-image-width';
+    input.setAttribute('aria-label', t.imageWidth);
+    input.title = t.imageWidth;
+    let target = -1;
+    let shown: number | null = null;
+    const sync = () => {
+      const width = (shown = core.getImageWidth());
+      if (width !== null) input.value = String(Math.round(width));
+    };
+    const apply = () => {
+      const width = Math.round(Number(input.value));
+      // 다른 이미지를 눌러 칸을 벗어났으면 그 이미지를 바꾸지 않는다.
+      if (width > 0 && engine.state.selection.from === target && width !== core.getImageWidth()) core.setImageSize(width);
+      sync(); // 본문보다 넓게 적었으면 실제로 적용된 값을 보여준다
+    };
+    input.onfocus = () => {
+      target = engine.state.selection.from;
+      input.select();
+    };
+    input.onchange = apply;
+    input.onkeydown = (event) => {
+      if (event.key !== 'Enter' || event.isComposing) return;
+      event.preventDefault(); // 편집기를 감싼 폼이 보내지지 않게 한다
+      apply();
+      input.select();
+    };
+    updaters.push(() => {
+      // 적는 중에는 지우지 않되, 본문 너비 버튼 등으로 이미지가 바뀌었으면 새 값을 보여준다.
+      if (document.activeElement !== input || core.getImageWidth() !== shown) sync();
+    });
+    const wrap = document.createElement('label');
+    wrap.className = 'oe-image-size';
+    wrap.append(t.imageWidthLabel, input, 'px');
+    const ok = button(t.colorApply, t.colorApply, apply);
+    ok.classList.add('oe-primary');
+    return [wrap, ok];
   }
 
   function imageButton(icon: Icon, title: string, insert: (files: File[]) => Promise<void>, enabled?: () => boolean) {
@@ -977,6 +1027,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     element,
     /** 글자를 선택했을 때 보여줄 도구. 없으면 null */
     selectionTools: selectionTools.childElementCount ? selectionTools : null,
+    /** 이미지를 선택했을 때 보여줄 크기 버튼 */
+    imageTools,
     hasItems: items.length > 0,
     isCollapsed: () => collapsed,
     setCollapsed,
