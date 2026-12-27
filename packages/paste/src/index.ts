@@ -147,7 +147,15 @@ class Converter {
         target.append(this.table(el as HTMLTableElement, text));
       } else if (el.tagName === 'UL' || el.tagName === 'OL') {
         const list = this.out.createElement(el.tagName);
-        for (const li of el.children) {
+        for (const li of [...el.children]) {
+          // Word와 Outlook은 안쪽 목록을 <li> 밖에 두기도 한다. 앞 항목의 안쪽 목록으로 넣는다.
+          if (li.tagName === 'UL' || li.tagName === 'OL') {
+            const box = this.doc.createElement('li');
+            li.replaceWith(box);
+            box.append(li);
+            this.blocks(box, list.lastElementChild ?? list.appendChild(this.out.createElement('li')), text);
+            continue;
+          }
           const copy = this.out.createElement('li');
           this.blocks(li, copy, this.textStyle(li, text));
           list.append(copy);

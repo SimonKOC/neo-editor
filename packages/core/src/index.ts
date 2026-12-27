@@ -1,12 +1,12 @@
 import { applyFormat, copyFormat, type CopiedFormat } from './copy-format';
 import { Editor, type Extensions } from '@tiptap/core';
-import { DOMParser as SchemaParser, DOMSerializer } from '@tiptap/pm/model';
+import { DOMParser as SchemaParser, DOMSerializer, Fragment, Slice } from '@tiptap/pm/model';
 import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { createExtensions } from './extensions';
 import { fromStorageHTML, toStorageHTML } from './html';
 import { findRemoved, sanitizeHTML } from './sanitize';
 import { searchStatus, type SearchStatus } from './search';
-import { changeMarks, isSuggestChangesEnabled, listChanges, resolvedDoc, revertChanges, suggestChangesKey, trackCommands, type TrackedChange } from './track';
+import { changeMarks, isSuggestChangesEnabled, listChanges, packTableChanges, resolveChanges, resolveDoc, suggestChangesKey, type TrackedChange } from './track';
 import { imageRowAt, PADDING, placeBeside, type ImageAttrs } from './image-row';
 import { BORDER, columnWidths, equalWidths, fitWidths, setColumnWidths, tableAt } from './table-width';
 import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from './uploads';
@@ -99,6 +99,12 @@ export class EditorCore {
             return false;
           },
         },
+        // 엔진은 이어진 줄바꿈을 하나로 합쳐 빈 줄을 없애므로, 줄마다 문단을 만든다.
+        clipboardTextParser: (text, $context, _plain, { state: { schema } }) => {
+          const marks = $context.marks();
+          const lines = text.split(/\r\n?|\n/).map((line) => schema.nodes.paragraph.create(null, line ? schema.text(line, marks) : null));
+          return Slice.maxOpen(Fragment.from(lines));
+        },
         transformPastedHTML: (html) => {
           const rtf = this.pastedRtf;
           this.pastedRtf = '';
@@ -137,10 +143,11 @@ export class EditorCore {
   getHTML(options: { changes?: 'keep' | 'accept' | 'reject' } = {}): string {
     const { changes = 'keep' } = options;
     if (this.isEmpty()) return '';
-    if (changes === 'keep') return toStorageHTML(this.engine.getHTML());
-    const { schema } = this.engine;
+    const { schema, state } = this.engine;
+    const doc = changes === 'keep' ? state.doc : resolveDoc(state.doc, changes);
     const box = document.implementation.createHTMLDocument('').createElement('div');
-    DOMSerializer.fromSchema(schema).serializeFragment(resolvedDoc(this.engine.state, changes).content, { document: box.ownerDocument }, box);
+    DOMSerializer.fromSchema(schema).serializeFragment(doc.content, { document: box.ownerDocument }, box);
+    packTableChanges(box);
     return toStorageHTML(box.innerHTML);
   }
 
@@ -192,16 +199,18 @@ export class EditorCore {
 
   /** id를 생략하면 모든 변경을 적용한다. */
   acceptChange(id?: string): void {
-    this.runTrack(id === undefined ? trackCommands.applySuggestions : trackCommands.applySuggestion(id));
+    this.resolve('accept', id);
   }
 
   /** id를 생략하면 모든 변경을 취소하고 원래대로 되돌린다. */
   rejectChange(id?: string): void {
-    this.runTrack(revertChanges(id));
+    this.resolve('reject', id);
   }
 
-  private runTrack(command: typeof trackCommands.applySuggestions): void {
-    command(this.engine.state, (tr) => this.engine.view.dispatch(tr.setMeta(suggestChangesKey, { skip: true })));
+  private resolve(mode: 'accept' | 'reject', id?: string): void {
+    const { state, view } = this.engine;
+    const { tr } = state;
+    if (resolveChanges(tr, mode, id)) view.dispatch(tr.setMeta(suggestChangesKey, { skip: true }));
   }
 
   focus(): void {

@@ -1,8 +1,8 @@
-import { Extension, getStyleProperty } from '@tiptap/core';
+import { Extension, getStyleProperty, type CommandProps } from '@tiptap/core';
 import { TableCell, TableHeader } from '@tiptap/extension-table';
 import type { Node } from '@tiptap/pm/model';
-import type { EditorState, Transaction } from '@tiptap/pm/state';
-import { addColumn, isInTable, rowIsHeader, selectedRect, TableMap, tableNodeTypes, type TableRect } from '@tiptap/pm/tables';
+import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { addColumn, CellSelection, isInTable, rowIsHeader, selectedRect, TableMap, tableNodeTypes, type TableRect } from '@tiptap/pm/tables';
 import { safeCss } from './safe-css';
 import { isSuggestChangesEnabled } from './track';
 
@@ -204,12 +204,37 @@ const insertCommand = (axis: 'row' | 'column', side: 'before' | 'after') => () =
     return true;
   };
 
+/** 엔진은 여러 셀을 선택해도 마지막 셀만 목록으로 바꾸므로, 셀마다 따로 바꾼다. */
+const listCommand = (name: 'bulletList' | 'orderedList') => () =>
+  ({ state, tr, dispatch, commands }: CommandProps) => {
+    const { selection } = tr;
+    const toggle = () => commands.toggleList(name, 'listItem');
+    if (!(selection instanceof CellSelection)) return toggle();
+    const cells: { node: Node; pos: number }[] = [];
+    selection.forEachCell((node, pos) => cells.push({ node, pos }));
+    const isList = ({ node }: { node: Node }) => node.children.every((child) => child.type.name === name);
+    // 모두 목록이면 풀고, 섞여 있으면 모두 목록으로 맞춘다.
+    const targets = cells.every(isList) ? cells : cells.filter((cell) => !isList(cell));
+    if (!dispatch) return true;
+    const start = tr.mapping.maps.length;
+    for (const { node, pos } of targets.reverse()) {
+      tr.setSelection(TextSelection.between(tr.doc.resolve(pos + 1), tr.doc.resolve(pos + node.nodeSize - 1)));
+      void state.tr; // 이때 엔진이 명령에 넘기는 상태의 선택과 문서가 새로 고쳐진다
+      toggle();
+    }
+    const now = (pos: number) => tr.mapping.slice(start).map(pos, -1);
+    tr.setSelection(CellSelection.create(tr.doc, now(selection.$anchorCell.pos), now(selection.$headCell.pos)));
+    return true;
+  };
+
 export const CellCommands = Extension.create({
   name: 'officeCells',
   // 표 확장보다 나중에 등록되어 행과 열 추가 명령을 대신한다.
   priority: 50,
   addCommands() {
     return {
+      toggleBulletList: listCommand('bulletList'),
+      toggleOrderedList: listCommand('orderedList'),
       addRowBefore: insertCommand('row', 'before'),
       addRowAfter: insertCommand('row', 'after'),
       addColumnBefore: insertCommand('column', 'before'),

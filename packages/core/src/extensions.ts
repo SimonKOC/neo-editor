@@ -180,5 +180,6 @@ export function createExtensions({ placeholder = '', captionPlaceholder = '', au
     ...trackExtensions(author),
     ...(collaboration ?? []),
   ];
-  return allowBlockChanges(extensions);
+  // 링크 바로 뒤에 이어 쓴 조사까지 링크가 되지 않게 한다.
+  return allowBlockChanges(extensions, { link: { inclusive: false } });
 }

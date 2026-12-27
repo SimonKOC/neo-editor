@@ -100,3 +100,10 @@ it('오피스 문서가 아니면 바꾸지 않는다', () => {
   const html = '<p class="x">가 <b>나</b></p>';
   expect(cleanOfficeHTML(html)).toEqual({ html, source: null, lostImages: 0 });
 });
+
+it('<li> 밖에 있는 안쪽 목록은 앞 항목에 넣는다', () => {
+  const { html } = cleanOfficeHTML('<p class="MsoNormal">앞</p><ul><li>하나</li><ul><li>둘</li><li>셋</li></ul><li>넷</li></ul>');
+  const body = new DOMParser().parseFromString(html, 'text/html').body;
+  expect([...body.querySelectorAll('body > ul > li')].map((li) => li.firstElementChild!.textContent)).toEqual(['하나', '넷']);
+  expect([...body.querySelectorAll('body > ul > li:first-child > ul > li')].map((li) => li.textContent)).toEqual(['둘', '셋']);
+});

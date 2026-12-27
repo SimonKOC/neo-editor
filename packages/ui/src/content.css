@@ -18,4 +18,6 @@
 .oe-content :is(td, th) img { height: auto !important; }
 .oe-content ins { background: #dff5e3; color: #14692b; text-decoration: underline; }
 .oe-content del[data-id] { background: #fde4e1; color: #a32116; text-decoration: line-through; }
+.oe-content [data-changes*='["ins"'] { background: #dff5e3; }
+.oe-content [data-changes*='["del"'] { background: #fde4e1; color: #a32116; text-decoration: line-through; }
 .oe-content [data-type='modification'] { background: #fff3d6; }

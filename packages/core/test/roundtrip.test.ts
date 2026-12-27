@@ -436,3 +436,27 @@ it('들여쓰기 단축키는 바꿀 것이 없어도 브라우저로 넘어가�
   editor.engine.view.dom.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
 });
+
+it('탭은 다시 열어도 사라지지 않는다', () => {
+  const editor = open();
+  editor.engine.commands.insertContent({ type: 'text', text: '이름\t나이' });
+  const saved = editor.getHTML();
+  expect(saved).toBe('<p>이름\u2003나이</p>');
+  expect(open(saved).getHTML()).toBe(saved);
+});
+
+it('여러 셀을 선택하고 목록을 누르면 모든 셀이 바뀌고, 다시 누르면 풀린다', () => {
+  const editor = open('<table><tbody><tr><td><p>가</p></td><td><ul><li><p>나</p></li></ul></td><td><p>다</p></td></tr></tbody></table>');
+  const { commands } = editor.engine;
+  const cells: number[] = [];
+  editor.engine.state.doc.descendants((node, pos) => void (node.type.name === 'tableCell' && cells.push(pos)));
+  const count = (tag: string) => editor.getHTML().split(`<${tag}>`).length - 1;
+  commands.setCellSelection({ anchorCell: cells[0], headCell: cells[2] });
+  editor.engine.commands.toggleBulletList();
+  expect(count('ul')).toBe(3);
+  editor.engine.commands.toggleOrderedList();
+  expect([count('ul'), count('ol')]).toEqual([0, 3]);
+  editor.engine.commands.toggleOrderedList();
+  expect(count('ol')).toBe(0);
+  expect(editor.getText().replace(/\s/g, '')).toBe('가나다');
+});

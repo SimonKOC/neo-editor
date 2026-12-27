@@ -1,9 +1,10 @@
 const NBSP = '\u00a0';
+const TAB = '\u2003'; // Word 파일을 읽을 때와 같이 전각 공백으로 바꾼다
 const TEXT_BLOCKS = 'p,h1,h2,h3,h4,h5,h6';
 
 /**
  * 편집 엔진의 HTML을 저장용으로 다듬는다.
- * 브라우저가 합치거나 숨기는 공백은 nbsp로, 빈 문단은 <br>로 표시해 다시 열어도 유지되게 한다.
+ * 브라우저가 합치거나 숨기는 공백은 nbsp로, 탭은 전각 공백으로, 빈 문단은 <br>로 표시해 다시 열어도 유지되게 한다.
  */
 export function toStorageHTML(html: string): string {
   const template = document.createElement('template');
@@ -38,8 +39,8 @@ function protectSpaces(block: Element) {
     const text = node as Text;
     let out = '';
     for (const ch of text.data) {
-      if (ch === ' ' && prevSpace) {
-        out += NBSP;
+      if (ch === '\t' || (ch === ' ' && prevSpace)) {
+        out += ch === ' ' ? NBSP : TAB;
         prevSpace = false;
       } else {
         out += ch;

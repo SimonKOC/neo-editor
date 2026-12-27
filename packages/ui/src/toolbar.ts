@@ -156,7 +156,28 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     return el;
   }
 
-  function select(title: string, options: [string, string][], apply: (value: string) => void, current: () => string) {
+  /**
+   * 선택한 글자나 문단, 셀의 값이 서로 다르면 null이다. 첫 값을 보여주면 목록에서 그 값을 골라도 바뀐 것이 없어 적용할 수 없다.
+   */
+  function uniform(kind: 'text' | 'block' | 'cell', read: (attrs: Record<string, any>, node: EditorCore['engine']['state']['doc']) => string | null | undefined, current: () => string): string | null {
+    const { selection, doc } = engine.state;
+    if (selection.empty) return current();
+    const values = new Set<string>();
+    for (const { $from, $to } of selection.ranges) {
+      doc.nodesBetween($from.pos, $to.pos, (node) => {
+        if (values.size > 1) return false;
+        if (kind === 'text' ? node.isText : kind === 'block' ? node.isTextblock : /^table(Cell|Header)$/.test(node.type.name)) {
+          const attrs = kind === 'text' ? node.marks.find((mark) => mark.type.name === 'textStyle')?.attrs : node.attrs;
+          values.add(read(attrs ?? {}, node) ?? '');
+        }
+        return true;
+      });
+    }
+    return values.size > 1 ? null : current();
+  }
+
+  /** current가 null이면 아무것도 고르지 않은 상태로 비워 둔다. */
+  function select(title: string, options: [string, string][], apply: (value: string) => void, current: () => string | null) {
     const el = document.createElement('select');
     el.className = 'oe-select';
     el.title = title;
@@ -165,6 +186,10 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     el.onchange = () => apply(el.value);
     updaters.push(() => {
       const value = current();
+      if (value === null) {
+        el.selectedIndex = -1;
+        return;
+      }
       el.value = value;
       if (el.selectedIndex < 0) el.value = '';
     });
@@ -205,7 +230,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         t.block,
         [[t.paragraph, '0'], ...[1, 2, 3, 4].map((n): [string, string] => [format(t.heading, n), String(n)])],
         (v) => (v === '0' ? chain().setParagraph().run() : chain().setHeading({ level: Number(v) as 1 | 2 | 3 | 4 }).run()),
-        () => String(engine.getAttributes('heading').level ?? 0),
+        () => uniform('block', (attrs, node) => (node.type.name === 'heading' ? String(attrs.level) : '0'), () => String(engine.getAttributes('heading').level ?? 0)),
       ),
     font: fontSelect,
     size: sizeSelect,
@@ -245,7 +270,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         t.lineHeight,
         [[t.defaultValue, ''], ...LINE_HEIGHTS.map((v): [string, string] => [v, v])],
         (v) => chain().setBlockLineHeight(v || null).run(),
-        () => engine.getAttributes('heading').lineHeight ?? engine.getAttributes('paragraph').lineHeight ?? '',
+        () =>
+          uniform('block', (attrs) => attrs.lineHeight, () => engine.getAttributes('heading').lineHeight ?? engine.getAttributes('paragraph').lineHeight ?? ''),
       ),
     letterSpacing: () =>
       iconSelect(
@@ -253,7 +279,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         t.letterSpacing,
         [[t.defaultValue, ''], ...['-1px', '-0.5px', '0.5px', '1px', '2px', '3px'].map((v): [string, string] => [v.replace(/^(?=\d)/, '+'), v])],
         (v) => chain().setLetterSpacing(v || null).run(),
-        () => engine.getAttributes('textStyle').letterSpacing ?? '',
+        () => uniform('text', (attrs) => attrs.letterSpacing, () => engine.getAttributes('textStyle').letterSpacing ?? ''),
       ),
     bulletList: () => button(ICONS.bulletList, t.bulletList, () => chain().toggleBulletList().run(), mark('bulletList')),
     orderedList: () => button(ICONS.orderedList, t.orderedList, () => chain().toggleOrderedList().run(), mark('orderedList')),
@@ -346,7 +372,10 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       t.valign,
       [[t.valignTop, 'top'], [t.valignMiddle, 'middle'], [t.valignBottom, 'bottom']],
       (v) => chain().setCellAttribute('verticalAlign', v).run(),
-      () => engine.getAttributes('tableHeader').verticalAlign ?? engine.getAttributes('tableCell').verticalAlign ?? 'top',
+      () => {
+        const current = () => engine.getAttributes('tableHeader').verticalAlign ?? engine.getAttributes('tableCell').verticalAlign ?? 'top';
+        return engine.state.selection.ranges.length > 1 ? uniform('cell', (attrs) => attrs.verticalAlign ?? 'top', current) : current();
+      },
     ),
   );
   group(tableRow, button(ICONS.tableDelete, t.tableDelete, () => chain().deleteTable().run()));
@@ -359,7 +388,9 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       [[t.defaultSize, ''], ...SIZES.map((size): [string, string] => [String(size), `${size}pt`])],
       (v) => (v ? chain().setFontSize(v).run() : chain().unsetFontSize().run()),
       () => {
-        const size = toPt(engine.getAttributes('textStyle').fontSize);
+        const value = uniform('text', (attrs) => String(toPt(attrs.fontSize)), () => engine.getAttributes('textStyle').fontSize ?? '');
+        if (value === null) return null;
+        const size = toPt(value);
         const known = !size || SIZES.includes(size);
         if (known) other.remove();
         else {
@@ -391,7 +422,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         else chain().unsetFontFamily().run();
       },
       () => {
-        const family: string = engine.getAttributes('textStyle').fontFamily ?? '';
+        const family = uniform('text', (attrs) => attrs.fontFamily, () => engine.getAttributes('textStyle').fontFamily ?? '');
+        if (family === null) return null;
         const known = family && (findFont(fonts, family) ?? findFont(local, family));
         if (!family || known) {
           other.remove();

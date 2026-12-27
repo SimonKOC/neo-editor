@@ -456,8 +456,21 @@ export class NeoEditor {
     this.root.classList.toggle('oe-fullscreen', enabled);
     // 뒤의 페이지가 함께 스크롤되지 않게 한다.
     document.documentElement.classList.toggle('oe-has-fullscreen', enabled);
+    // 읽기 전용에서는 툴바도, 본문의 포커스도 없으므로 문서에서 듣는다. 열린 패널이 닫히기 전에 확인하도록 먼저 받는다.
+    if (enabled) document.addEventListener('keydown', this.leaveFullscreen, true);
+    else document.removeEventListener('keydown', this.leaveFullscreen, true);
     this.toolbar.refresh();
   }
+
+  /** Esc로 전체 화면에서 나온다. 패널처럼 Esc로 닫을 것이 있거나 툴바에 있으면 그쪽이 먼저다. */
+  private readonly leaveFullscreen = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
+    const target = event.target as Element;
+    if (target !== document.body && !this.root.contains(target)) return;
+    if (target.closest('.oe-toolbar') || this.root.classList.contains('oe-painting')) return;
+    if (this.root.querySelector('.oe-panel:not([hidden]), .oe-find:not([hidden]), .oe-selection-bar')) return;
+    this.setFullscreen(false);
+  };
 
   private createCounter(): HTMLElement {
     const counter = document.createElement('div');

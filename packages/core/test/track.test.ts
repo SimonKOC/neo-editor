@@ -149,3 +149,61 @@ describe('변경 추적 중의 바꾸기와 이미지', () => {
     });
   }
 });
+
+describe('추적한 편집은 취소하면 원래대로, 적용하면 추적하지 않은 결과와 같다', () => {
+  const TABLE = '<table><tbody><tr><td colwidth="100"><p>a</p></td><td colwidth="100"><p>b</p></td></tr><tr><td colwidth="100"><p>c</p></td><td colwidth="100"><p>d</p></td></tr></tbody></table><p>뒤</p>';
+  const LIST = '<ul><li><p>하나</p><ul><li><p>안쪽</p></li></ul></li><li><p>둘</p></li></ul><p>끝</p>';
+  const TEXT = '<p>첫 문단</p><h2 style="text-align: center">제목</h2>';
+  const key = (name: string) => (e: EditorCore) => void e.engine.view.someProp('handleKeyDown', (f) => f(e.engine.view, new KeyboardEvent('keydown', { key: name })));
+  type Edit = (editor: EditorCore) => unknown;
+  const at = (pos: number): Edit => (e) => e.engine.commands.setTextSelection(pos);
+  const merge: Edit = (e) => {
+    const cells: number[] = [];
+    e.engine.state.doc.descendants((node, pos) => void (node.type.name === 'tableCell' && cells.push(pos)));
+    e.engine.commands.setCellSelection({ anchorCell: cells[0], headCell: cells[1] });
+    e.engine.commands.mergeCells();
+  };
+  const cases: [string, string, Edit[]][] = [
+    ['행 추가', TABLE, [at(4), (e) => e.engine.commands.addRowAfter()]],
+    ['열 삭제', TABLE, [at(4), (e) => e.engine.commands.deleteColumn()]],
+    ['셀 병합', TABLE, [merge]],
+    ['제목 행', TABLE, [at(4), (e) => e.engine.commands.toggleHeaderRow()]],
+    ['셀 배경', TABLE, [at(4), (e) => e.engine.commands.setCellAttribute('backgroundColor', '#ff0000')]],
+    ['마지막 문단을 목록으로', TEXT, [at(8), (e) => e.engine.commands.toggleBulletList()]],
+    ['목록에서 꺼내기', LIST, [at(3), (e) => e.engine.commands.toggleBulletList()]],
+    ['인용', TEXT, [at(1), (e) => e.engine.commands.toggleBlockquote()]],
+    ['제목을 문단으로', TEXT, [at(8), (e) => e.engine.commands.setParagraph()]],
+    ['구분선', LIST, [at(3), (e) => e.engine.commands.setHorizontalRule()]],
+    ['표 넣기', TEXT, [at(2), (e) => e.insertTable(2, 2)]],
+    ['정렬한 다음 인용', TEXT, [at(1), (e) => e.engine.commands.setTextAlign('center'), (e) => e.engine.commands.toggleBlockquote()]],
+    ['나눈 문단에 이어 쓰기', TEXT, [at(1), key('Enter'), at(8), (e) => e.engine.view.dispatch(e.engine.state.tr.insertText('글'))]],
+  ];
+  it.each(cases)('%s', (_name, html, edits) => {
+    const run = (enabled: boolean) => {
+      const editor = open(html, '가', enabled);
+      for (const edit of edits) edit(editor);
+      return editor;
+    };
+    const original = open(html, '가', false).getHTML();
+    const tracked = run(true);
+    const saved = tracked.getHTML();
+    expect(tracked.getChanges().length).toBeGreaterThan(0);
+    expect(clean(tracked.getHTML({ changes: 'reject' }))).toBe(original);
+    if (!_name.startsWith('나눈')) expect(clean(tracked.getHTML({ changes: 'accept' }))).toBe(run(false).getHTML());
+    // 저장했다가 다시 열어도 같은 기록이 남아 있어야 한다.
+    const again = open(saved, '나', false);
+    expect(again.getHTML()).toBe(saved);
+    expect(again.getChanges().map(({ id, type, text }) => [id, type, text])).toEqual(tracked.getChanges().map(({ id, type, text }) => [id, type, text]));
+    again.rejectChange();
+    expect(clean(again.getHTML())).toBe(original);
+  });
+
+  it('지운 문단의 정렬을 바꿔도 취소하면 원래 정렬로 돌아온다', () => {
+    const editor = open(TABLE);
+    const original = editor.getHTML();
+    editor.engine.commands.setTextSelection(4);
+    editor.engine.commands.deleteTable();
+    editor.engine.chain().selectAll().setTextAlign('center').run();
+    expect(clean(editor.getHTML({ changes: 'reject' }))).toBe(original);
+  });
+});

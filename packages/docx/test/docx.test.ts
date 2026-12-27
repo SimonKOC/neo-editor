@@ -47,6 +47,9 @@ it('가져온 이미지는 주소로 읽고, 실패하면 대체 텍스트를 �
 it('추적 중인 변경은 적용한 상태로 내보내고, Word의 변경 기록도 적용해 읽는다', async () => {
   const file = await bytes(await exportDocx('<p>가<del data-id="&quot;1&quot;">나</del><ins data-id="&quot;1&quot;">다</ins></p>'));
   expect((await importDocx(file)).html).toBe('<p>가다</p>');
+  const rows = await bytes(await exportDocx('<table><tbody><tr data-changes=\'[["del",{"id":"1"}]]\'><td><p>지운 행</p></td></tr><tr data-changes=\'[["ins",{"id":"1"}]]\'><td><p>새 행</p></td></tr></tbody></table>'));
+  expect((await importDocx(rows)).html).toContain('새 행');
+  expect((await importDocx(rows)).html).not.toContain('지운 행');
   const word = docx('<w:p><w:ins><w:r><w:t>추가</w:t></w:r></w:ins><w:del><w:r><w:delText>삭제</w:delText></w:r></w:del></w:p>');
   expect((await importDocx(word)).html).toBe('<p>추가</p>');
 });

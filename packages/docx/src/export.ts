@@ -48,7 +48,8 @@ const halfPoints = (px: number) => Math.max(2, Math.round(px * 1.5));
 /** 편집기의 HTML을 Word 문서로 만든다. 추적 중인 변경은 적용한 상태로 넣는다. */
 export async function exportDocx(html: string, options: ExportOptions = {}): Promise<Blob> {
   const root = new DOMParser().parseFromString(html, 'text/html').body;
-  root.querySelectorAll('del[data-id]').forEach((el) => el.remove());
+  // 지운 행과 셀은 태그로 감쌀 수 없어 속성에 적혀 있다.
+  root.querySelectorAll('del[data-id], [data-changes*=\'["del"\']').forEach((el) => el.remove());
   const writer = new Writer(options);
   const children = await writer.blocks(root, { left: 0, quote: false, width: TEXT_WIDTH, level: -1, run: {} });
   const heading = (px: number) => ({
