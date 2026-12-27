@@ -76,12 +76,17 @@ export const Comment = Mark.create({
       new Plugin({
         props: {
           handleDOMEvents: { copy: remember, cut: remember, dragstart: remember },
-          // 글을 옮길 때는 댓글도 따라가지만, 다른 문서의 댓글이 이 문서에 섞여 들어오지는 않게 한다.
-          transformPastedHTML: (html) => {
+          // 글을 잘라 옮길 때는 댓글도 따라간다. 복사한 글에 같은 댓글이 또 달리거나, 다른 문서의 댓글이 섞여 들어오지는 않게 한다.
+          transformPastedHTML: (html, view) => {
             if (!html.includes('data-comment')) return html;
+            const kept = new Set<string>();
+            each(view.state.doc, ({ id }, _mark, node) => {
+              if (!node.marks.some((mark) => mark.type.name === 'deletion')) kept.add(id); // 추적 중에는 잘라낸 글이 지운 표시로 남아 있다
+            });
             const { body } = new DOMParser().parseFromString(html, 'text/html');
             for (const el of body.querySelectorAll('[data-comment]')) {
-              if (!own.has(parse(el.getAttribute('data-comment'))?.id ?? '-')) el.removeAttribute('data-comment');
+              const id = parse(el.getAttribute('data-comment'))?.id ?? '-';
+              if (!own.has(id) || kept.has(id)) el.removeAttribute('data-comment');
             }
             return body.innerHTML;
           },

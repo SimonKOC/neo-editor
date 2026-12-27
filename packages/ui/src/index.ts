@@ -16,6 +16,7 @@ import { format, MESSAGES, type Language, type Messages } from './i18n';
 import { createResizeHandle, createWidthHandle } from './resize';
 import contentCss from './content.css?inline';
 import css from './style.css?inline';
+import { watchRelease } from './release';
 import { createSelectionBar } from './selection-bar';
 import { isTouch } from './touch';
 import { createToolbar, DEFAULT_SELECTION_TOOLBAR, DEFAULT_TOOLBAR, type ToolbarItem } from './toolbar';
@@ -105,6 +106,7 @@ export class NeoEditor {
   private readonly commentBar: ReturnType<typeof createSelectionBar> | null;
   private readonly findBar: ReturnType<typeof createFindBar>;
   private readonly releaseField: () => void;
+  private readonly stopWatching: () => void;
   private sourceBefore: string | null = null;
   private view: EditorView = 'edit';
   private readonly area = document.createElement('div');
@@ -190,6 +192,7 @@ export class NeoEditor {
       },
     });
     const body = this.core.engine.view.dom;
+    this.stopWatching = watchRelease(body);
     body.setAttribute('role', 'textbox');
     body.setAttribute('aria-multiline', 'true');
     body.setAttribute('aria-label', this.messages.editorArea);
@@ -211,6 +214,7 @@ export class NeoEditor {
         ),
       }, toolbarCollapsible, selectionItems || []);
     } catch (error) {
+      this.stopWatching();
       this.core.destroy();
       throw error;
     }
@@ -544,6 +548,7 @@ export class NeoEditor {
     this.systemDark.removeEventListener('change', this.showTheme);
     this.sizeObserver?.disconnect();
     this.commentBar?.destroy();
+    this.stopWatching();
     this.toolbar.destroy();
     this.findBar.destroy();
     this.core.destroy();

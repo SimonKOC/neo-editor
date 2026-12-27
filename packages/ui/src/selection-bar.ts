@@ -67,7 +67,11 @@ export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar:
     if (!focused && !settled && element.isConnected) return later();
     if (dragging || dismissed || !focused || !engine.isEditable || view.composing || !hasTarget()) return element.remove();
     if (!element.isConnected) root.prepend(element);
-    place();
+    try {
+      place();
+    } catch {
+      later(); // 방금 입력한 글자를 편집기가 아직 읽지 않아 화면과 문서가 다르다
+    }
   };
   // 포커스가 메뉴로 옮겨 가는 중일 수 있고, 편집기가 새 선택을 읽을 시간도 필요하다.
   const later = () => {
@@ -90,7 +94,8 @@ export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar:
     later();
   };
   const onMove = () => {
-    if (element.isConnected) place();
+    // 이미지가 든 행을 지운 직후처럼 선택이 바뀌었지만 아직 메뉴를 빼지 않았을 수 있다.
+    if (element.isConnected) update();
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !element.isConnected || root.querySelector('.oe-panel:not([hidden])')) return;

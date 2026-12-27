@@ -11,7 +11,7 @@ import { Attachment } from './attachment';
 import { Cell, CellCommands, HeaderCell } from './cells';
 import { Caption } from './caption';
 import { Comment } from './comments';
-import { OfficeFormatting } from './formatting';
+import { EnterOverBlocks, OfficeFormatting } from './formatting';
 import { Row } from './row-height';
 import { Search } from './search';
 import { safeCss } from './safe-css';
@@ -29,6 +29,17 @@ declare module '@tiptap/core' {
     };
   }
 }
+
+/** 캡션의 스타일에는 이미지를 따라간 정렬이 적혀 있다. 이것을 사용자가 문단을 정렬한 것으로 읽지 않는다. */
+const BlockAlign = TextAlign.extend({
+  addGlobalAttributes() {
+    return (this.parent?.() ?? []).map((group) => {
+      const { textAlign } = group.attributes;
+      const parseHTML = (el: HTMLElement) => (el.dataset.caption && el.dataset.caption === el.style.textAlign ? null : textAlign!.parseHTML!(el));
+      return { ...group, attributes: { ...group.attributes, textAlign: { ...textAlign, parseHTML } } };
+    });
+  },
+});
 
 /** 줄간격은 글자가 아니라 문단에 적용한다. */
 const BlockLineHeight = Extension.create({
@@ -175,10 +186,11 @@ export function createExtensions({ placeholder = '', captionPlaceholder = '', au
     Subscript,
     TextStyleKit.configure({ lineHeight: false }),
     Caption, // 캡션을 직접 정렬한 값이 이기도록 TextAlign보다 앞에 둔다
-    TextAlign.configure({ types: ['paragraph', 'heading'] }),
+    BlockAlign.configure({ types: ['paragraph', 'heading'] }),
     BlockLineHeight,
     LetterSpacing,
     OfficeFormatting,
+    EnterOverBlocks,
     Placeholder.configure({ placeholder: ({ node }) => (node.attrs.caption ? captionPlaceholder : placeholder) }),
     Table.configure({ resizable: true, cellMinWidth: 32, HTMLAttributes: { style: 'border-collapse: collapse' } }),
     Row,

@@ -3,7 +3,7 @@ import { TableCell, TableHeader } from '@tiptap/extension-table';
 import { closeHistory } from '@tiptap/pm/history';
 import type { Node } from '@tiptap/pm/model';
 import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
-import { addColumn, CellSelection, isInTable, rowIsHeader, selectedRect, TableMap, tableNodeTypes, type TableRect } from '@tiptap/pm/tables';
+import { addColumn, cellAround, CellSelection, isInTable, rowIsHeader, selectedRect, splitCell, TableMap, tableNodeTypes, type TableRect } from '@tiptap/pm/tables';
 import { safeCss } from './safe-css';
 import { isSuggestChangesEnabled } from './track';
 
@@ -373,6 +373,17 @@ export const CellCommands = Extension.create({
     return {
       toggleBulletList: listCommand('bulletList'),
       toggleOrderedList: listCommand('orderedList'),
+      // 셀에서 시작해 셀 밖까지 선택하면 엔진이 서로 다른 두 셀을 섞어 나누므로, 시작한 셀만 나눈다.
+      splitCell:
+        () =>
+        ({ state, tr, dispatch }) => {
+          const { $from, $to } = tr.selection;
+          if (!(tr.selection instanceof CellSelection) && cellAround($from)?.pos !== cellAround($to)?.pos) {
+            tr.setSelection(TextSelection.near($from));
+            void state.tr; // 엔진에 넘기는 상태의 선택이 새로 고쳐진다
+          }
+          return splitCell(state, dispatch);
+        },
       addRowBefore: insertCommand('row', 'before'),
       addRowAfter: insertCommand('row', 'after'),
       addColumnBefore: insertCommand('column', 'before'),

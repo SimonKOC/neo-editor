@@ -66,3 +66,27 @@ it('첨부 파일이 든 글자에 링크를 걸어도 링크가 겹치지 않�
   expect(html.match(/<a /g)).toHaveLength(3);
   expect(html).toContain('data-attachment="1536"');
 });
+
+it('첨부 파일에 댓글이나 변경 기록이 겹쳐 있어도 둘레의 링크가 풀리지 않는다', () => {
+  const editor = open(`<p>앞${FILE}뒤</p>`, { trackChanges: { author: '가', enabled: true } });
+  editor.engine.commands.selectAll();
+  editor.addComment('메모');
+  editor.engine.commands.setLink({ href: 'https://example.com' });
+  const html = editor.getHTML({ changes: 'accept', comments: 'remove' });
+  expect(html.match(/<a [^>]*example\.com[^>]*>[^<]*/g)!.map((a) => a.split('>')[1])).toEqual(['앞', '뒤']);
+  expect(html).toContain('data-attachment="1536"');
+  const box = document.createElement('div');
+  box.innerHTML = editor.getHTML();
+  expect(box.querySelector('a a')).toBeNull();
+  expect(box.textContent!.match(/보고서/g)).toHaveLength(box.querySelectorAll('[data-attachment]').length);
+});
+
+it('이미지와 파일을 함께 놓으면, 이미지를 올리는 동안 커서를 옮겨도 파일은 놓은 자리에 들어간다', async () => {
+  const editor = open('<p>앞</p><p>뒤</p>', { uploadImage: () => new Promise(() => {}), uploadFile: async () => ({ url: '/files/a' }) });
+  editor.engine.commands.setTextSelection(2);
+  const files = [new File(['a'], 'a.png', { type: 'image/png' }), file('a.zip')];
+  const event = Object.assign(new Event('paste', { cancelable: true }), { clipboardData: { files, getData: () => '' } });
+  editor.engine.view.someProp('handlePaste', (handle: any) => handle(editor.engine.view, event));
+  editor.engine.commands.setTextSelection(5);
+  await vi.waitFor(() => expect(editor.getText()).toBe('앞a.zip \n뒤'));
+});

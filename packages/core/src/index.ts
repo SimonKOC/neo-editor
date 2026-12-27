@@ -3,7 +3,7 @@ import { splitLinks } from './attachment';
 import { addComment, changeComment, commentsAt, listComments, type CommentThread } from './comments';
 import { applyFormat, copyFormat, type CopiedFormat } from './copy-format';
 import { Editor, type Extensions } from '@tiptap/core';
-import { DOMParser as SchemaParser, DOMSerializer, Fragment, Slice } from '@tiptap/pm/model';
+import { DOMParser as SchemaParser, DOMSerializer, Fragment, Slice, type Node } from '@tiptap/pm/model';
 import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { Transform } from '@tiptap/pm/transform';
 import { createExtensions } from './extensions';
@@ -164,9 +164,9 @@ export class EditorCore {
    */
   getHTML(options: GetHTMLOptions = {}): string {
     const { changes = 'keep', comments = 'keep' } = options;
-    if (this.isEmpty()) return '';
     const { schema, state } = this.engine;
     let doc = changes === 'keep' ? state.doc : resolveDoc(state.doc, changes);
+    if (isEmptyDoc(doc)) return '';
     if (comments === 'remove') doc = new Transform(doc).removeMark(0, doc.content.size, schema.marks.comment).doc;
     const box = document.implementation.createHTMLDocument('').createElement('div');
     DOMSerializer.fromSchema(schema).serializeFragment(doc.content, { document: box.ownerDocument }, box);
@@ -202,9 +202,7 @@ export class EditorCore {
   }
 
   isEmpty(): boolean {
-    const { doc } = this.engine.state;
-    const only = doc.firstChild;
-    return doc.childCount === 1 && only?.type.name === 'paragraph' && only.childCount === 0;
+    return isEmptyDoc(this.engine.state.doc);
   }
 
   isTracking(): boolean {
@@ -657,12 +655,16 @@ export class EditorCore {
     const isImage = (file: File) => !this.canAttachFiles() || IMAGE_TYPES.includes(file.type);
     const images = files.filter(isImage);
     const others = files.filter((file) => !isImage(file));
-    void (async () => {
-      if (images.length) await this.insertImages(images);
-      await this.insertFiles(others);
-    })();
+    // 이미지를 올리는 동안 커서를 옮겨도 놓은 자리에 들어가도록 함께 시작한다.
+    if (images.length) void this.insertImages(images);
+    void this.insertFiles(others);
     return true;
   }
+}
+
+function isEmptyDoc(doc: Node): boolean {
+  const only = doc.firstChild;
+  return doc.childCount === 1 && only?.type.name === 'paragraph' && only.childCount === 0;
 }
 
 function prepare(html: string): string {

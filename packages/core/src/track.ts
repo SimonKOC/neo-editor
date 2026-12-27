@@ -8,10 +8,10 @@ import {
   transformToSuggestionTransaction,
 } from '@handlewithcare/prosemirror-suggest-changes';
 import { Extension, Mark, resolveExtensions, type AnyExtension } from '@tiptap/core';
-import { Fragment, type Mark as PMMark, type MarkType, type Node, type Schema } from '@tiptap/pm/model';
+import { Fragment, Mark as PMMark, type MarkType, type Node, type Schema } from '@tiptap/pm/model';
 import { Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { TableMap } from '@tiptap/pm/tables';
-import { AttrStep, ReplaceAroundStep, ReplaceStep, Transform, type Step } from '@tiptap/pm/transform';
+import { AddMarkStep, AttrStep, RemoveMarkStep, ReplaceAroundStep, ReplaceStep, Transform, type Step } from '@tiptap/pm/transform';
 
 export interface TrackedChange {
   id: string;
@@ -158,6 +158,8 @@ function isMarkupStep(step: Step, doc: Node): boolean {
   return !!node?.isBlock && doc.nodeAt(step.from)?.type === node.type;
 }
 
+const isMarkStep = (step: Step) => step instanceof AddMarkStep || step instanceof RemoveMarkStep;
+
 /** 한 문단 안에 글자만 넣는 단계. 입력할 때마다 문서 전체를 확인하지 않도록 구분한다. */
 const isTyping = (step: Step) => step instanceof ReplaceStep && step.from === step.to && step.slice.openStart === 0 && !!step.slice.content.firstChild?.isInline;
 
@@ -168,25 +170,69 @@ const isTyping = (step: Step) => step instanceof ReplaceStep && step.from === st
 function record(tr: Transaction, state: EditorState, author: string, composing: boolean): Transaction {
   const id = createChangeId(author);
   if (tr.steps.every((step, i) => isMarkupStep(step, tr.docs[i]))) return recordMarkup(tr, id);
+  const marked = tr.steps.filter(isMarkStep).length;
+  if (marked && tr.steps.every((step, i) => isMarkStep(step) || isMarkupStep(step, tr.docs[i]))) return recordMarks(tr, state, id);
   // 표 등으로 끝나면 엔진이 나중에 빈 문단을 붙인다. 취소할 때 함께 사라지도록 미리 넣어 기록한다.
   if (!ENDINGS.includes(tr.doc.lastChild?.type.name ?? '')) tr.insert(tr.doc.content.size, state.schema.nodes.paragraph.create());
   if (tr.steps.some((step, i) => step instanceof ReplaceAroundStep && !isMarkupStep(step, tr.docs[i]))) return recordBlocks(tr, state, id);
+  // 라이브러리는 서식 단계마다 글을 새로 넣어, 단계가 많으면 글이 끝없이 불어나 화면이 멈춘다.
+  if (marked > 2) return recordBlocks(tr, state, id);
   try {
     const tracked = transformToSuggestionTransaction(tr, state, () => createChangeId(author));
     separateAuthors(tracked, state.doc, id);
     if (composing || tr.steps.every(isTyping)) return tracked;
-    const exact =
-      !hasBrokenTable(tracked.doc) &&
-      resolveDoc(tracked.doc, 'reject').eq(resolveDoc(state.doc, 'reject')) && resolveDoc(tracked.doc, 'accept').eq(resolveDoc(tr.doc, 'accept'));
-    if (exact) return tracked;
+    if (!hasBrokenTable(tracked.doc) && isExact(tracked.doc, state.doc, tr.doc)) return tracked;
   } catch {
     // 라이브러리가 처리하지 못하는 편집이다
   }
   return recordBlocks(tr, state, id);
 }
 
+/** 모두 취소하면 before가, 모두 적용하면 after가 나오는지 */
+const isExact = (tracked: Node, before: Node, after: Node) =>
+  resolveDoc(tracked, 'reject').eq(resolveDoc(before, 'reject')) && resolveDoc(tracked, 'accept').eq(resolveDoc(after, 'accept'));
+
+/** 글자 서식이 바뀐 곳은 처음 모습을 지운 것으로, 바뀐 모습을 넣은 것으로 나란히 둔다. */
+function recordMarks(tr: Transaction, state: EditorState, id: string): Transaction {
+  const { insertion, deletion } = state.schema.marks;
+  const work = new Transform(state.doc);
+  for (const step of tr.steps) work.step(step);
+  recordMarkup(work, id);
+
+  const changes: { from: number; to: number; old: Node[] }[] = [];
+  work.doc.descendants((node, pos) => {
+    if (hasMark(node, 'insertion')) return false; // 새로 넣은 글은 그대로 바꾸면 된다
+    if (!node.isInline) return true;
+    const end = pos + node.nodeSize;
+    state.doc.nodesBetween(pos, end, (before, at) => {
+      if (!before.isInline || PMMark.sameSet(before.marks, node.marks)) return;
+      const [from, to] = [Math.max(pos, at), Math.min(end, at + before.nodeSize)];
+      const old = before.isText ? before.cut(from - at, to - at) : before;
+      const last = changes.at(-1);
+      if (last?.to === from && !hasMark(last.old[0], 'deletion') && !hasMark(old, 'deletion')) {
+        last.to = to;
+        last.old.push(old);
+      } else changes.push({ from, to, old: [old] });
+    });
+    return false;
+  });
+  for (const { from, to, old } of changes.reverse()) {
+    if (hasMark(old[0], 'deletion')) {
+      work.replaceWith(from, to, old); // 지운 글은 취소하면 그대로 돌아와야 하므로 바꾸지 않는다
+      continue;
+    }
+    work.addMark(from, to, insertion.create({ id }));
+    work.insert(from, old.map((node) => node.mark(deletion.create({ id }).addToSet(node.marks))));
+  }
+  // 코드처럼 다른 표시를 함께 둘 수 없는 서식이 있다.
+  if (!isExact(work.doc, state.doc, tr.doc)) return recordBlocks(tr, state, id);
+  const { storedMarks, storedMarksSet } = tr;
+  for (const step of work.steps.slice(tr.steps.length)) tr.step(step);
+  return storedMarksSet ? tr.setStoredMarks(storedMarks) : tr;
+}
+
 /** 제목, 정렬, 셀 배경처럼 종류나 속성이 바뀐 블록에 처음 값을 적어 둔다. */
-function recordMarkup(tr: Transaction, id: string): Transaction {
+function recordMarkup<T extends Transform>(tr: T, id: string): T {
   const { before } = tr;
   const type = tr.doc.type.schema.marks.modification;
   let deletedTo = 0;
@@ -404,10 +450,14 @@ export function resolveChanges(tr: Transform, mode: 'accept' | 'reject', id?: st
   walk((node, at) => {
     const mods = node.marks.filter((mark) => mark.type === modification && (id === undefined || String(mark.attrs.id) === id));
     if (!mods.length) return;
+    const $at = tr.doc.resolve(at);
+    // 곧 함께 지울 블록은 되돌릴 필요가 없다. 목록으로 바꾼 제목처럼 그 자리에서는 되돌릴 수 없는 것도 있다.
+    for (let depth = $at.depth; depth > 0; depth--) if (find($at.node(depth), drop)) return;
     const first = originalMarkup(node, mods);
     const type = tr.doc.type.schema.nodes[first.type];
+    const fits = !!type && $at.parent.canReplaceWith($at.index(), $at.index() + 1, type);
     const marks = node.marks.filter((mark) => !mods.includes(mark));
-    if (mode === 'reject' && type?.isBlock && type.isLeaf === node.isLeaf && type.validContent(node.content)) tr.setNodeMarkup(at, type, first.attrs, marks);
+    if (mode === 'reject' && fits && type.isBlock && type.isLeaf === node.isLeaf && type.validContent(node.content)) tr.setNodeMarkup(at, type, first.attrs, marks);
     else for (const mod of mods) tr.removeNodeMark(at, mod);
   });
 

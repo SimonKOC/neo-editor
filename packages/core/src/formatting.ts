@@ -1,4 +1,5 @@
 import { Extension } from '@tiptap/core';
+import { TextSelection } from '@tiptap/pm/state';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -11,6 +12,25 @@ declare module '@tiptap/core' {
     };
   }
 }
+
+/** 제목부터 목록이나 인용까지 걸쳐 선택하고 Enter를 누르면 엔진이 오류를 낸다. 먼저 지우고, 남은 자리에서 줄을 나눈다. */
+export const EnterOverBlocks = Extension.create({
+  name: 'enterOverBlocks',
+  priority: 1000,
+  addKeyboardShortcuts() {
+    return {
+      Enter: ({ editor }) => {
+        const { selection } = editor.state;
+        if (!(selection instanceof TextSelection) || selection.$from.sameParent(selection.$to)) return false;
+        return editor
+          .chain()
+          .deleteSelection()
+          .command(({ commands }) => commands.first([() => commands.splitListItem('listItem'), () => commands.splitBlock()]))
+          .run();
+      },
+    };
+  },
+});
 
 const STEP = 32;
 const MAX_LEVEL = 10;

@@ -61,3 +61,44 @@ test('전체 화면은 Esc로 끝나고, 읽기 전용이 되어도 나올 수 �
   await page.keyboard.press('Escape');
   await expect(root).not.toHaveClass(/oe-fullscreen/);
 });
+
+test('표에서 끌다가 비활성 버튼 위에서 놓아도 셀 선택이 끝나고, 이어서 입력된다', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => (window as any).editor.setHTML('<table><tbody><tr><td><p>가나다라</p></td><td><p>나</p></td></tr></tbody></table><p>끝</p>'));
+  const redo = page.locator('.oe-toolbar').getByRole('button', { name: /다시 실행/ });
+  await expect(redo).toBeDisabled();
+  const [cell, button] = [(await page.locator('.oe-content td').first().boundingBox())!, (await redo.boundingBox())!];
+  await page.mouse.move(cell.x + 30, cell.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2, { steps: 4 });
+  await page.mouse.up();
+  const selection = () => page.evaluate(() => JSON.stringify((window as any).editor.core.engine.state.selection));
+  const before = await selection();
+  // 버튼을 놓은 뒤이므로 표 위로 지나가도 선택이 바뀌지 않는다.
+  const last = (await page.locator('.oe-content td').last().boundingBox())!;
+  await page.mouse.move(last.x + 30, last.y + 15, { steps: 3 });
+  expect(await selection()).toBe(before);
+  await page.locator('.oe-content td').last().click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('XY');
+  await expect(page.locator('.oe-content td').last()).toHaveText('나XY');
+});
+
+test('이미지 메뉴가 떠 있을 때 그 행을 지우고 스크롤해도 오류가 없다', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/');
+  await page.evaluate(() => {
+    const image = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"/>')}`;
+    (window as any).editor.setHTML(`<table><tbody><tr><td><img src="${image}" width="80" height="40"></td></tr><tr><td><p>둘째</p></td></tr></tbody></table><p>끝</p>`);
+  });
+  await page.locator('.oe-content img').click();
+  await expect(page.getByRole('group', { name: '이미지 크기' })).toBeVisible();
+  await page.evaluate(() => {
+    const { engine } = (window as any).editor.core;
+    engine.commands.deleteRow();
+    document.dispatchEvent(new Event('scroll'));
+  });
+  await expect(page.getByRole('group', { name: '이미지 크기' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

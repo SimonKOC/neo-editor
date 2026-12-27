@@ -50,14 +50,17 @@ export const Attachment = Node.create({
 export function splitLinks(root: ParentNode): void {
   for (const file of root.querySelectorAll('a a[data-attachment]')) {
     const outer = file.parentElement!.closest('a')!;
-    if (file.parentElement !== outer) {
-      outer.replaceWith(...outer.childNodes); // 사이에 다른 서식이 끼어 있으면 링크를 푼다
-      continue;
+    // 댓글이나 변경 기록이 사이에 끼어 있으면 그것도 함께 나눈다.
+    for (let part: Element = file, done = false; !done; ) {
+      const parent = part.parentElement!;
+      done = parent === outer;
+      const [before, middle] = [parent.cloneNode() as Element, parent.cloneNode() as Element];
+      while (parent.firstChild !== part) before.append(parent.firstChild!);
+      if (before.hasChildNodes()) parent.before(before);
+      parent.before(done ? part : middle);
+      if (!done) middle.append(part);
+      if (!parent.hasChildNodes()) parent.remove();
+      part = middle;
     }
-    const before = outer.cloneNode() as Element;
-    while (outer.firstChild !== file) before.append(outer.firstChild!);
-    if (before.hasChildNodes()) outer.before(before);
-    outer.before(file);
-    if (!outer.hasChildNodes()) outer.remove();
   }
 }

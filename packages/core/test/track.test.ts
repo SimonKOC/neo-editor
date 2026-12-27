@@ -211,3 +211,106 @@ describe('추적한 편집은 취소하면 원래대로, 적용하면 추적하�
     expect(clean(editor.getHTML({ changes: 'reject' }))).toBe(original);
   });
 });
+
+describe('변경 추적과 저장', () => {
+  it('모두 지운 글을 적용하면 빈 문서다', () => {
+    const editor = open('<p>가나</p><p>다라</p>');
+    editor.engine.chain().selectAll().deleteSelection().run();
+    expect(editor.getHTML({ changes: 'accept' })).toBe('');
+    expect(clean(editor.getHTML({ changes: 'reject' }))).toBe('<p>가나</p><p>다라</p>');
+    const added = open('');
+    added.engine.commands.insertContent('새 글');
+    expect(added.getHTML({ changes: 'reject' })).toBe('');
+  });
+
+  it('이미지를 따라간 캡션의 정렬은 저장한 뒤에 취소해도 돌아온다', () => {
+    const content = '<img src="/a.png" width="100" height="50" data-align="center"><p data-caption="center">캡션</p><p>끝</p>';
+    const editor = open(content);
+    const original = editor.getHTML();
+    editor.engine.commands.setNodeSelection(0);
+    editor.engine.commands.setImageAlign('left');
+    expect(open(editor.getHTML()).getHTML({ changes: 'reject' })).toBe(original);
+    // 사용자가 캡션을 따로 정렬한 것은 유지한다
+    const own = open('<p data-caption="center" style="text-align: right">캡션</p>', '가', false).getHTML();
+    expect(own).toMatch(/text-align: right;?"/);
+    expect(open(own, '가', false).getHTML()).toBe(own);
+  });
+
+  it('셀에서 시작해 표 밖까지 선택하고 셀을 나누면 시작한 셀만 나눈다', () => {
+    const table = '<p>앞</p><table><tbody><tr><td colspan="2"><p>병합</p></td><td><p>나</p></td></tr><tr><td><p>1</p></td><td><p>2</p></td><td><p>3</p></td></tr></tbody></table><p>뒤</p>';
+    for (const enabled of [false, true]) {
+      const editor = open(table, '가', enabled);
+      const original = editor.getHTML();
+      const { size } = editor.engine.state.doc.content;
+      editor.engine.commands.setTextSelection({ from: 7, to: size - 1 });
+      expect(editor.engine.commands.splitCell()).toBe(true);
+      const box = document.createElement('div');
+      box.innerHTML = editor.getHTML({ changes: 'accept' });
+      expect([...box.querySelectorAll('tr')].map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([['병합', '', '나'], ['1', '2', '3']]);
+      if (enabled) expect(clean(editor.getHTML({ changes: 'reject' }))).toBe(original);
+    }
+  });
+});
+
+it('제목을 문단으로, 다시 목록으로 바꿔도 모두 취소할 수 있다', () => {
+  const content = '<h2>제목</h2><p>끝</p>';
+  const editor = open(content);
+  editor.engine.commands.setTextSelection(2);
+  editor.engine.commands.toggleHeading({ level: 2 });
+  editor.engine.commands.toggleBulletList();
+  expect(editor.getHTML({ changes: 'accept' })).toBe('<ul><li><p>제목</p></li></ul><p>끝</p>');
+  expect(clean(editor.getHTML({ changes: 'reject' }))).toBe(content);
+  editor.rejectChange();
+  expect(clean(editor.getHTML())).toBe(content);
+});
+
+describe('변경 추적 중의 글자 서식', () => {
+  it('여러 문단의 서식을 거듭 바꿔도 글이 불어나지 않는다', () => {
+    const content = Array.from({ length: 12 }, (_, i) => `<p>문단${i} <strong>굵게</strong> 끝</p>`).join('');
+    const editor = open(content);
+    const plain = open(content, '가', false);
+    for (const target of [editor, plain]) {
+      target.engine.chain().selectAll().setLetterSpacing('2px').run();
+      target.engine.chain().selectAll().setFontSize('20px').run();
+      target.engine.chain().selectAll().toggleItalic().run();
+    }
+    expect(editor.engine.state.doc.textContent.length).toBe(plain.engine.state.doc.textContent.length * 2);
+    expect(editor.getHTML({ changes: 'accept' })).toBe(plain.getHTML());
+    expect(editor.getHTML({ changes: 'reject' })).toBe(content);
+  });
+
+  it('지운 글과 새로 쓴 글이 섞여 있어도 각각의 기록을 지킨다', () => {
+    const first = open('<p>가나다라</p><p>마바</p>', '가');
+    first.engine.commands.deleteRange({ from: 1, to: 2 });
+    first.engine.commands.insertContentAt(4, 'NEW');
+    const second = open(first.getHTML(), '나');
+    second.engine.chain().selectAll().toggleBold().run();
+    expect(summary(second)).toEqual(['가 delete 가', '나 format 나다라마바', '가 insert NEW']);
+    expect(clean(second.getHTML({ changes: 'reject' }))).toBe('<p>가나다라</p><p>마바</p>');
+    expect(clean(second.getHTML({ changes: 'accept' }))).toBe('<p><strong>나다NEW라</strong></p><p><strong>마바</strong></p>');
+    expect(open(second.getHTML()).getHTML()).toBe(second.getHTML());
+  });
+});
+
+it('여러 블록에 걸쳐 선택하고 Enter를 누르면 지우고 줄을 나눈다', () => {
+  const press = (editor: EditorCore) => {
+    const event = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    return editor.engine.view.someProp('handleKeyDown', (handle: any) => handle(editor.engine.view, event));
+  };
+  for (const enabled of [false, true]) {
+    for (const [content, to, expected] of [
+      ['<h2>제목</h2><blockquote><p>인용</p></blockquote><p>끝</p>', 6, '인용끝'],
+      ['<h2>제목</h2><ul><li><p>하나</p></li><li><p>둘</p></li></ul><p>끝</p>', 7, '하나둘끝'],
+      ['<p>가나</p><p>다라</p>', 5, '다라'],
+    ] as const) {
+      const editor = open(content, '가', enabled);
+      editor.engine.commands.setTextSelection({ from: 1, to });
+      expect(press(editor)).toBe(true);
+      const box = document.createElement('div');
+      box.innerHTML = clean(editor.getHTML({ changes: 'accept' }));
+      expect(box.textContent).toBe(expected);
+      expect(box.querySelector('p, h2')!.textContent).toBe('');
+      if (enabled) expect(clean(editor.getHTML({ changes: 'reject' }))).toBe(content);
+    }
+  }
+});

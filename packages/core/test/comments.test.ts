@@ -72,3 +72,19 @@ it('잘못된 값은 댓글로 읽지 않는다', () => {
   editor.engine.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '글', marks: [{ type: 'comment', attrs: { thread: { id: 'a', items: [null, { author: {}, at: 'x', text: 5 }] } } }] }] }] });
   expect(summary(editor)).toEqual([['글', false, [':', '[object Object]:5']]]);
 });
+
+it('복사해 붙인 글에는 같은 댓글이 또 달리지 않고, 잘라내 옮기면 따라간다', () => {
+  for (const enabled of [false, true]) {
+    const editor = open('<p>가나다</p><p>끝</p>', { trackChanges: { enabled } });
+    const { view } = editor.engine;
+    const paste = (html: string) => view.someProp('transformPastedHTML', (f: any) => void (html = f(html, view))) ?? html;
+    select(editor, 1, 3);
+    editor.addComment('메모');
+    const copied = editor.getHTML().split('</p>')[0];
+    view.dom.dispatchEvent(new Event('copy'));
+    expect(paste(copied)).not.toContain('data-comment');
+    view.dom.dispatchEvent(new Event('cut'));
+    editor.engine.commands.deleteSelection();
+    expect(paste(copied)).toContain('data-comment');
+  }
+});
