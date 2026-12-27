@@ -794,12 +794,12 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     const panel = document.createElement('div');
     panel.className = 'oe-panel';
     panel.hidden = true;
-    /** 좁은 화면에서는 툴바 바로 아래에, 화면 안에 들어오게 놓는다. */
+    /** 좁은 화면에서는 버튼 바로 아래에, 화면 안에 들어오게 놓는다. */
     const placeCompact = () => {
       if (panel.hidden || !wrap.closest('.oe-compact')) return;
       const screen = window.visualViewport;
       const [screenTop, height] = [screen?.offsetTop ?? 0, screen?.height ?? innerHeight];
-      const bar = wrap.closest('.oe-bar')!.getBoundingClientRect();
+      const bar = wrap.getBoundingClientRect();
       const below = screenTop + height - bar.bottom - 12;
       const above = bar.top - screenTop - 12;
       const room = Math.min(440, Math.max(below, above, 120));
@@ -807,7 +807,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       // 페이지에 transform을 준 요소가 있으면 화면이 아니라 그 요소가 기준이 된다.
       const box = panel.getBoundingClientRect();
       const top = below >= Math.min(box.height, above) ? bar.bottom + 4 : bar.top - box.height - 4;
-      const left = Math.max(8, Math.min(wrap.getBoundingClientRect().left, innerWidth - box.width - 8));
+      const left = Math.max(8, Math.min(bar.left, innerWidth - box.width - 8));
       Object.assign(panel.style, { top: `${top - box.top}px`, left: `${left - box.left}px` });
     };
     const onScroll = (event: Event) => {

@@ -10,15 +10,21 @@ const create = (page: Page, options: Record<string, unknown>, data: Record<strin
     const host = document.querySelector<HTMLElement>('#editor')!;
     for (const name of Object.keys(host.dataset)) delete host.dataset[name];
     Object.assign(host.dataset, attributes);
-    host.style.cssText = 'width: 800px; margin: 0';
+    host.style.cssText = 'width: 800px; margin: 0; --oe-left: 0px';
     w.editor = Editor.create(host, value);
   }, [options, data] as const);
 const call = (page: Page, name: string, ...args: unknown[]) => page.evaluate(([n, a]) => (window as any).editor[n as string](...(a as [])), [name, args]);
 const width = (page: Page): Promise<number> => call(page, 'getWidth');
 const handle = (page: Page) => page.getByRole('separator', { name: /^너비 조절/ });
 const shot = async (page: Page, name: string) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }));
-async function drag(page: Page, dx: number) {
-  const box = (await handle(page).boundingBox())!;
+const leftHandle = (page: Page) => page.getByRole('separator', { name: /^왼쪽으로 너비 조절/ });
+/** 편집기의 왼쪽 끝과 오른쪽 끝 */
+const ends = (page: Page) => page.locator('.oe-root').evaluate((el) => {
+  const { left, right } = el.getBoundingClientRect();
+  return [Math.round(left), Math.round(right)];
+});
+async function drag(page: Page, dx: number, grip = handle(page)) {
+  const box = (await grip.boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -61,6 +67,33 @@ test('오른쪽 끝을 끌어 너비를 바꾸고, 두 번 누르면 처음으�
   expect(violations).toEqual([]);
 });
 
+test('왼쪽 끝을 끌면 오른쪽 끝은 그대로 있고 왼쪽으로 넓어진다', async ({ page }) => {
+  expect(await ends(page)).toEqual([140, 1140]); // 데모는 가운데에서 시작한다
+  await drag(page, -80, leftHandle(page));
+  expect(await ends(page)).toEqual([60, 1140]);
+  await shot(page, 'width-left');
+  await drag(page, -300, leftHandle(page));
+  expect(await ends(page)).toEqual([20, 1140]); // 놓인 자리까지만
+  await drag(page, 500, leftHandle(page));
+  expect(await ends(page)).toEqual([520, 1140]);
+  // 오른쪽을 끌어도 왼쪽 끝은 그대로다.
+  await drag(page, 500);
+  expect(await ends(page)).toEqual([520, 1260]);
+  await leftHandle(page).press('ArrowLeft');
+  expect(await ends(page)).toEqual([500, 1260]);
+  await drag(page, 700, leftHandle(page));
+  expect(await ends(page)).toEqual([980, 1260]);
+  // 창이 좁아져도 화면 밖으로 나가지 않는다.
+  await page.setViewportSize({ width: 700, height: 900 });
+  expect(await ends(page)).toEqual([400, 680]);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await leftHandle(page).dblclick();
+  expect(await ends(page)).toEqual([140, 1140]);
+  await create(page, { width: 500, minWidth: 400, maxWidth: 600 });
+  await drag(page, 250, leftHandle(page));
+  expect(await ends(page)).toEqual([240, 640]);
+});
+
 test('최소와 최대 너비를 지키고, 놓인 자리보다 넓어지지 않는다', async ({ page }) => {
   await create(page, {});
   expect(await width(page)).toBe(800);
@@ -100,11 +133,11 @@ test('전체 화면은 너비 제한을 받지 않는다', async ({ page }) => {
 test('손잡이를 한쪽만 두거나 모두 끈다', async ({ page }) => {
   const names = () => page.getByRole('separator').evaluateAll((all) => all.map((el) => el.getAttribute('aria-label')!.slice(0, 2)));
   await create(page, {});
-  expect(await names()).toEqual(['높이', '너비']);
+  expect(await names()).toEqual(['왼쪽', '높이', '너비']);
   await create(page, { resizable: 'height' });
   expect(await names()).toEqual(['높이']);
   await create(page, { resizable: 'width', width: 500, characterCount: true });
-  expect(await names()).toEqual(['너비']);
+  expect(await names()).toEqual(['왼쪽', '너비']);
   await drag(page, 50);
   expect(await width(page)).toBe(550);
   const [grip, root] = [(await handle(page).boundingBox())!, (await page.locator('.oe-root').boundingBox())!];

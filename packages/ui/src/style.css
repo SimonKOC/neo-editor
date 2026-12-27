@@ -24,7 +24,9 @@
   --oe-hover: rgb(27 31 39 / 7%);
   --oe-danger: #c63d3d;
   --oe-float: 0 0 0 1px rgb(27 31 39 / 7%), 0 2px 6px rgb(27 31 39 / 7%), 0 14px 36px -6px rgb(27 31 39 / 20%);
-  position: relative; box-sizing: border-box; width: var(--oe-width, auto); min-width: var(--oe-min-width, auto); max-width: var(--oe-max-width, 100%); border: 1px solid var(--oe-sep); border-radius: 12px; background: var(--oe-surface); box-shadow: 0 1px 2px rgb(27 31 39 / 4%), 0 10px 30px -14px rgb(27 31 39 / 16%); color: var(--oe-ink); font: 13px/1.4 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  /* 창이 좁아지면 왼쪽 여백부터 줄인다. %는 놓인 자리의 너비다 */
+  --oe-offset: min(var(--oe-left, 0px), max(0px, 100% - var(--oe-width, 100%)));
+  position: relative; box-sizing: border-box; width: var(--oe-width, auto); min-width: var(--oe-min-width, auto); max-width: min(var(--oe-max-width, 100%), 100% - var(--oe-offset)); margin-left: var(--oe-offset); border: 1px solid var(--oe-sep); border-radius: 12px; background: var(--oe-surface); box-shadow: 0 1px 2px rgb(27 31 39 / 4%), 0 10px 30px -14px rgb(27 31 39 / 16%); color: var(--oe-ink); font: 13px/1.4 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
 }
 .oe-root *, .oe-root *::before { box-sizing: border-box; }
 .oe-toolbar { position: sticky; top: 0; z-index: 10; background: var(--oe-bar); border-bottom: 1px solid var(--oe-line); border-radius: 11px 11px 0 0; }
@@ -150,9 +152,11 @@
 .oe-resize { flex: 1; align-self: stretch; display: flex; align-items: center; justify-content: center; min-width: 32px; min-height: 12px; cursor: ns-resize; touch-action: none; }
 .oe-resize::before { content: ''; width: 32px; height: 3px; border-radius: 2px; background: var(--oe-grip); transition: background-color 0.12s; }
 .oe-resize-x { flex: none; min-width: 0; width: 18px; margin-left: auto; cursor: ew-resize; }
+.oe-resize-left { margin-left: 0; }
+.oe-resize-left + .oe-tabs { margin-left: 0; }
 .oe-resize-x::before { width: 3px; height: calc(100% - 4px); max-height: 16px; }
 .oe-resize-y ~ .oe-resize-x, .oe-saved ~ .oe-resize-x, .oe-count ~ .oe-resize-x { margin-left: 0; }
-.oe-resize:hover::before, .oe-resizing-y .oe-resize-y::before, .oe-resizing-x .oe-resize-x::before { background: var(--oe-a); }
+.oe-resize:hover::before, .oe-resizing-y .oe-resize-y::before, .oe-resizing-x .oe-resize-x:not(.oe-resize-left)::before, .oe-resizing-left .oe-resize-left::before { background: var(--oe-a); }
 .oe-resize:focus-visible { outline: 2px solid var(--oe-a); outline-offset: -2px; }
 .oe-resizing, .oe-tabs, .oe-resize { user-select: none; }
 .oe-resizing .oe-preview { pointer-events: none; }
@@ -243,7 +247,7 @@
 .oe-count { margin-left: auto; padding: 4px 12px; color: var(--oe-muted); }
 @media (prefers-reduced-motion: reduce) { .oe-root *, .oe-root *::before { transition: none !important; } }
 .oe-has-fullscreen { overflow: hidden; }
-.oe-root.oe-fullscreen { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; width: auto; min-width: 0; max-width: none; height: auto; min-height: 0; max-height: none; border: 0; border-radius: 0; box-shadow: none; }
+.oe-root.oe-fullscreen { position: fixed; inset: 0; margin: 0; z-index: 9999; display: flex; flex-direction: column; width: auto; min-width: 0; max-width: none; height: auto; min-height: 0; max-height: none; border: 0; border-radius: 0; box-shadow: none; }
 .oe-fullscreen > :is(.oe-toolbar, .oe-footer) { border-radius: 0; }
 .oe-root.oe-fullscreen .oe-area { flex: 1; height: auto; min-height: 0; max-height: none; overflow-y: auto; }
 .oe-root.oe-fullscreen .oe-source, .oe-root.oe-fullscreen .oe-preview { flex: 1; height: auto; min-height: 0; max-height: none; }
@@ -356,13 +360,19 @@
 .oe-dark .oe-area .oe-content :is([style*='background'], [style*='background'] *, .oe-match) { -webkit-text-fill-color: currentcolor; }
 .oe-dark .oe-area .oe-content [style*='background'] a { color: #0563c1; }
 @media (forced-colors: active) { .oe-dark .oe-area .oe-content * { -webkit-text-fill-color: currentcolor !important; } }
-/* 휴대폰처럼 좁고 손가락으로 쓰는 화면. 툴바를 한 줄로 두고 옆으로 민다 */
-.oe-compact > .oe-toolbar > .oe-row, .oe-compact > .oe-selection-bar > .oe-row { flex-wrap: nowrap; max-height: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+/* 휴대폰처럼 좁고 손가락으로 쓰는 화면. 툴바는 여러 줄로 모두 보여주고, 접으면 한 줄로 두고 옆으로 민다 */
+.oe-compact > .oe-toolbar:not(.oe-collapsed) { position: relative; }
+/* 묶음을 풀어 빈칸 없이 채운다 */
+.oe-compact > .oe-toolbar:not(.oe-collapsed) > .oe-row { gap: 2px; align-items: center; }
+.oe-compact > .oe-toolbar:not(.oe-collapsed) > .oe-row > .oe-group { display: contents; }
+.oe-compact > .oe-toolbar:not(.oe-collapsed) > .oe-row > .oe-group::after { display: none; }
+.oe-compact > .oe-collapsed > .oe-row, .oe-compact > .oe-selection-bar > .oe-row { flex-wrap: nowrap; max-height: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .oe-compact .oe-row::-webkit-scrollbar { display: none; }
-.oe-compact .oe-row > .oe-group { flex: none; max-width: none; flex-wrap: nowrap; }
-.oe-compact .oe-toolbar > .oe-row:first-child { padding-right: 7px; }
+.oe-compact > :is(.oe-collapsed, .oe-selection-bar) > .oe-row > .oe-group { flex: none; max-width: none; flex-wrap: nowrap; }
+.oe-compact > .oe-collapsed:has(> .oe-fold) > .oe-row:first-child { margin-right: 44px; padding-right: 0; }
+.oe-compact .oe-bar .oe-btn.oe-fold { width: 36px; height: 36px; }
 .oe-compact .oe-toolbar .oe-folded { visibility: visible; }
-.oe-compact .oe-btn.oe-fold, .oe-compact .oe-table-tools.oe-inactive, .oe-compact .oe-resize-x { display: none; }
+.oe-compact .oe-table-tools.oe-inactive, .oe-compact .oe-resize-x { display: none; }
 .oe-compact .oe-table-tools[hidden]:not(.oe-inactive) { display: flex; }
 .oe-compact > .oe-bar > .oe-row > .oe-group > .oe-btn, .oe-compact > .oe-bar > .oe-row > .oe-group > .oe-picker > .oe-btn { min-width: 36px; height: 36px; }
 .oe-compact > .oe-bar > .oe-row > .oe-group > .oe-btn:has(> .oe-icon) { width: 36px; height: 36px; }
@@ -374,6 +384,8 @@
 .oe-compact .oe-comment-card { width: calc(100% - 8px); max-width: 360px; }
 .oe-compact .oe-find { padding: 7px 8px; }
 .oe-tab, .oe-count { white-space: nowrap; }
+.oe-tabs { flex: none; }
+.oe-count { overflow: hidden; text-overflow: ellipsis; }
 .oe-root.oe-compact .oe-tab { padding: 0 8px; }
 .oe-compact .oe-tabs { flex: none; margin-left: 6px; }
 .oe-compact .oe-resize { min-width: 16px; }

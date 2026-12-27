@@ -248,14 +248,20 @@ export class NeoEditor {
       if (keepDrafts) footer.append(this.saved);
       if (characterCount) footer.append(this.createCounter());
       if (resizable === true || resizable === 'width') {
-        footer.append(
+        const widthHandle = (side: 'left' | 'right') =>
           createWidthHandle({
             root: this.root,
-            label: this.messages.resizeWidth,
+            label: side === 'left' ? this.messages.resizeLeft : this.messages.resizeWidth,
+            side,
             setWidth: (value) => this.setWidth(value),
-            reset: () => this.setWidth(width),
-          }),
-        );
+            setLeft: (value) => this.root.style.setProperty('--oe-left', `${value}px`),
+            reset: () => {
+              this.root.style.removeProperty('--oe-left');
+              this.setWidth(width);
+            },
+          });
+        footer.prepend(widthHandle('left'));
+        footer.append(widthHandle('right'));
       }
       this.root.append(footer);
     }
@@ -412,7 +418,7 @@ export class NeoEditor {
     };
   }
 
-  /** 손가락으로 쓰는 좁은 화면이면 툴바를 한 줄로 바꾼다. */
+  /** 손가락으로 쓰는 좁은 화면이면 버튼을 키우고 창을 화면에 맞춘다. */
   private fitScreen(): void {
     const touch = isTouch();
     this.root.classList.toggle('oe-touch', touch);

@@ -20,15 +20,31 @@ async function swipe(page: Page, from: { x: number; y: number }, to: { x: number
 
 test.beforeEach(({ page }) => page.goto('/'));
 
-test('툴바는 한 줄이고 옆으로 밀며, 창은 화면 안에 뜬다', async ({ page }) => {
+test('도구가 모두 보이고, 접으면 한 줄을 옆으로 밀며, 창은 화면 안에 뜬다', async ({ page }) => {
   await openSample(page);
   await shot(page, 'mobile');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(380);
+  // 숨은 도구 없이 모두 화면 안에 있다.
+  const hidden = await bar(page).locator('.oe-row').first().evaluate((el) => [...el.querySelectorAll('.oe-group > .oe-btn, .oe-group > .oe-picker, .oe-select')].filter((tool) => !tool.closest('.oe-panel')).filter((tool) => {
+    const { left, right, width } = tool.getBoundingClientRect();
+    return !width || left < 0 || right > innerWidth;
+  }).length);
+  expect(hidden).toBe(0);
+  await panels(page);
+  await bar(page).getByRole('button', { name: '도구 접기' }).tap();
+  await shot(page, 'mobile-folded');
   expect((await bar(page).boundingBox())!.height).toBeLessThanOrEqual(50);
   const row = bar(page).locator('.oe-row').first();
   const box = (await row.boundingBox())!;
   await swipe(page, { x: 300, y: box.y + 20 }, { x: 60, y: box.y + 20 });
   await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
+  await panels(page);
+  const { violations } = await new AxeBuilder({ page }).include('.oe-root').exclude('.oe-content').analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' / ')}`)).toEqual([]);
+});
+
+/** 도구의 창을 하나씩 열어 화면 안에 있는지 본다. */
+async function panels(page: Page) {
   for (const name of ['글자색', '링크', '동영상 넣기', '표 넣기', '특수문자', '댓글', '변경 추적']) {
     const button = bar(page).getByRole('button', { name, exact: true });
     await button.tap();
@@ -42,9 +58,7 @@ test('툴바는 한 줄이고 옆으로 밀며, 창은 화면 안에 뜬다', as
     await button.tap();
     await expect(panel).toHaveCount(0);
   }
-  const { violations } = await new AxeBuilder({ page }).include('.oe-root').exclude('.oe-content').analyze();
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' / ')}`)).toEqual([]);
-});
+}
 
 test('표 도구는 표 안에서만 나오고, 세로선을 끌어 열 너비를 바꾼다', async ({ page }) => {
   await setHTML(page, '<p>앞</p><table><tbody><tr><td colwidth="120"><p>1</p></td><td colwidth="120"><p>2</p></td></tr><tr><td colwidth="120"><p>3</p></td><td colwidth="120"><p>4</p></td></tr></tbody></table><p>뒤</p>');

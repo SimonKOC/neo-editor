@@ -1,5 +1,5 @@
 const ko = {
-  resize: '높이 조절 (두 번 누르면 원래대로)', resizeWidth: '너비 조절 (두 번 누르면 원래대로)',
+  resize: '높이 조절 (두 번 누르면 원래대로)', resizeLeft: '왼쪽으로 너비 조절 (두 번 누르면 원래대로)', resizeWidth: '너비 조절 (두 번 누르면 원래대로)',
   toolbarFold: '도구 접기', toolbarUnfold: '도구 펼치기',
   selectionToolbar: '선택한 글자 서식',
   toolbar: '편집 도구', editorArea: '본문 편집', htmlSource: 'HTML 소스', close: '닫기',
@@ -48,7 +48,7 @@ const ko = {
 export type Messages = typeof ko;
 
 const en: Messages = {
-  resize: 'Resize height (double-click to reset)', resizeWidth: 'Resize width (double-click to reset)',
+  resize: 'Resize height (double-click to reset)', resizeLeft: 'Resize width from the left (double-click to reset)', resizeWidth: 'Resize width (double-click to reset)',
   toolbarFold: 'Hide tools', toolbarUnfold: 'Show tools',
   selectionToolbar: 'Format selected text',
   toolbar: 'Editing tools', editorArea: 'Document body', htmlSource: 'HTML code', close: 'Close',

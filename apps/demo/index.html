@@ -13,8 +13,8 @@
       #save { padding: 8px 22px; border: 0; border-radius: 8px; background: #1b1f27; color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
       #save:hover { background: #3a3f49; }
       #save:focus-visible { outline: 2px solid #2b5bd7; outline-offset: 2px; }
-      /* 너비를 가운데 단보다 넓게도 끌어 볼 수 있게 화면 오른쪽 끝까지 자리를 준다 */
-      #editor { margin-right: calc((100% - 100vw) / 2 + 20px); }
+      /* 너비를 가운데 단보다 넓게도 끌어 볼 수 있게 화면 양쪽 끝까지 자리를 주고, 처음에는 가운데 단에 맞춘다 */
+      #editor { margin: 0 calc((100% - 100vw) / 2 + 20px); --oe-left: max(0px, (100vw - 1040px) / 2); }
       #result { margin-top: 16px; }
       @media (prefers-color-scheme: dark) {
         body { background: #14161a; color: #e6e8ec; }
