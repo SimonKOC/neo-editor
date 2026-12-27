@@ -81,9 +81,15 @@ const LetterSpacing = Extension.create({
   },
 });
 
+/** 100%나 auto는 놓인 자리에 따라 달라지므로 크기를 정하지 않은 것으로 본다. */
+const toPixels = (value: string | null) => {
+  const [, size, unit] = /^\s*(\d*\.?\d+)(px|pt)?\s*$/i.exec(value ?? '') ?? [];
+  return Math.round(Number(size ?? 0) * (unit?.toLowerCase() === 'pt' ? 4 / 3 : 1)) || null;
+};
+
 const dimension = (name: 'width' | 'height') => ({
   default: null,
-  parseHTML: (el: HTMLElement) => Math.round(parseFloat(el.getAttribute(name) || el.style[name])) || null,
+  parseHTML: (el: HTMLElement) => toPixels(el.getAttribute(name)) ?? toPixels(el.style[name]),
   renderHTML: (attrs: Record<string, unknown>) =>
     attrs[name] ? { [name]: Math.round(Number(attrs[name])) } : {},
 });

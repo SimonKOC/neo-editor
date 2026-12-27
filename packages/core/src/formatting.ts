@@ -72,9 +72,10 @@ export const OfficeFormatting = Extension.create({
   },
 
   addKeyboardShortcuts() {
+    // Mac의 브라우저에서는 뒤로/앞으로 가기라서, 바꿀 것이 없어도 키를 넘기지 않는다.
     return {
-      'Mod-]': () => this.editor.commands.indent(),
-      'Mod-[': () => this.editor.commands.outdent(),
+      'Mod-]': () => (this.editor.commands.indent(), true),
+      'Mod-[': () => (this.editor.commands.outdent(), true),
     };
   },
 });

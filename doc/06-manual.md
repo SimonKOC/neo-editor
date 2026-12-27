@@ -57,11 +57,11 @@
 
 ### HTML과 미리보기
 
-`HTML` 탭에서 소스를 직접 고칠 수 있고, 다른 탭으로 옮기면 반영됩니다. 스크립트처럼 위험하거나 지원하지 않는 내용은 지워집니다. 변경 추적 중에는 소스를 고칠 수 없습니다.
+`HTML` 탭에서 소스를 직접 고칠 수 있고, 다른 탭으로 옮기거나 소스 칸을 벗어나면 반영됩니다. 스크립트처럼 위험하거나 지원하지 않는 내용은 지워집니다. 변경 추적 중에는 소스를 고칠 수 없습니다.
 
 ### 찾기와 바꾸기
 
-`Ctrl+F`를 누릅니다. `Enter`는 다음, `Shift+Enter`는 이전 결과로 갑니다. 바꿀 내용 칸에서 `Enter`를 누르면 하나씩 바뀝니다.
+`Ctrl+F`를 누릅니다. `Enter`는 다음, `Shift+Enter`는 이전 결과로 갑니다. 바꿀 내용 칸에서 `Enter`를 누르면 하나씩 바뀝니다. 변경 추적 중에 지운 글자는 찾지 않습니다.
 
 ### 변경 추적
 
@@ -347,7 +347,7 @@ function Page() {
 | `isUploading()` | 이미지를 업로드하는 중인지 확인. 끝나지 않은 이미지는 `getHTML()`에 없으므로 저장 전에 확인 |
 | `uploadEmbeddedImages()` | 본문에 base64로 들어 있는 이미지를 `uploadImage`로 올려 주소로 바꿈. 끝나면 남은 base64가 없는지를 `true`/`false`로 반환 |
 | `focus()`, `setReadOnly(true)` | 커서 두기, 읽기 전용 전환 |
-| `on(event, handler)` | `change`, `selection`, `focus`, `blur`. 반환된 함수를 부르면 해제. `change`는 사용자가 편집했을 때만 발생 |
+| `on(event, handler)` | `change`, `selection`, `focus`, `blur`. 반환된 함수를 부르면 해제. `change`는 사용자가 편집했을 때만, `blur`는 본문이나 HTML 소스를 벗어날 때 발생 |
 | `setView('edit')`, `getView()` | 화면 전환. `'edit'`, `'source'`, `'preview'` |
 | `setFullscreen(true)`, `isFullscreen()` | 전체 화면 전환, 전체 화면인지 확인 |
 | `print()` | 인쇄 창 열기 |
@@ -410,7 +410,7 @@ NeoEditor.create('#editor', {
 });
 ```
 
-서버는 `packages/collab-server`를 씁니다. `authorize`에서 로그인과 문서 권한을 반드시 확인하세요. 예제는 `examples/collab/server.mjs`에 있습니다. 함께 편집할 때 저장의 기준은 HTML이 아니라 서버의 `save`로 넘어오는 상태입니다.
+서버는 `packages/collab-server`를 씁니다. `authorize`에서 로그인과 문서 권한을 반드시 확인하세요. 예제는 `examples/collab/server.mjs`에 있습니다. 함께 편집할 때 저장의 기준은 HTML이 아니라 서버의 `save`로 넘어오는 상태입니다. `save`가 실패하면 간격을 늘려 가며(최대 1분) 다시 부르고, 서버를 끌 때는 `close()`를 기다립니다.
 
 ## 메일 보내기
 

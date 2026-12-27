@@ -12,8 +12,8 @@ import {
   transformToSuggestionTransaction,
 } from '@handlewithcare/prosemirror-suggest-changes';
 import { Extension, Mark, resolveExtensions, type AnyExtension } from '@tiptap/core';
-import type { Mark as PMMark, Node } from '@tiptap/pm/model';
-import type { EditorState, Transaction } from '@tiptap/pm/state';
+import type { Mark as PMMark, Node, Schema } from '@tiptap/pm/model';
+import { EditorState, type Command, type Transaction } from '@tiptap/pm/state';
 
 export interface TrackedChange {
   id: string;
@@ -194,12 +194,38 @@ export function listChanges(doc: Node): TrackedChange[] {
   });
 }
 
+/** 직접 변경 기록을 남길 때 쓰는 표시 */
+export function changeMarks(schema: Schema, author: string) {
+  const id = createChangeId(author);
+  return { insertion: schema.marks.insertion.create({ id }), deletion: schema.marks.deletion.create({ id }) };
+}
+
+/**
+ * 변경을 취소한다. id를 생략하면 모두 취소한다.
+ * 라이브러리는 맞닿은 문단만 다시 합치므로, 문단을 나누고 그 사이에 넣은 이미지를 먼저 지운다.
+ */
+export const revertChanges = (id?: string): Command => (state, dispatch) => {
+  const { tr } = state;
+  state.doc.descendants((node, pos) => {
+    if (node.type.name !== 'image') return;
+    if (!node.marks.some((mark) => mark.type.name === 'insertion' && (id === undefined || mark.attrs.id === id))) return;
+    const $at = tr.doc.resolve(tr.mapping.map(pos));
+    // 셀에 이미지만 있는 경우처럼 비울 수 없는 곳은 라이브러리가 처리한다.
+    if ($at.parent.canReplace($at.index(), $at.index() + 1)) tr.delete($at.pos, $at.pos + node.nodeSize);
+  });
+  const command = id === undefined ? revertSuggestions : revertSuggestion(id);
+  const found = command(EditorState.create({ doc: tr.doc }), (rest) => rest.steps.forEach((step) => tr.step(step)));
+  if (!found && !tr.docChanged) return false;
+  dispatch?.(tr);
+  return true;
+};
+
 /** 모두 적용하거나 취소했을 때의 문서. 편집 중인 문서는 바뀌지 않는다. */
 export function resolvedDoc(state: EditorState, mode: 'accept' | 'reject'): Node {
   let doc = state.doc;
-  (mode === 'accept' ? applySuggestions : revertSuggestions)(state, (tr) => (doc = tr.doc));
+  (mode === 'accept' ? applySuggestions : revertChanges())(state, (tr) => (doc = tr.doc));
   return doc;
 }
 
-export const trackCommands = { applySuggestion, applySuggestions, revertSuggestion, revertSuggestions };
+export const trackCommands = { applySuggestion, applySuggestions };
 export { isSuggestChangesEnabled, suggestChangesKey };

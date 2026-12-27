@@ -41,8 +41,12 @@ function findMatches(doc: Node, query: string, matchCase: boolean): Match[] {
   const matches: Match[] = [];
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true;
-    // 글자가 아닌 인라인 노드도 한 글자로 바꿔 문자열 위치와 문서 위치를 일치시킨다.
-    const text = plain(node.textBetween(0, node.content.size, undefined, '\ufffc'));
+    // 글자가 아닌 인라인 노드와 변경 추적에서 지운 글자는 같은 길이의 기호로 바꿔 문자열 위치와 문서 위치를 일치시킨다.
+    let text = '';
+    node.forEach((child) => {
+      const visible = child.isText && !child.marks.some((mark) => mark.type.name === 'deletion');
+      text += visible ? plain(child.text!) : '\ufffc'.repeat(child.nodeSize);
+    });
     for (const match of text.matchAll(pattern)) {
       matches.push({ from: pos + 1 + match.index, to: pos + 1 + match.index + match[0].length });
     }
@@ -67,13 +71,14 @@ export const Search = Extension.create({
         state: {
           init: () => EMPTY,
           apply(tr, prev) {
-            const meta = tr.getMeta(key) as Partial<SearchState> | undefined;
+            const meta = tr.getMeta(key) as (Partial<SearchState> & { after?: number }) | undefined;
             if (!meta && !(tr.docChanged && prev.query)) return prev;
-            const next = { ...prev, ...meta };
+            const { after, ...changes } = meta ?? {};
+            const next = { ...prev, ...changes };
             if (tr.docChanged && !meta?.matches) {
               next.matches = findMatches(tr.doc, next.query, next.matchCase);
               const old = prev.matches[prev.index];
-              next.index = meta?.index ?? indexFrom(next.matches, old ? tr.mapping.map(old.from) : 0);
+              next.index = meta?.index ?? indexFrom(next.matches, after !== undefined ? tr.mapping.map(after) : old ? tr.mapping.map(old.from) : 0);
             }
             return next;
           },
@@ -125,7 +130,8 @@ export const Search = Extension.create({
             // 바꾼 글자 안에 찾는 말이 또 있어도 되풀이하지 않도록 그다음부터 찾는다.
             const next = findMatches(tr.doc, query, matchCase);
             const nextIndex = indexFrom(next, match.from + text.length);
-            tr.setMeta(key, { matches: next, index: nextIndex });
+            // 변경 추적 중에는 지운 글자가 남아 위치가 달라지므로, 항목은 실제로 바뀐 문서에서 다시 찾는다.
+            tr.setMeta(key, { after: match.to });
             if (nextIndex >= 0) select(tr, next[nextIndex]);
           }
           return true;

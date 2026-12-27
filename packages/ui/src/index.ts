@@ -110,6 +110,8 @@ export class NeoEditor {
   private readonly collapsible: boolean;
   private updateCount = () => {};
   private destroyed = false;
+  /** 소스를 벗어날 때 부를 blur 처리기 */
+  private readonly leaveSource = new Set<() => void>();
 
   /** textarea를 주면 그 자리를 대신하고, 폼을 보낼 때 HTML을 넣는다. */
   static create(target: string | HTMLElement, options: NeoEditorOptions = {}): NeoEditor {
@@ -140,6 +142,12 @@ export class NeoEditor {
     this.source.className = 'oe-source';
     this.source.spellcheck = false;
     this.source.setAttribute('aria-label', this.messages.htmlSource);
+    // 다른 창에 다녀올 때는 포커스가 소스에 남아 있다. 이때는 쓰던 소스를 건드리지 않는다.
+    this.source.addEventListener('blur', () => {
+      if (document.activeElement === this.source || this.destroyed) return;
+      this.applySource((message) => this.noticeAfterInput(message));
+      this.leaveSource.forEach((handler) => handler());
+    });
     this.preview.className = 'oe-preview';
     this.preview.title = this.messages.tabPreview;
     // 스크립트는 막고, 링크는 새 창에서 열리게 한다. same-origin은 로그인이 필요한 이미지를 보여주는 데 필요하다.
@@ -376,9 +384,16 @@ export class NeoEditor {
     target.print();
   }
 
-  /** 반환된 함수를 부르면 해제된다. */
+  /** 반환된 함수를 부르면 해제된다. blur는 본문이나 HTML 소스를 벗어날 때 발생한다. */
   on(event: EditorEvent, handler: () => void): () => void {
-    return this.core.on(event, handler);
+    const off = this.core.on(event, handler);
+    if (event !== 'blur') return off;
+    const leave = () => handler();
+    this.leaveSource.add(leave);
+    return () => {
+      off();
+      this.leaveSource.delete(leave);
+    };
   }
 
   /** 높이를 바꾼다. 숫자는 px. 생략하거나 null이면 내용에 맞춰 늘어난다. */
@@ -486,7 +501,7 @@ export class NeoEditor {
     const sync = () => (field.value = this.getHTML());
     const onFormData = (event: FormDataEvent) => {
       sync();
-      if (field.name && !field.disabled) event.formData.set(field.name, field.value);
+      if (field.name && !field.matches(':disabled')) setFormValue(event.formData, field);
     };
     field.hidden = true;
     field.required = false; // 숨긴 필수 항목은 브라우저가 폼 전송을 막는다
@@ -601,11 +616,21 @@ export class NeoEditor {
     this.source.readOnly = this.core.isTracking();
   }
 
-  private applySource(): void {
+  private applySource(notify = (message: string) => this.showNotice(message)): void {
     if (this.sourceBefore === null || this.source.value === this.sourceBefore) return;
     const { removed } = this.core.replaceHTML(this.source.value);
     this.fillSource();
-    if (removed.length) this.showNotice(format(this.messages.removed, removed.join(', ')));
+    if (removed.length) notify(format(this.messages.removed, removed.join(', ')));
+  }
+
+  /** 누르는 도중에 알림이 끼어들면 화면이 밀려 클릭이 빗나가므로, 손을 뗀 다음에 보여준다. */
+  private noticeAfterInput(message: string): void {
+    const events = ['pointerup', 'pointercancel', 'keyup'];
+    const show = () => {
+      events.forEach((name) => document.removeEventListener(name, show, true));
+      setTimeout(() => this.destroyed || this.showNotice(message));
+    };
+    events.forEach((name) => document.addEventListener(name, show, true));
   }
 
   private showError(error: unknown): void {
@@ -630,6 +655,22 @@ export class NeoEditor {
     this.notice.replaceChildren(text, ...(action ? [button(action.label, action.run)] : []), button(this.messages.close));
     this.notice.hidden = false;
   }
+}
+
+/** 폼 데이터에서 이 항목의 값만 바꾼다. name="c[]"처럼 이름이 같은 항목이 여럿이면 순서대로 자리를 찾는다. */
+function setFormValue(data: FormData, field: HTMLTextAreaElement): void {
+  const values = data.getAll(field.name);
+  const same = ([...(field.form?.elements ?? [])] as HTMLInputElement[]).filter(
+    (el) =>
+      el.name === field.name &&
+      !el.matches(':disabled') &&
+      !/^(button|submit|reset|image)$/.test(el.type) &&
+      (!/^(checkbox|radio)$/.test(el.type) || el.checked),
+  );
+  if (values.length < 2 || values.length !== same.length) return data.set(field.name, field.value);
+  values[same.indexOf(field as unknown as HTMLInputElement)] = field.value;
+  data.delete(field.name);
+  for (const value of values) data.append(field.name, value);
 }
 
 /** 태그에 적은 높이. 숫자만 있으면 px로 본다. */

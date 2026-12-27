@@ -109,3 +109,25 @@ it('불러오기에 실패하면 빈 문서로 덮어쓰지 않는다', async ()
   expect(a.provider.synced).toBe(false);
   expect(save).not.toHaveBeenCalled();
 });
+
+it('저장에 실패하면 모두 나간 뒤에도 다시 저장한다', async () => {
+  const saved: Uint8Array[] = [];
+  let calls = 0;
+  const { join } = await start({
+    save: async (_name, state) => {
+      if (++calls <= 3) throw new Error('DB 오류');
+      saved.push(state);
+    },
+  });
+  const a = join('doc');
+  await until(() => expect(a.provider.synced).toBe(true));
+  a.text.insert(0, '글');
+  await until(() => expect(calls).toBeGreaterThan(0));
+  a.provider.destroy();
+  await until(() => expect(saved).toHaveLength(1));
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, saved[0]);
+  expect(doc.getText('t').toString()).toBe('글');
+  await new Promise((r) => setTimeout(r, 300));
+  expect(calls).toBe(4);
+});

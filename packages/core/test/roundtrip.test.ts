@@ -424,3 +424,15 @@ describe('보안과 정리 알림', () => {
     expect(removed).toEqual(['<section>', 'p[class]', 'style: letter-spacing']);
   });
 });
+
+it('이미지의 % 너비를 px로 읽지 않는다', () => {
+  const editor = open('<img src="/a.png" width="100%"><img src="/b.png" style="width: 50%; height: auto"><img src="/c.png" style="width: 300px"><img src="/d.png" width="75pt"><img src="/e.png" width="20.4" height="10">');
+  expect(editor.getHTML().match(/<img[^>]*>/g)!.map((tag) => /width="(\d+)"/.exec(tag)?.[1] ?? null)).toEqual([null, null, '300', '100', '20']);
+});
+
+it('들여쓰기 단축키는 바꿀 것이 없어도 브라우저로 넘어가지 않는다', () => {
+  const editor = open('<p>가</p>');
+  const event = new KeyboardEvent('keydown', { key: '[', ctrlKey: true, cancelable: true, bubbles: true });
+  editor.engine.view.dom.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+});

@@ -12,6 +12,7 @@ export function bindValue(editor: NeoEditor, onChange: (html: string) => void, d
     if (timer === undefined) return;
     clearTimeout(timer);
     timer = undefined;
+    if (editor.core.engine.isDestroyed) return;
     const html = editor.getHTML();
     if (html === last) return;
     last = html;
@@ -35,6 +36,7 @@ export function bindValue(editor: NeoEditor, onChange: (html: string) => void, d
     },
     flush,
     dispose() {
+      if (!editor.core.engine.isDestroyed) editor.getHTML(); // 고치던 소스가 있으면 반영되어 change가 발생한다
       flush();
       offs.forEach((off) => off());
     },

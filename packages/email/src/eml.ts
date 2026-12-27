@@ -16,7 +16,7 @@ export function toEml(mail: EmailContent, options: EmlOptions): string {
   const rel = `rel_${id}`;
   const lines = [
     ...(options.from ? [`From: ${header(options.from)}`] : []),
-    ...(options.to ? [`To: ${header(options.to)}`] : []),
+    ...(options.to ? [`To: ${addressList(options.to)}`] : []),
     `Subject: ${header(options.subject)}`,
     `Date: ${(options.date ?? new Date()).toUTCString().replace('GMT', '+0000')}`,
     ...(options.draft ? ['X-Unsent: 1'] : []),
@@ -64,8 +64,18 @@ function base64(text: string): string {
 function header(value: string): string {
   const clean = value.replace(/[\r\n]+/g, ' ').trim();
   const address = /^(.*?)\s*(<[\x21-\x7e]+>)$/.exec(clean);
-  if (address) return `${encodeWords(address[1])} ${address[2]}`.trim();
+  if (address) {
+    // 인코딩하면 따옴표도 이름으로 보이므로 뺀다.
+    const quoted = /[^\x20-\x7e]/.test(address[1]) ? /^"(.*)"$/.exec(address[1]) : null;
+    return `${encodeWords(quoted ? quoted[1].replace(/\\(.)/g, '$1') : address[1])} ${address[2]}`.trim();
+  }
   return encodeWords(clean);
+}
+
+/** 쉼표로 구분한 주소. 따옴표 안의 쉼표는 이름의 일부다. */
+function addressList(value: string): string {
+  const items = value.match(/(?:"(?:\\.|[^"\\])*"|[^,"]|")+/g) ?? [];
+  return items.map(header).filter(Boolean).join(', ');
 }
 
 function encodeWords(value: string): string {

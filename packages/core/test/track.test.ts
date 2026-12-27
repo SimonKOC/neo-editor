@@ -97,3 +97,55 @@ describe('변경 추적', () => {
     expect(editor.getChanges()).toEqual([]);
   });
 });
+
+describe('변경 추적 중의 바꾸기와 이미지', () => {
+  it('하나씩 바꿔도 지운 글자를 다시 찾지 않는다', () => {
+    const editor = open('<p>abc abc abc</p>');
+    editor.engine.commands.search('abc');
+    for (const left of [2, 1, 0]) {
+      editor.engine.commands.searchReplace('abcd');
+      if (left) expect(editor.engine.state.doc.textBetween(editor.engine.state.selection.from, editor.engine.state.selection.to)).toBe('abc');
+    }
+    expect(clean(editor.getHTML({ changes: 'accept' }))).toBe('<p>abcd abcd abcd</p>');
+    expect(clean(editor.getHTML({ changes: 'reject' }))).toBe('<p>abc abc abc</p>');
+  });
+
+  // jsdom은 이미지를 불러오지 않으므로 크기를 모르는 이미지로 처리하게 한다.
+  const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')!;
+  afterEach(() => Object.defineProperty(HTMLImageElement.prototype, 'src', src));
+
+  for (const [where, html, pos, accepted] of [
+    ['문단 가운데', '<p>가나</p>', 2, '<p>가</p>[1][2]<p>나</p>'],
+    ['문단 처음', '<p>가나</p>', 1, '[1][2]<p>가나</p>'],
+    ['문단 끝', '<p>가나</p><p>다</p>', 3, '<p>가나</p>[1][2]<p>다</p>'],
+    ['빈 문단', '<p>앞</p><p><br></p><p>뒤</p>', 4, '<p>앞</p>[1][2]<p>뒤</p>'],
+    ['목록 항목', '<ul><li><p>가나</p></li></ul>', 4, '<ul><li><p>가</p>[1][2]<p>나</p></li></ul>'],
+  ] as const) {
+    it(`이미지 두 장을 ${where}에 순서대로 넣고, 적용하거나 취소한다`, async () => {
+      Object.defineProperty(HTMLImageElement.prototype, 'src', {
+        ...src,
+        set(value) {
+          src.set!.call(this, value);
+          setTimeout(() => this.onerror?.(new Event('error')));
+        },
+      });
+      let count = 0;
+      const editor = new EditorCore(document.body.appendChild(document.createElement('div')), {
+        content: html,
+        trackChanges: { author: '가', enabled: true },
+        uploadImage: async () => ({ url: `/${++count}.png` }),
+      });
+      editors.push(editor);
+      editor.engine.commands.setTextSelection(pos);
+      await editor.insertImages(['a', 'b'].map((name) => new File(['x'], `${name}.png`, { type: 'image/png' })));
+      expect(editor.isUploading()).toBe(false);
+      const short = (value: string) => clean(value).replace(/<img src="\/(\d)\.png"[^>]*>/g, '[$1]');
+      expect(short(editor.getHTML({ changes: 'accept' }))).toBe(accepted);
+      expect(short(editor.getHTML({ changes: 'reject' }))).toBe(html);
+      expect(new Set(editor.getChanges().map((change) => change.id)).size).toBe(1);
+      const again = open(editor.getHTML(), '나', false);
+      again.rejectChange(again.getChanges()[0].id);
+      expect(short(again.getHTML())).toBe(html);
+    });
+  }
+});

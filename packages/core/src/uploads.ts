@@ -1,5 +1,5 @@
 import { Extension } from '@tiptap/core';
-import type { Node } from '@tiptap/pm/model';
+import type { Mark, Node } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
@@ -65,8 +65,12 @@ function mapByDiff(before: Node, after: Node): (pos: number) => number {
   return (pos) => (pos <= start ? pos : pos >= a ? pos + b - a : start);
 }
 
-/** 글자 위치 at에 블록을 넣고, 넣은 블록의 끝 위치를 돌려준다. 다음 블록은 그 자리에 이어 넣으면 된다. */
-export function insertBlock(tr: Transaction, at: number, node: Node): number {
+/**
+ * 글자 위치 at에 블록을 넣고, 넣은 블록의 끝 위치를 돌려준다. 다음 블록은 그 자리에 이어 넣으면 된다.
+ * change를 주면 변경 기록으로 남긴다. 라이브러리에 맡기면 넣은 뒤의 위치를 알 수 없어 여러 장의 순서가 뒤바뀐다.
+ */
+export function insertBlock(tr: Transaction, at: number, node: Node, change?: { insertion: Mark; deletion: Mark } | null): number {
+  const added = change ? [change.insertion] : [];
   const $at = tr.doc.resolve(at);
   let start = at;
   if ($at.parent.isTextblock) {
@@ -75,8 +79,14 @@ export function insertBlock(tr: Transaction, at: number, node: Node): number {
     // 목록 항목처럼 첫 자리에 문단이 꼭 필요한 곳에서는 문단 뒤에 넣는다.
     const canLead = container.canReplaceWith(index, index, node.type);
     if (!$at.parent.content.size && container.canReplaceWith(index, index + 1, node.type)) {
-      start = $at.before();
-      tr.delete(start, $at.after());
+      // 이번에 추가한 문단이 아니면 지웠다고 표시만 한다.
+      if (change && !$at.parent.marks.some((mark) => mark.type === change.insertion.type)) {
+        start = $at.after();
+        tr.addNodeMark($at.before(), change.deletion);
+      } else {
+        start = $at.before();
+        tr.delete(start, $at.after());
+      }
     } else if ($at.parentOffset === $at.parent.content.size || ($at.parentOffset === 0 && !canLead)) {
       start = $at.after();
     } else if ($at.parentOffset === 0) {
@@ -84,12 +94,18 @@ export function insertBlock(tr: Transaction, at: number, node: Node): number {
     } else {
       tr.split(at);
       start = at + 1;
+      if (change && $at.parent.type.allowsMarkType(change.insertion.type)) {
+        // 양쪽 끝의 폭 없는 글자는 취소할 때 다시 합칠 문단이라는 표시다.
+        const edge = tr.doc.type.schema.text('\u200b', added);
+        tr.insert(at + 2, edge).insert(at, edge);
+        start += edge.nodeSize;
+      }
     }
   }
-  tr.replaceWith(start, start, node);
+  tr.replaceWith(start, start, change ? node.mark(added) : node);
   const end = start + node.nodeSize;
   // 이미지가 마지막이면 이어서 글을 쓸 문단이 필요하다.
-  if (!tr.doc.resolve(end).nodeAfter) tr.insert(end, tr.doc.type.schema.nodes.paragraph.create());
+  if (!tr.doc.resolve(end).nodeAfter) tr.insert(end, tr.doc.type.schema.nodes.paragraph.create(null, null, added));
   return end;
 }
 

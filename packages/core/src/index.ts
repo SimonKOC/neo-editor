@@ -6,7 +6,7 @@ import { createExtensions } from './extensions';
 import { fromStorageHTML, toStorageHTML } from './html';
 import { findRemoved, sanitizeHTML } from './sanitize';
 import { searchStatus, type SearchStatus } from './search';
-import { isSuggestChangesEnabled, listChanges, resolvedDoc, suggestChangesKey, trackCommands, type TrackedChange } from './track';
+import { changeMarks, isSuggestChangesEnabled, listChanges, resolvedDoc, revertChanges, suggestChangesKey, trackCommands, type TrackedChange } from './track';
 import { imageRowAt, PADDING, placeBeside, type ImageAttrs } from './image-row';
 import { BORDER, columnWidths, equalWidths, fitWidths, setColumnWidths, tableAt } from './table-width';
 import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from './uploads';
@@ -118,7 +118,7 @@ export class EditorCore {
         },
         handlePaste: (_view, event) => this.takeImages(event, event.clipboardData),
         handleDrop: (view, event, _slice, moved) => {
-          if (moved || !imageFiles(event.dataTransfer).length) return false;
+          if (moved || !droppedFiles(event.dataTransfer).length) return false;
           const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
           if (at) this.engine.commands.setTextSelection(at.pos);
           return this.takeImages(event, event.dataTransfer);
@@ -197,7 +197,7 @@ export class EditorCore {
 
   /** id를 생략하면 모든 변경을 취소하고 원래대로 되돌린다. */
   rejectChange(id?: string): void {
-    this.runTrack(id === undefined ? trackCommands.revertSuggestions : trackCommands.revertSuggestion(id));
+    this.runTrack(revertChanges(id));
   }
 
   private runTrack(command: typeof trackCommands.applySuggestions): void {
@@ -302,6 +302,8 @@ export class EditorCore {
     const limit = imageWidth === 'full' ? Infinity : imageWidth;
     const jobs = files.map((file) => ({ id: {}, loaded: this.loadImage(file, limit).catch((error: unknown) => ({ error })) }));
     engine.view.dispatch(engine.state.tr.setMeta(uploadKey, { add: jobs.map(({ id }) => ({ id, pos })) }));
+    // 함께 넣은 이미지는 변경 기록도 하나로 남긴다.
+    const change = changeMarks(engine.schema, this.options.trackChanges?.author ?? '');
     // 업로드는 동시에 하고, 넣을 때는 고른 순서를 지킨다.
     for (const [i, { id, loaded }] of jobs.entries()) {
       const result = await loaded;
@@ -315,7 +317,9 @@ export class EditorCore {
       }
       const stayed = engine.state.selection.empty && engine.state.selection.from === at;
       const { tr, schema } = engine.state;
-      const end = insertBlock(tr, at, schema.nodes.image.create(result));
+      const tracking = this.isTracking();
+      const end = insertBlock(tr, at, schema.nodes.image.create(result), tracking ? change : null);
+      if (tracking) tr.setMeta(suggestChangesKey, { skip: true }); // 위에서 이미 기록했다
       if (stayed) selectAfter(tr, end);
       const ids = jobs.slice(i + 1).map((job) => job.id);
       engine.view.dispatch(tr.setMeta(uploadKey, { remove: id, following: { ids, pos: end } }));
@@ -492,12 +496,8 @@ export class EditorCore {
   }
 
   private takeImages(event: Event, data: DataTransfer | null): boolean {
-    const files = imageFiles(data);
+    const files = droppedFiles(data);
     if (!files.length) return false;
-    // Word/Excel은 본문 HTML과 그 그림을 함께 넣으므로, 글이 있으면 HTML을 우선한다.
-    const template = document.createElement('template');
-    template.innerHTML = sanitizeHTML(data?.getData('text/html') ?? '');
-    if (template.content.textContent?.trim() || template.content.querySelector('table')) return false;
     event.preventDefault();
     void this.insertImages(files);
     return true;
@@ -508,8 +508,19 @@ function prepare(html: string): string {
   return fromStorageHTML(sanitizeHTML(html));
 }
 
-function imageFiles(data: DataTransfer | null): File[] {
-  return [...(data?.files ?? [])].filter((file) => IMAGE_TYPES.includes(file.type));
+/**
+ * 붙여넣거나 끌어다 놓은 파일. 글이나 HTML로 처리해야 하면 빈 배열이다.
+ * 지원하지 않는 파일도 돌려준다. 그냥 두면 브라우저가 그 파일을 열어 작성 중인 화면을 벗어난다. 넣을 때 오류로 알린다.
+ */
+function droppedFiles(data: DataTransfer | null): File[] {
+  const files = [...(data?.files ?? [])];
+  if (!files.length) return files;
+  const html = data!.getData('text/html');
+  if (!files.some((file) => IMAGE_TYPES.includes(file.type)) && (html || data!.getData('text/plain'))) return [];
+  // Word/Excel은 본문 HTML과 그 그림을 함께 넣으므로, 글이 있으면 HTML을 우선한다.
+  const template = document.createElement('template');
+  template.innerHTML = sanitizeHTML(html);
+  return template.content.textContent?.trim() || template.content.querySelector('table') ? [] : files;
 }
 
 /** base64 이미지의 형식. 주소로 된 이미지면 '' */

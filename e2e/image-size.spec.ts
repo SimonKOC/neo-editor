@@ -66,7 +66,10 @@ test('사진은 작게 들어가고, 누르면 뜨는 메뉴에서 너비를 적
   await size(page, '본문 너비').click();
   await expect(field(page)).toHaveValue(String(full));
   await field(page).blur();
+  await expect(bar(page)).toHaveCount(0); // 에디터를 벗어나면 메뉴가 닫힌다
   expect(await widths(page)).toEqual([full]);
+  await page.locator('.oe-content p').last().click();
+  await images(page).click();
   await field(page).fill('24');
   await field(page).press('Enter');
   // 잘못 적으면 그대로 둔다.

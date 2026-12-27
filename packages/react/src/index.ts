@@ -22,6 +22,8 @@ export const NeoEditor = forwardRef<Editor | null, NeoEditorProps>(function NeoE
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<Editor | null>(null);
   const binding = useRef<ReturnType<typeof bindValue> | null>(null);
+  /** 편집기에 마지막으로 넣은 value */
+  const applied = useRef(value);
   const latest = useRef({ onChange, onReady, uploadImage: options.uploadImage });
   latest.current = { onChange, onReady, uploadImage: options.uploadImage };
 
@@ -37,6 +39,7 @@ export const NeoEditor = forwardRef<Editor | null, NeoEditorProps>(function NeoE
           : options.uploadImage,
     });
     const bound = bindValue(instance, (html) => latest.current.onChange?.(html));
+    applied.current = value;
     editor.current = instance;
     binding.current = bound;
     latest.current.onReady?.(instance);
@@ -47,7 +50,12 @@ export const NeoEditor = forwardRef<Editor | null, NeoEditorProps>(function NeoE
     };
   }, []);
 
-  useEffect(() => binding.current?.setValue(value), [value]);
+  useEffect(() => {
+    // 만들 때 이미 넣은 값을 다시 넣으면, 공동 편집에서는 함께 쓰는 문서를 덮어쓴다.
+    if (applied.current === value) return;
+    applied.current = value;
+    binding.current?.setValue(value);
+  }, [value]);
   useEffect(() => editor.current?.setReadOnly(readOnly), [readOnly]);
   useImperativeHandle(ref, () => editor.current!, []);
 

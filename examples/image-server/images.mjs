@@ -49,12 +49,16 @@ export function createImageHandler({ dir, uploadPath = '/api/images', publicPath
     if (req.headers['sec-fetch-site'] === 'cross-site') throw new Rejected(403, '다른 사이트에서는 올릴 수 없습니다');
     if (!(await authorize(req))) throw new Rejected(401, '로그인이 필요합니다');
     const chunks = [];
+    const limit = maxBytes + 10_000;
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > maxBytes + 10_000) throw new Rejected(413, `이미지는 ${Math.floor(maxBytes / 1024 / 1024)}MB까지 올릴 수 있습니다`);
-      chunks.push(chunk);
+      // 받는 도중에 끊으면 브라우저가 이유를 읽지 못한다. 나머지는 버리면서 끝까지 받고, 터무니없이 크면 끊는다.
+      if (size <= limit) chunks.push(chunk);
+      else chunks.length = 0;
+      if (size > limit * 10) break;
     }
+    if (size > limit) throw new Rejected(413, `이미지는 ${Math.floor(maxBytes / 1024 / 1024)}MB까지 올릴 수 있습니다`);
     const form = await new Response(Buffer.concat(chunks), { headers: { 'content-type': req.headers['content-type'] ?? '' } }).formData().catch(() => null);
     const file = form?.get('file');
     if (!file || typeof file === 'string') throw new Rejected(400, '파일이 없습니다');

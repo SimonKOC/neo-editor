@@ -37,6 +37,8 @@ interface Room {
   ready: Promise<void>;
   timer?: ReturnType<typeof setTimeout>;
   dirty: boolean;
+  /** 이어서 저장에 실패한 횟수 */
+  failures: number;
   saving: Promise<void>;
 }
 
@@ -49,6 +51,7 @@ export function createCollabServer(options: CollabServerOptions) {
   const reportSocket = (error: NodeJS.ErrnoException) => ['ECONNRESET', 'EPIPE'].includes(error.code ?? '') || report(error);
   const wss = new WebSocketServer({ noServer: true, maxPayload: options.maxMessageBytes ?? 20 * 1024 * 1024 });
   const rooms = new Map<string, Room>();
+  let closed = false;
 
   function getRoom(name: string): Room {
     const existing = rooms.get(name);
@@ -56,7 +59,7 @@ export function createCollabServer(options: CollabServerOptions) {
     const doc = new Y.Doc();
     const awareness = new Awareness(doc);
     awareness.setLocalState(null);
-    const room: Room = { name, doc, awareness, clients: new Map(), dirty: false, saving: Promise.resolve(), ready: Promise.resolve() };
+    const room: Room = { name, doc, awareness, clients: new Map(), dirty: false, failures: 0, saving: Promise.resolve(), ready: Promise.resolve() };
     rooms.set(name, room);
     room.ready = (async () => {
       const state = await options.load?.(name);
@@ -81,7 +84,7 @@ export function createCollabServer(options: CollabServerOptions) {
     return room;
   }
 
-  /** 저장이 겹치지 않게 차례로 실행한다. 실패하면 다음 기회에 다시 저장한다. */
+  /** 저장이 겹치지 않게 차례로 실행한다. 실패하면 간격을 늘려 가며(최대 1분) 성공할 때까지 다시 저장한다. */
   function persist(room: Room): Promise<void> {
     clearTimeout(room.timer);
     room.saving = room.saving.then(async () => {
@@ -89,9 +92,14 @@ export function createCollabServer(options: CollabServerOptions) {
       room.dirty = false;
       try {
         await options.save(room.name, Y.encodeStateAsUpdate(room.doc));
+        room.failures = 0;
       } catch (error) {
         room.dirty = true;
         report(error);
+        if (closed) return;
+        clearTimeout(room.timer);
+        const delay = Math.min(60_000, (options.saveDelayMs ?? 2000) * 2 ** Math.min(room.failures++, 10));
+        room.timer = setTimeout(() => void persist(room).then(() => release(room)), delay);
       }
     });
     return room.saving;
@@ -104,7 +112,11 @@ export function createCollabServer(options: CollabServerOptions) {
     removeAwarenessStates(room.awareness, [...ids], null);
     if (room.clients.size) return;
     await persist(room);
-    // 저장하는 동안 다시 들어왔거나, 저장에 실패했으면 메모리에 남긴다.
+    release(room);
+  }
+
+  /** 아무도 없는 문서를 메모리에서 지운다. 다시 들어왔거나 저장에 실패했으면 남긴다. */
+  function release(room: Room) {
     if (room.clients.size || (room.dirty && options.save) || rooms.get(room.name) !== room) return;
     rooms.delete(room.name);
     room.awareness.destroy();
@@ -179,10 +191,12 @@ export function createCollabServer(options: CollabServerOptions) {
     },
     /** 저장하지 않은 문서를 저장하고 모든 접속을 끊는다. 서버를 끄기 전에 부른다. */
     async close() {
-      const all = [...rooms.values()];
-      await Promise.all(all.map(persist));
-      for (const room of all) for (const ws of room.clients.keys()) ws.terminate();
+      closed = true;
       wss.close();
+      const all = [...rooms.values()];
+      // 먼저 끊어야 저장하는 동안 들어온 편집을 잃지 않는다. 끊긴 사람의 편집은 그 브라우저에 남아 다시 접속할 때 합쳐진다.
+      for (const room of all) for (const ws of room.clients.keys()) ws.terminate();
+      await Promise.all(all.map(persist));
     },
   };
 }

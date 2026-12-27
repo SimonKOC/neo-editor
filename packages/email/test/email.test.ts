@@ -127,3 +127,10 @@ describe('eml', () => {
     expect(eml).not.toMatch(/^Bcc:/m);
   });
 });
+
+it('eml의 받는 사람이 여러 명이어도 주소를 그대로 둔다', async () => {
+  const to = '홍길동 <a@example.com>, "김, 부장" <b@example.com>, c@example.com, "Lee, J" <d@example.com>';
+  const line = /^To: (.*)$/m.exec(toEml(await toEmail('<p>a</p>'), { subject: 'x', to }).replace(/\r\n /g, ' '))![1];
+  const decoded = line.replace(/=\?UTF-8\?B\?(.+?)\?=/g, (_all, b64) => Buffer.from(b64, 'base64').toString('utf8'));
+  expect(decoded).toBe('홍길동 <a@example.com>, 김, 부장 <b@example.com>, c@example.com, "Lee, J" <d@example.com>');
+});

@@ -1,6 +1,8 @@
 import { act, createElement, createRef, StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
+import { createCollaboration } from '../../collab/src';
 import { NeoEditor, type EditorInstance, type NeoEditorProps } from '../src';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -47,4 +49,14 @@ it('읽기 전용을 바꾸고, 사라질 때 마지막 입력을 알린다', as
   unmount = () => {};
   expect(changes).toEqual(['<p>끝</p>']);
   expect(host.innerHTML).toBe('');
+});
+
+it('내용이 있는 공유 문서에 다시 띄워도 문서를 지우지 않는다', async () => {
+  const document = new Y.Doc();
+  const first = await mount({ collaboration: createCollaboration({ document }) });
+  first.ref.current!.core.engine.commands.insertContent('함께 쓴 글');
+  const html = first.ref.current!.getHTML();
+  await act(async () => unmount());
+  const second = await mount({ collaboration: createCollaboration({ document }) });
+  expect(second.ref.current!.getHTML()).toBe(html);
 });
