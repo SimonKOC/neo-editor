@@ -11,9 +11,8 @@ const ink = (d: string, width = 1): Shape => ['path', width === 1 ? { d } : { d,
 const accent = (d: string, width = 1): Shape => ['path', { d, class: 'oe-i-accent', 'stroke-width': width }];
 const tint = (d: string): Shape => ['path', { d, class: 'oe-i-tint' }];
 const solid = (d: string): Shape => ['path', { d, class: 'oe-i-solid' }];
-const danger = (d: string): Shape => ['path', { d, class: 'oe-i-danger' }];
-/** 채운 모양 위의 흰 선 */
-const knockout = (d: string): Shape => ['path', { d, class: 'oe-i-knockout', 'stroke-width': 1.2 }];
+const danger = (d: string, width = 1): Shape => ['path', { d, class: 'oe-i-danger', 'stroke-width': width }];
+const dangerTint = (d: string): Shape => ['path', { d, class: 'oe-i-danger-tint' }];
 /** 지금 고른 색을 보여주는 막대 */
 const swatch: Shape = ['rect', { x: 2.5, y: 15.5, width: 15, height: 3, rx: 0.75, class: 'oe-i-swatch' }];
 
@@ -30,12 +29,16 @@ const INDENT_LINES = ink('M3.5 4.5h13M10.5 8.5h6M10.5 12.5h6M3.5 16.5h13');
 const TABLE = box(2.5, 2.5, 15, 15);
 const CELL = ink(TABLE);
 
-const rowBefore: Icon = [ink(box(2.5, 10.5, 14, 7)), ink('M9.5 10.5v7'), solid(box(2, 2, 15, 7)), knockout('M7.5 5.5h4M9.5 3.5v4')];
-const rowAfter: Icon = [ink(box(2.5, 2.5, 14, 7)), ink('M9.5 2.5v7'), solid(box(2, 11, 15, 7)), knockout('M7.5 14.5h4M9.5 12.5v4')];
+/** 옅게 채우고 선을 두른 모양. 새로 생기거나 없어지는 칸 */
+const added = (d: string): Shape[] => [tint(d), accent(d)];
+const removed = (d: string): Shape[] => [dangerTint(d), danger(d)];
+
+const rowBefore: Icon = [ink(box(2.5, 10.5, 14, 7)), ink('M9.5 10.5v7'), ...added(box(2.5, 1.5, 14, 6)), accent('M7.5 4.5h4M9.5 2.5v4')];
+const rowAfter: Icon = [ink(box(2.5, 1.5, 14, 7)), ink('M9.5 1.5v7'), ...added(box(2.5, 11.5, 14, 6)), accent('M7.5 14.5h4M9.5 12.5v4')];
 const rowDelete: Icon = [
   ink('M2.5 4.5v-1a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v1M2.5 14.5v1a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1M9.5 2.5v2M9.5 14.5v2'),
-  danger(box(2, 6, 15, 7)),
-  knockout('m7.8 7.8 3.4 3.4M11.2 7.8l-3.4 3.4'),
+  ...removed(box(2.5, 6.5, 14, 6)),
+  danger('m8 8 3 3M11 8l-3 3', 1.2),
 ];
 const mergeBase = [tint('M2.5 6.5h14v6h-14z'), ink(box(2.5, 2.5, 14, 14)), ink('M2.5 6.5h14M2.5 12.5h14M9.5 2.5v4M9.5 12.5v4')];
 
@@ -91,7 +94,7 @@ export const ICONS = {
     tint('M3.5 9.5h5v5h-5zM11.5 9.5h5v5h-5z'),
     ink('M3.5 9.5h5v5h-5zM3.5 9.5c0-2.4 1.2-4 3.5-4.5M11.5 9.5h5v5h-5zM11.5 9.5c0-2.4 1.2-4 3.5-4.5'),
   ],
-  hr: [ink('M3.5 4.5h13M3.5 16.5h8'), accent('M3 10h14', 2)],
+  hr: [ink('M3.5 4.5h13M3.5 16.5h8'), accent('M3 10h14', 1.6)],
 
   link: [ink('M8.5 14.5h-2a4 4 0 0 1 0-8h2M11.5 6.5h2a4 4 0 0 1 0 8h-2', 1.2), accent('M6.5 10.5h7', 1.2)],
   image: [
@@ -136,11 +139,11 @@ export const ICONS = {
   colBefore: transpose(rowBefore), colAfter: transpose(rowAfter), colDelete: transpose(rowDelete),
   merge: [...mergeBase, accent('M4.5 9.5h3M6 8l1.5 1.5L6 11M14.5 9.5h-3M13 8l-1.5 1.5L13 11')],
   split: [...mergeBase, accent('M9.5 6.5v6M7.5 9.5h-3M6 8 4.5 9.5 6 11M11.5 9.5h3M13 8l1.5 1.5L13 11')],
-  headerRow: [CELL, ink('M2.5 12.5h15M10.5 7.5v10'), solid('M3 2h14a1 1 0 0 1 1 1v5H2V3a1 1 0 0 1 1-1z')],
+  headerRow: [ink('M2.5 7.5v9a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-9M2.5 12.5h15M10.5 7.5v10'), ...added('M2.5 7.5v-4a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v4z')],
   tableStyle: [
     tint('M2.5 9.5h9v3h-9z'),
     ink('M7.5 16.5h-4a1 1 0 0 1-1-1v-9M2.5 9.5h9M2.5 12.5h6'),
-    solid('M3 2h13a1 1 0 0 1 1 1v3H2V3a1 1 0 0 1 1-1z'),
+    ...added('M2.5 5.5v-2a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v2z'),
     accent('m17.5 9.5-4.3 4.7', 1.6),
     solid('M12.6 13.8c-1.6 0-2.4 1-2.4 2.1 0 .8-.5 1.3-1.2 1.5 2.4 1.1 5.4.3 5.4-2z'),
   ],
@@ -150,14 +153,14 @@ export const ICONS = {
     solid('M16.4 9.6c1 1.3 1.4 2 1.4 2.6a1.4 1.4 0 0 1-2.8 0c0-.6.4-1.3 1.4-2.6z'),
     swatch,
   ],
-  border: [ink('M9.5 4v11M4 9.5h11'), accent('M3 3h13v13H3z', 2)],
+  border: [ink('M9.5 4v11M4 9.5h11'), accent('M3 3h13v13H3z', 1.6)],
   valignTop: [CELL, accent('M5.5 5.5h9M5.5 8.5h6')],
   valignMiddle: [CELL, accent('M5.5 8.5h9M5.5 11.5h6')],
   valignBottom: [CELL, accent('M5.5 11.5h9M5.5 14.5h6')],
   tableDelete: [
     ink('M8.5 16.5h-5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v4M2.5 7.5h14M2.5 12.5h5M7.5 7.5v9'),
-    danger(dot(14, 14, 4.5)),
-    knockout('m12.3 12.3 3.4 3.4M15.7 12.3l-3.4 3.4'),
+    ...removed(dot(14, 14, 4)),
+    danger('m12.6 12.6 2.8 2.8M15.4 12.6l-2.8 2.8', 1.2),
   ],
 } satisfies Record<string, Icon>;
 

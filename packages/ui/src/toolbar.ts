@@ -912,6 +912,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         list.replaceChildren(
           ...changes.slice(0, 200).map((change) => {
             const li = document.createElement('li');
+            li.dataset.type = change.type;
             const text = document.createElement('div');
             text.textContent = `${names[change.type]}: ${change.text.slice(0, 60) || '¶'}`;
             const who = document.createElement('small');
@@ -1022,11 +1023,15 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   function foldLines() {
     const groups = [...main.children] as HTMLElement[];
     for (const el of groups) el.classList.toggle('oe-folded', collapsed && el.offsetTop > groups[0].offsetTop);
+    // 줄 끝에 놓인 묶음은 구분선을 그리지 않는다.
+    for (const el of element.querySelectorAll<HTMLElement>('.oe-row > .oe-group')) {
+      const next = el.nextElementSibling as HTMLElement | null;
+      el.classList.toggle('oe-line-end', !!next && next.offsetTop > el.offsetTop);
+    }
   }
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
-    if (!collapsed) return;
     foldLines();
-    keepStop();
+    if (collapsed) keepStop();
   }) : null;
   observer?.observe(main);
   cleanups.push(() => observer?.disconnect());
