@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { MESSAGES } from '../src/i18n';
 
 const read = (path: string) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
 const manual = read('doc/06-manual.md');
@@ -40,7 +41,19 @@ it('매뉴얼에 모든 도구 이름이 있다', () => {
   expect(missing(section('옵션'), tools)).toEqual([]);
 });
 
-it('매뉴얼 안의 링크가 실제 제목을 가리킨다', () => {
-  const headings = names(manual, /^#+ (.+)$/gm).map((title) => title.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s/g, '-'));
-  expect(names(manual, /\]\(#([^)]+)\)/g).filter((link) => !headings.includes(link))).toEqual([]);
+it.each(['doc/06-manual.md', 'doc/07-user-guide.md'])('문서 안의 링크가 실제 제목을 가리킨다: %s', (path) => {
+  const text = read(path);
+  const headings = names(text, /^#+ (.+)$/gm).map((title) => title.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s/g, '-'));
+  expect(names(text, /\]\(#([^)]+)\)/g).filter((link) => !headings.includes(link))).toEqual([]);
+});
+
+it('사용 설명서의 그림과 버튼 이름이 실제와 같다', () => {
+  const guide = read('doc/07-user-guide.md');
+  const images = names(guide, /images\/guide\/([\w-]+\.png)/g);
+  expect([...new Set(images)].sort()).toEqual(readdirSync('doc/images/guide').sort());
+  // `이름`으로 적은 버튼은 화면에 있는 이름이어야 한다.
+  const other = ['HTML', 'Word 열기', 'Word 저장', 'PDF로 저장', 'Esc', 'Enter', 'Shift+Enter', 'Backspace', '.docx', 'Alt+F10'];
+  const shown = Object.values(MESSAGES.ko).flatMap((text) => [text.replace(/ \([^)]*\)$/, ''), ...text.split(',')]);
+  const used = names(guide, /`([^`]+)`/g).filter((name) => !other.includes(name) && !name.startsWith('Ctrl+'));
+  expect(used.filter((name) => !shown.includes(name))).toEqual([]);
 });

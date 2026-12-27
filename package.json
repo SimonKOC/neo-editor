@@ -9,6 +9,7 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "guide:images": "vite build apps/demo --logLevel error && node scripts/guide-images.mjs",
     "e2e": "node scripts/build.mjs script && vite build apps/demo --logLevel error && playwright test",
     "build:demo": "vite build apps/demo",
     "check:packages": "node scripts/build.mjs && node scripts/check-packages.mjs",

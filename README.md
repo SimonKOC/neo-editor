@@ -121,7 +121,8 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 
 ## 문서
 
-- [사용 매뉴얼](doc/06-manual.md)
+- [사용 설명서](doc/07-user-guide.md): 글을 쓰는 사람용, 그림 포함
+- [사용 매뉴얼](doc/06-manual.md): 개발자용
 - [기능 리스트](doc/01-features.md)
 - [구조 설계](doc/02-architecture.md)
 - [메일 설계](doc/03-email.md)
