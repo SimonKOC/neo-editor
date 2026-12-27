@@ -244,6 +244,47 @@ describe('셀 테두리', () => {
     expect(cellBorders(editor)).toEqual([null, null, null, null]);
   });
 
+  it('한쪽 선과 안쪽 가로선만 바꾸고, 같은 선인지 알려준다', () => {
+    const editor = open();
+    editor.insertTable(3, 3);
+    let cells = cellPositions(editor);
+    editor.engine.commands.setCellSelection({ anchorCell: cells[0], headCell: cells[4] });
+    editor.engine.commands.setCellBorders('bottom', RED);
+    expect(cellBorders(editor).map((b) => b && Object.keys(b).filter((side) => b[side] === '2px solid #ff0000').join())).toEqual([
+      null, null, null, 'bottom', 'bottom', null, 'top', 'top', null,
+    ]);
+    expect(editor.hasCellBorders('bottom', RED)).toBe(true);
+    expect(editor.hasCellBorders('top', RED)).toBe(false);
+    editor.engine.commands.setCellBorders('horizontal', { ...RED, style: 'double' });
+    expect(cellBorders(editor)[0].bottom).toBe('3px double #ff0000');
+    expect(cellBorders(editor)[0].right).toBe('1px solid #bfbfbf');
+    // 저장했다가 불러와 색 표기가 바뀌어도 같은 선으로 본다
+    editor.setHTML(expectStable(editor.getHTML()));
+    cells = cellPositions(editor);
+    editor.engine.commands.setCellSelection({ anchorCell: cells[0], headCell: cells[4] });
+    expect(editor.hasCellBorders('bottom', RED)).toBe(true);
+    editor.engine.commands.setCellBorders('bottom', null);
+    expect(cellBorders(editor)[6].top).toBe('none');
+    editor.engine.commands.setTextSelection(cells[0] + 2);
+    expect(editor.hasCellBorders('inner', RED)).toBeNull();
+  });
+
+  it('고른 선만 바꾸고 한 번에 실행 취소한다', () => {
+    const editor = open();
+    editor.insertTable(2, 2);
+    const before = editor.getHTML();
+    const cells = cellPositions(editor);
+    editor.engine.commands.setCellEdges([{ pos: cells[0], side: 'right' }, { pos: cells[2], side: 'right' }], RED);
+    expect(cellBorders(editor).map((b) => [b.left, b.right].indexOf('2px solid #ff0000'))).toEqual([1, 0, 1, 0]);
+    editor.engine.commands.setCellEdges([{ pos: cells[0], side: 'right' }], null);
+    expect(cellBorders(editor)[1].left).toBe('none');
+    editor.engine.commands.undo();
+    expect(cellBorders(editor)[1].left).toBe('2px solid #ff0000');
+    editor.engine.commands.undo();
+    expect(editor.getHTML()).toBe(before);
+    expect(editor.engine.commands.setCellEdges([{ pos: 0, side: 'top' }], RED)).toBe(false);
+  });
+
   it('행과 열을 추가하면 바깥 선과 안쪽 선을 이어받는다', () => {
     const [outer, inner] = ['3px solid #0000ff', '2px solid #ff0000'];
     for (const command of ['addRowBefore', 'addRowAfter', 'addColumnBefore', 'addColumnAfter'] as const) {
@@ -310,6 +351,35 @@ describe('셀 테두리', () => {
     expectStable(editor.getHTML());
     editor.engine.commands.setTableStyle(TABLE_STYLES.plain);
     expect(editor.getHTML()).toBe(plain);
+  });
+
+  it('모든 표 스타일이 저장해도 그대로이고, 기본으로 되돌아온다', () => {
+    const editor = open();
+    editor.insertTable(4, 3);
+    const plain = editor.getHTML();
+    const seen = new Set<string>();
+    for (const style of Object.values(TABLE_STYLES)) {
+      editor.engine.commands.setTableStyle(style);
+      seen.add(expectStable(editor.getHTML()));
+    }
+    expect(seen.size).toBe(Object.keys(TABLE_STYLES).length);
+    editor.engine.commands.setTableStyle(TABLE_STYLES.plain);
+    expect(editor.getHTML()).toBe(plain);
+  });
+
+  it('어두운 제목은 글자를 흰색으로 하고, 밝은 배경으로 바꾸면 되돌린다', () => {
+    const editor = open();
+    editor.insertTable(3, 2);
+    editor.engine.commands.setTableStyle(TABLE_STYLES.totalBlue);
+    const white = () => editor.getHTML().match(/[ "]color: rgb\(255, 255, 255\)/g)?.length ?? 0;
+    expect(white()).toBe(2);
+    editor.setHTML(editor.getHTML());
+    expect(white()).toBe(2);
+    editor.engine.commands.setTextSelection(cellPositions(editor)[0] + 2);
+    editor.engine.commands.setCellBackground('#6b21a8');
+    expect(white()).toBe(2);
+    editor.engine.commands.setCellBackground('#ffe699');
+    expect(white()).toBe(1);
   });
 
   it('병합된 셀과 세로 정렬을 유지한다', () => {

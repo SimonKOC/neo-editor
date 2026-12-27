@@ -397,8 +397,8 @@ function borderLine(value: string | undefined): string {
   if (!style || style === 'none' || style === 'hidden') return 'none';
   const width = tokens.find((t) => /^[\d.]+(pt|px)$/i.test(t));
   const color = tokens.find((t) => t.toLowerCase() !== style && t !== width && !/^(thin|medium|thick)$/i.test(t));
-  const line = style.startsWith('dash') ? 'dashed' : style.startsWith('dot') ? 'dotted' : 'solid';
-  return `${Math.max(1, Math.round(toPx(width ?? '1px')))}px ${line} ${!color || /^(windowtext|auto)$/i.test(color) ? '#000000' : color}`;
+  const line = style.startsWith('dash') ? 'dashed' : style.startsWith('dot') ? 'dotted' : style === 'double' ? 'double' : 'solid';
+  return `${Math.max(line === 'double' ? 3 : 1, Math.round(toPx(width ?? '1px')))}px ${line} ${!color || /^(windowtext|auto)$/i.test(color) ? '#000000' : color}`;
 }
 
 function backgroundOf(css: Css): string | undefined {

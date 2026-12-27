@@ -1,3 +1,5 @@
+<img src="apps/demo/public/logo.svg" width="64" height="64" alt="Neo Editor 로고">
+
 # Neo Editor
 
 표와 이미지를 편집하고, HTML로 저장하고, 메일용으로 내보낼 수 있는 웹 오피스 에디터 라이브러리입니다.

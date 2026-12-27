@@ -1,4 +1,5 @@
-import { TABLE_STYLES, type BorderLine, type BorderMode, type CopiedFormat, type EditorCore, type TableStyle } from '@neo-editor/core';
+import { TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CopiedFormat, type EditorCore, type TableStyle } from '@neo-editor/core';
+import { createBorderPen, type PenMode } from './border-pen';
 import { canReadLocalFonts, findFont, firstFamily, isLocalFontsAllowed, readLocalFonts, type Font } from './fonts';
 import { format, type Messages } from './i18n';
 import { drawIcon, ICONS, type Icon } from './icons';
@@ -118,6 +119,10 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   const updaters: (() => void)[] = [];
   const cleanups: (() => void)[] = [];
   const closers: (() => void)[] = [];
+  /** 테두리 창에서 고른 선. 창을 닫아도 남아 있고, 선 그리기에도 쓴다. */
+  const borderLine: BorderLine = { width: 1, style: 'solid', color: '#1f2328' };
+  const pen = createBorderPen(core, borderLine, () => refresh());
+  cleanups.push(pen.destroy);
 
   const main = row();
   const tableRow = row();
@@ -364,7 +369,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       none: t.noColor,
       showCurrentOnly: true,
       current: () => engine.getAttributes(engine.isActive('tableHeader') ? 'tableHeader' : 'tableCell').backgroundColor,
-      apply: (v) => chain().setCellAttribute('backgroundColor', v).run(),
+      apply: (v) => chain().setCellBackground(v).run(),
     }),
     borderPicker(),
     iconSelect(
@@ -540,17 +545,14 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         });
         const sample = document.createElement('span');
         sample.className = 'oe-table-sample';
-        for (let cell = 0; cell < 12; cell++) {
+        for (let i = 0; i < 12; i++) {
           const box = document.createElement('i');
-          const row = Math.floor(cell / 3);
-          box.style.backgroundColor = (row === 0 ? style.header : row === 2 ? style.band : '') ?? '';
-          box.style.borderColor = style.line;
-          if (style.rule) {
-            box.style.borderLeftStyle = box.style.borderRightStyle = 'none';
-            if (row === 0) box.style.borderTopColor = box.style.borderBottomColor = style.rule;
-            if (row === 1) box.style.borderTopColor = style.rule;
-            if (row === 3) box.style.borderBottomColor = style.rule;
-          }
+          const [left, top] = [i % 3, Math.floor(i / 3)];
+          const { borders, backgroundColor, whiteText } = tableStyleCell(style, { left, top, right: left + 1, bottom: top + 1 }, 3, 4);
+          for (const [side, value] of Object.entries(borders)) box.style.setProperty(`border-${side}`, value);
+          box.style.backgroundColor = backgroundColor ?? '';
+          // 글자가 들어갈 자리
+          box.style.setProperty('--oe-text', whiteText ? '#ffffff' : '#9aa1ac');
           sample.append(box);
         }
         el.append(sample, names[i]);
@@ -942,38 +944,104 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
 
   function borderPicker() {
     return popup(ICONS.border, t.border, (panel, close) => {
-      const line: BorderLine = { width: 1, style: 'solid', color: '#1f2328' };
-      const options = document.createElement('div');
-      options.className = 'oe-group';
-      options.append(
-        colorPicker(t.borderColor, t.borderColor, {
-          initial: line.color,
-          recommended: TEXT_COLORS,
-          names: t.textColorNames,
-          current: () => line.color,
-          apply: (v) => (line.color = v!),
-        }),
-        select(t.borderWidth, [['1px', '1'], ['2px', '2'], ['3px', '3']], (v) => (line.width = Number(v) as 1 | 2 | 3), () => String(line.width)),
-        select(
-          t.borderStyle,
-          [[t.solid, 'solid'], [t.dashed, 'dashed'], [t.dotted, 'dotted']],
-          (v) => (line.style = v as BorderLine['style']),
-          () => line.style,
-        ),
+      panel.classList.add('oe-borders');
+      const updates: (() => void)[] = [];
+      const update = () => updates.forEach((run) => run());
+      const section = (title: string, className: string, ...items: HTMLElement[]) => {
+        const el = document.createElement('div');
+        el.className = className;
+        el.setAttribute('role', 'group');
+        el.setAttribute('aria-label', title);
+        el.append(...items);
+        return el;
+      };
+      /** 선을 직접 보여주는 버튼 */
+      const lineButton = (title: string, css: string, pick: () => void, isOn: () => boolean) => {
+        const el = button('', title, () => {
+          pick();
+          update();
+        });
+        const sample = document.createElement('i');
+        sample.style.borderTop = css;
+        el.append(sample);
+        updates.push(() => el.setAttribute('aria-pressed', String(isOn())));
+        return el;
+      };
+      const styles = ([['solid', t.solid], ['dashed', t.dashed], ['dotted', t.dotted], ['double', t.double]] as const).map(([style, label]) =>
+        lineButton(label, `${style === 'double' ? 3 : 1}px ${style}`, () => (borderLine.style = style), () => borderLine.style === style),
       );
-      const modes = document.createElement('div');
-      modes.className = 'oe-group';
-      const labels: [BorderMode, string][] = [['all', t.borderAll], ['outer', t.borderOuter], ['inner', t.borderInner], ['none', t.borderNone]];
-      modes.append(
-        ...labels.map(([mode, label]) =>
-          button(label, label, () => {
-            chain().setCellBorders(mode, line).run();
-            close();
-          }),
-        ),
+      const widths = ([1, 2, 3] as const).map((width) => {
+        const isOn = () => (borderLine.style === 'double' ? 3 : borderLine.width) === width;
+        const el = lineButton(`${width}px`, `${width}px solid`, () => (borderLine.width = width), isOn);
+        updates.push(() => (el.disabled = borderLine.style === 'double'));
+        return el;
+      });
+
+      const place = (icon: Icon, label: string, title: string, run: () => void) => {
+        const el = button(icon, title, run);
+        el.setAttribute('aria-label', label);
+        el.append(label);
+        return el;
+      };
+      const mode = (value: BorderMode, icon: Icon, label: string) => {
+        // 한쪽 선은 여러 개를 이어서 고르므로 창을 닫지 않고, 다시 누르면 지운다.
+        const toggles = !['all', 'outer', 'inner', 'none'].includes(value);
+        const el = place(icon, label, label, () => {
+          chain().setCellBorders(value, toggles && core.hasCellBorders(value, borderLine) ? null : borderLine).run();
+          if (toggles) update();
+          else close();
+        });
+        updates.push(() => {
+          const state = core.hasCellBorders(value, borderLine);
+          el.disabled = state === null;
+          if (toggles) el.setAttribute('aria-pressed', String(!!state));
+        });
+        return el;
+      };
+      const penButton = (value: PenMode, icon: Icon, label: string) => {
+        const el = place(icon, label, t.borderPenHint.replace('{0}', label), () => {
+          pen.set(pen.mode() === value ? null : value);
+          close();
+        });
+        updates.push(() => el.setAttribute('aria-pressed', String(pen.mode() === value)));
+        return el;
+      };
+
+      const color = colorPicker(t.borderColor, t.borderColor, {
+        initial: borderLine.color,
+        recommended: TEXT_COLORS,
+        names: t.textColorNames,
+        current: () => borderLine.color,
+        apply: (v) => {
+          borderLine.color = v!;
+          update();
+        },
+      });
+      const line = document.createElement('div');
+      line.className = 'oe-border-line';
+      line.append(color, section(t.borderStyle, 'oe-line-options', ...styles), section(t.borderWidth, 'oe-line-options', ...widths));
+      const places = section(
+        t.borderPlace,
+        'oe-border-places',
+        mode('all', ICONS.borderAll, t.borderAll),
+        mode('outer', ICONS.borderOuter, t.borderOuter),
+        mode('inner', ICONS.borderInner, t.borderInner),
+        mode('none', ICONS.borderNone, t.borderNone),
+        mode('top', ICONS.borderTop, t.borderTop),
+        mode('bottom', ICONS.borderBottom, t.borderBottom),
+        mode('left', ICONS.borderLeft, t.borderLeft),
+        mode('right', ICONS.borderRight, t.borderRight),
+        mode('horizontal', ICONS.borderHorizontal, t.borderHorizontal),
+        mode('vertical', ICONS.borderVertical, t.borderVertical),
+        penButton('draw', ICONS.borderDraw, t.borderDraw),
+        penButton('erase', ICONS.borderErase, t.borderErase),
       );
-      panel.append(options, modes);
-    });
+      panel.append(line, places);
+      panel.addEventListener('oe-open', update);
+      updaters.push(() => {
+        if (!panel.hidden) update();
+      });
+    }, () => pen.mode() !== null);
   }
 
   let collapsed = false;
@@ -1040,6 +1108,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     const focused = element.contains(document.activeElement) ? document.activeElement : null;
     collapsed = value;
     closers.forEach((close) => close());
+    pen.set(null);
     element.classList.toggle('oe-collapsed', value);
     tableRow.hidden = value;
     foldLines();
@@ -1074,6 +1143,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     /** 편집 화면이 아니면 보기와 관련된 도구만 남긴다. */
     setView(view: 'edit' | 'source' | 'preview') {
       sourceButton?.setAttribute('aria-pressed', String(view === 'source'));
+      if (view !== 'edit') pen.set(null);
       for (const el of element.querySelectorAll<HTMLElement>('.oe-row > .oe-group > *')) el.inert = view !== 'edit' && !viewTools.has(el);
       keepStop();
     },

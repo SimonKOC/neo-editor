@@ -1,3 +1,4 @@
+import { hasCellBorders, type BorderLine, type BorderMode } from './cells';
 import { applyFormat, copyFormat, type CopiedFormat } from './copy-format';
 import { Editor, type Extensions } from '@tiptap/core';
 import { DOMParser as SchemaParser, DOMSerializer, Fragment, Slice } from '@tiptap/pm/model';
@@ -13,7 +14,7 @@ import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from 
 
 export { formatSource } from './html';
 export { sanitizeHTML } from './sanitize';
-export { TABLE_STYLES, type BorderLine, type BorderMode, type TableStyle } from './cells';
+export { TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CellEdge, type TableStyle } from './cells';
 export type { CopiedFormat } from './copy-format';
 export type { SearchStatus } from './search';
 export type { TrackedChange } from './track';
@@ -393,6 +394,11 @@ export class EditorCore {
   /** 선택한 이미지의 너비(px). 이미지를 선택하지 않았으면 null */
   getImageWidth(): number | null {
     return this.selectedImage()?.current ?? null;
+  }
+
+  /** 선택한 셀의 해당 선이 모두 line(null이면 선 없음)과 같은지. 해당하는 선이 없으면 null */
+  hasCellBorders(mode: BorderMode, line: BorderLine | null): boolean | null {
+    return hasCellBorders(this.engine.state, mode, line);
   }
 
   /** 선택한 이미지가 이미 그 크기인지 */

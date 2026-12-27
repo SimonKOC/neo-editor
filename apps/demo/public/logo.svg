@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Neo Editor</title>
+  <!-- N의 오른쪽 획은 글자를 쓰는 커서다 -->
+  <rect width="32" height="32" rx="8" fill="#1b1f27"/>
+  <path d="M8.5 23.5v-15l9.5 12" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M23.5 7v18" fill="none" stroke="#6b95ff" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

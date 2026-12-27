@@ -42,6 +42,13 @@ const rowDelete: Icon = [
 ];
 const mergeBase = [tint('M2.5 6.5h14v6h-14z'), ink(box(2.5, 2.5, 14, 14)), ink('M2.5 6.5h14M2.5 12.5h14M9.5 2.5v4M9.5 12.5v4')];
 
+/** 테두리 위치 아이콘. 바꾸지 않는 선은 점선으로 보여준다. */
+const borderIcon = (d: string): Icon => [
+  ['path', { d: 'M3.5 3.5h12v12h-12zM9.5 3.5v12M3.5 9.5h12', 'stroke-dasharray': '0.1 2' }],
+  ...(d ? [accent(d, 2)] : []),
+];
+const PENCIL = 'm4.5 14.5.8-3 7.5-7.5 2.2 2.2-7.5 7.5z';
+
 export const ICONS = {
   undo: [ink('M6.5 3.5l-3 3 3 3M3.5 6.5h8a4.5 4.5 0 0 1 0 9h-4', 1.25)],
   redo: [ink('M13.5 3.5l3 3-3 3M16.5 6.5h-8a4.5 4.5 0 0 0 0 9h4', 1.25)],
@@ -154,6 +161,18 @@ export const ICONS = {
     swatch,
   ],
   border: [ink('M9.5 4v11M4 9.5h11'), accent('M3 3h13v13H3z', 1.6)],
+  borderAll: borderIcon('M3.5 3.5h12v12h-12zM9.5 3.5v12M3.5 9.5h12'),
+  borderOuter: borderIcon('M3.5 3.5h12v12h-12z'),
+  borderInner: borderIcon('M9.5 3.5v12M3.5 9.5h12'),
+  borderNone: borderIcon(''),
+  borderTop: borderIcon('M3.5 3.5h12'),
+  borderBottom: borderIcon('M3.5 15.5h12'),
+  borderLeft: borderIcon('M3.5 3.5v12'),
+  borderRight: borderIcon('M15.5 3.5v12'),
+  borderHorizontal: borderIcon('M3.5 9.5h12'),
+  borderVertical: borderIcon('M9.5 3.5v12'),
+  borderDraw: [tint(PENCIL), ink(PENCIL), accent('M3.5 17.5h13')],
+  borderErase: [dangerTint('m4 11.5 3.5-3.5 5 5-2 2H7.5z'), ink('m4 11.5 7.5-7.5 5 5-6 6H7.5zM7.5 8l5 5'), danger('M3.5 17.5h13')],
   valignTop: [CELL, accent('M5.5 5.5h9M5.5 8.5h6')],
   valignMiddle: [CELL, accent('M5.5 8.5h9M5.5 11.5h6')],
   valignBottom: [CELL, accent('M5.5 11.5h9M5.5 14.5h6')],

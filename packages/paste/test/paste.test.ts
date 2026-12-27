@@ -96,6 +96,11 @@ describe('한글', () => {
   });
 });
 
+it('Excel의 이중선 테두리를 유지한다', () => {
+  const { html } = cleanOfficeHTML('<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta name=ProgId content=Excel.Sheet></head><body><table><tr><td style="border-bottom:2.25pt double windowtext">합계</td></tr></table></body></html>');
+  expect(html).toContain('border-bottom: 3px double #000000');
+});
+
 it('오피스 문서가 아니면 바꾸지 않는다', () => {
   const html = '<p class="x">가 <b>나</b></p>';
   expect(cleanOfficeHTML(html)).toEqual({ html, source: null, lostImages: 0 });

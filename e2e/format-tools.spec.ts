@@ -54,6 +54,8 @@ test('표 스타일을 고르면 표 전체가 바뀐다', async ({ page }) => {
   const { violations } = await new AxeBuilder({ page }).include('.oe-table-styles').analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
   await shot(page, 'table-style');
+  await expect(page.locator('.oe-table-styles button')).toHaveCount(25);
+  await expect(page.locator('.oe-table-styles button').last()).toHaveText('첫 열과 합계');
   await tool(page, '초록').click();
   await expect(cell.first()).toHaveCSS('background-color', 'rgb(220, 243, 234)');
   await expect(cell.last()).toHaveCSS('border-bottom-color', 'rgb(165, 223, 198)');

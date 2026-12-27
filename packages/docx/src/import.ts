@@ -516,10 +516,12 @@ function borders(el: Element | null): Record<string, string> {
       out[name] = 'none';
       continue;
     }
-    const width = Math.max(1, Math.min(6, Math.round(Number(attr(line, 'sz') ?? 4) / 6)));
     const style = /dash/i.test(kind) ? 'dashed' : /^dot/i.test(kind) ? 'dotted' : kind === 'double' ? 'double' : 'solid';
     const color = attr(line, 'color') ?? '';
-    out[name] = `${style === 'double' ? Math.max(3, width) : width}px ${style} #${/^[\da-f]{6}$/i.test(color) ? color.toLowerCase() : '000000'}`;
+    // 이중선은 선 하나의 두께가 적혀 있으므로 사이까지 더해 세 배로 한다.
+    const size = Number(attr(line, 'sz') ?? 4) / 6;
+    const width = style === 'double' ? Math.max(3, Math.min(6, Math.round(size * 3))) : Math.max(1, Math.min(6, Math.round(size)));
+    out[name] = `${width}px ${style} #${/^[\da-f]{6}$/i.test(color) ? color.toLowerCase() : '000000'}`;
   }
   return out;
 }

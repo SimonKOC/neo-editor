@@ -105,7 +105,7 @@ test('드래그로 고른 셀에 테두리와 세로 정렬을 적용한다', as
   await button(page, '선 색').click();
   await page.locator('.oe-colors:visible').getByLabel('색상 코드').fill('#ff0000');
   await page.keyboard.press('Enter');
-  await page.getByLabel('선 두께').selectOption('2');
+  await button(page, '2px').click();
   await button(page, '바깥쪽').click();
   await expect(cell(0)).toHaveCSS('border-top', '2px solid rgb(255, 0, 0)');
   await expect(cell(4)).toHaveCSS('border-right', '2px solid rgb(255, 0, 0)');

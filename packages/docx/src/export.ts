@@ -236,7 +236,7 @@ class Writer {
         col += cell.colSpan;
         const header = cell.tagName === 'TH';
         const fill = hex(cell.style.backgroundColor);
-        const inner: Context = { left: 0, quote: false, level: -1, width: width - 16, run: header ? { bold: true } : {} };
+        const inner: Context = { left: 0, quote: false, level: -1, width: width - 16, run: { ...(header && { bold: true }), ...(hex(cell.style.color) && { color: hex(cell.style.color) }) } };
         const children = await this.blocks(cell, inner);
         // Word의 셀은 문단으로 끝나야 한다.
         if (!children.length || children.at(-1) instanceof Table) children.push(new Paragraph({}));
@@ -335,8 +335,8 @@ function border(cell: HTMLElement, side: 'top' | 'right' | 'bottom' | 'left') {
   const width = parseFloat(get('width'));
   if (!style || style === 'none' || style === 'hidden' || width === 0) return { style: BorderStyle.NONE, size: 0, color: 'auto' };
   const line = { dashed: BorderStyle.DASHED, dotted: BorderStyle.DOTTED, double: BorderStyle.DOUBLE }[style] ?? BorderStyle.SINGLE;
-  // 단위는 1/8pt
-  return { style: line, size: Math.max(2, Math.round((width || 1) * 6)), color: hex(get('color')) ?? '000000' };
+  // 단위는 1/8pt. 이중선은 전체가 아니라 선 하나의 두께를 적는다.
+  return { style: line, size: Math.max(2, Math.round((width || 1) * (style === 'double' ? 2 : 6))), color: hex(get('color')) ?? '000000' };
 }
 
 /** 저장된 열 너비를 쓰고, 정하지 않은 열은 남은 너비를 나눈다. 종이보다 넓으면 비율대로 줄인다. */

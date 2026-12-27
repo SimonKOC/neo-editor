@@ -226,11 +226,24 @@
 .oe-root input[type='checkbox'] { accent-color: var(--oe-a); }
 .oe-content p[data-caption].is-empty::before { content: attr(data-placeholder); position: absolute; color: #7b838d; pointer-events: none; }
 .oe-painting .oe-content { cursor: copy; }
-.oe-table-styles { display: grid; grid-template-columns: repeat(3, 92px); gap: 8px; }
-.oe-root .oe-table-styles button { padding: 10px 9px 8px; border: 1px solid var(--oe-line); border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.oe-border-line, .oe-line-options { display: flex; align-items: center; }
+.oe-border-line { justify-content: space-between; gap: 8px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--oe-line); }
+.oe-line-options { gap: 1px; padding: 2px; border-radius: 8px; background: #eef0f4; }
+.oe-bar .oe-line-options .oe-btn { width: 30px; min-width: 30px; height: 24px; padding: 0 5px; border-radius: 6px; }
+.oe-bar .oe-line-options .oe-btn[aria-pressed='true'] { background: #fff; box-shadow: 0 0 0 1px var(--oe-a); }
+.oe-line-options i { width: 100%; pointer-events: none; }
+.oe-border-places { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.oe-bar .oe-border-places .oe-btn { flex-direction: column; gap: 4px; width: auto; min-width: 78px; height: 52px; padding: 0 4px; font-size: 12px; }
+/* 표의 선을 긋거나 지우는 동안 */
+.oe-pen .oe-content :is(table, table *) { cursor: crosshair; }
+.oe-pen-overlay { position: absolute; inset: 0; z-index: 8; overflow: hidden; pointer-events: none; }
+.oe-pen-overlay i { position: absolute; background: var(--oe-danger); }
+.oe-table-styles { display: grid; grid-template-columns: repeat(auto-fill, 88px); justify-content: center; gap: 6px; width: min(484px, 100vw - 60px); max-height: min(440px, 70vh); scrollbar-width: thin; margin: -4px; padding: 4px; overflow-y: auto; }
+.oe-root .oe-table-styles button { padding: 8px 8px 6px; border: 1px solid var(--oe-line); border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
 .oe-root .oe-table-styles button:hover, .oe-root .oe-table-styles button:focus-visible { border-color: var(--oe-a); outline: none; box-shadow: 0 0 0 3px var(--oe-a-ring); }
 .oe-table-sample { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 1px 6px 0; pointer-events: none; }
-.oe-table-sample i { height: 11px; margin: 0 -1px -1px 0; border: 1px solid; background: #fff; }
+.oe-table-sample i { display: flex; align-items: center; height: 10px; margin: 0 -1px -1px 0; padding: 0 5px; }
+.oe-table-sample i::before { content: ''; flex: 1; height: 1px; background: var(--oe-text); }
 .oe-draft { display: flex; align-items: center; gap: 6px; padding: 7px 14px; background: var(--oe-a-soft); border-bottom: 1px solid color-mix(in srgb, var(--oe-a) 22%, #fff); }
 .oe-draft[hidden] { display: none; }
 .oe-draft span { margin-right: auto; }

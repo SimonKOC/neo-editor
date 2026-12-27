@@ -36,6 +36,16 @@ it.each([
   expect(await roundTrip(source)).toBe(source);
 });
 
+it('어두운 셀의 흰 글자를 유지한다', async () => {
+  const { html } = await importDocx(await bytes(await exportDocx('<table><tbody><tr><td style="background-color: #1e4f9c; color: #ffffff"><p>가</p></td></tr></tbody></table>')));
+  expect(html).toMatch(/color: #ffffff[^>]*>가/i);
+});
+
+it('이중선 테두리를 유지한다', async () => {
+  const { html } = await importDocx(await bytes(await exportDocx('<table><tbody><tr><td style="border: 3px double #ff0000"><p>가</p></td></tr></tbody></table>')));
+  expect(html).toContain('border-bottom: 3px double');
+});
+
 it('가져온 이미지는 주소로 읽고, 실패하면 대체 텍스트를 남긴다', async () => {
   const loadImage = vi.fn(async (url: string) => (url.includes('ok') ? Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0)) : Promise.reject(new Error('CORS'))));
   const file = await bytes(await exportDocx('<img src="https://x.test/ok.png"><img src="https://x.test/no.png" alt="실패한 그림">', { loadImage }));

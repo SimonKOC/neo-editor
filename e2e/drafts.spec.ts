@@ -28,6 +28,7 @@ test('새로고침한 뒤 작성하던 글을 복구한다', async ({ page }) =>
   await bar(page).getByRole('button', { name: '복구' }).click();
   await expect(content(page)).toHaveText('작성 중');
   await expect(bar(page)).toBeHidden();
+  await expect(content(page)).toBeFocused(); // 엔진은 다음 화면을 그릴 때 커서를 넣는다
   await page.keyboard.press('Control+z');
   await expect(content(page)).toHaveText('');
 });
