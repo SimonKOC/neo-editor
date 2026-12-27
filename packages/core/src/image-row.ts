@@ -82,7 +82,9 @@ function layOut(schema: Schema, cells: { cell: Node; size: Size | null }[], avai
   const sized = cells.map(({ cell, size }, i) => {
     const width = Math.max(MIN - PADDING, Math.floor(ratios[i] * height));
     const picture = cell.firstChild!;
-    const attrs = { ...picture.attrs, width, height: size && Math.max(1, Math.round(width / ratios[i])) };
+    // 칸 안에서는 글을 흘릴 자리가 없다.
+    const align = String(picture.attrs.align).startsWith('wrap-') ? null : picture.attrs.align;
+    const attrs = { ...picture.attrs, align, width, height: size && Math.max(1, Math.round(width / ratios[i])) };
     return cell.type.create(
       { ...cell.attrs, colwidth: [width + PADDING] },
       cell.content.replaceChild(0, picture.type.create(attrs, null, picture.marks)),

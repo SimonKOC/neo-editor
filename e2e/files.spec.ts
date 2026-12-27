@@ -7,6 +7,11 @@ test.beforeEach(async ({ page }) => {
 for (const how of ['drop', 'paste']) {
   test(`지원하지 않는 파일은 브라우저가 열지 않게 막고 알린다 (${how})`, async ({ page }) => {
     const prevented = await page.evaluate((how) => {
+      // 파일을 올릴 곳이 없는 편집기
+      const w = window as any;
+      const Editor = w.editor.constructor;
+      w.editor.destroy();
+      w.editor = Editor.create('#editor');
       const body = document.querySelector('.oe-content')!;
       const data = new DataTransfer();
       data.items.add(new File(['x'], 'a.pdf', { type: 'application/pdf' }));
@@ -46,5 +51,5 @@ test('너무 큰 이미지를 올리면 이유를 알 수 있다', async ({ page
     const response = await fetch('/api/images', { method: 'POST', body });
     return [response.status, (await response.json()).message];
   });
-  expect(result).toEqual([413, '이미지는 10MB까지 올릴 수 있습니다']);
+  expect(result).toEqual([413, '10MB까지 올릴 수 있습니다']);
 });

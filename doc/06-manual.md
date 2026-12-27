@@ -3,7 +3,7 @@
 글을 쓰는 사람은 [화면 사용법](#화면-사용법)을, 페이지에 에디터를 넣는 개발자는 [페이지에 넣기](#페이지에-넣기)부터 보면 됩니다.
 
 - **글쓰기:** [화면 사용법](#화면-사용법) · [단축키](#단축키)
-- **적용:** [페이지에 넣기](#페이지에-넣기) · [본문 저장하고 불러오기](#본문-저장하고-불러오기) · [이미지 업로드](#이미지-업로드) · [Vue](#vue) · [React](#react)
+- **적용:** [페이지에 넣기](#페이지에-넣기) · [본문 저장하고 불러오기](#본문-저장하고-불러오기) · [이미지 업로드](#이미지-업로드) · [파일 첨부](#파일-첨부) · [Vue](#vue) · [React](#react)
 - **설정:** [옵션](#옵션) · [메서드](#메서드) · [임시 저장](#임시-저장)
 - **연동:** [Word 파일](#word-파일) · [공동 편집](#공동-편집) · [메일 보내기](#메일-보내기) · [메일 서버](#메일-서버)
 - [자주 겪는 문제](#자주-겪는-문제)
@@ -41,6 +41,7 @@
 - **넣기:** `표 넣기`를 누르고 크기를 고릅니다.
 - **병합:** 셀을 드래그해 선택하고 `셀 병합`을 누릅니다. 나눌 때는 `셀 분할`입니다.
 - **열 너비:** 열 경계를 끕니다.
+- **행 높이:** 행 아래의 선을 끌거나, 표 도구의 `행 높이`에 px를 적고 `Enter`를 누릅니다. 셀을 드래그해 여러 행을 선택하고 적으면 모두 바뀝니다. 선을 두 번 누르거나 칸을 비우면 내용에 맞춰집니다. 내용이 더 크면 적은 값보다 높아집니다.
 - **제목 행:** 표 안에 커서를 두고 `제목 행`을 누르면 첫 줄이 항목 이름을 적는 줄이 되고 글자가 굵어집니다. 다시 누르면 보통 행으로 돌아갑니다. Word로 저장하면 표가 여러 쪽으로 넘어갈 때 쪽마다 첫 줄이 반복됩니다. 배경색은 `표 스타일`이나 `셀 배경`으로 따로 넣습니다.
 - **꾸미기:** `셀 배경`, `테두리`, `세로 정렬`, `표 스타일`을 씁니다.
 - **표 스타일:** 표 안에 커서를 두고 `표 스타일`에서 견본 25개 중 하나를 누르면 표 전체에 적용됩니다. 선만 있는 것, 옅은 제목, 진한 제목, 줄무늬, 첫 열이나 합계 행을 강조한 것이 있습니다. 제목이 진한 스타일은 첫 행의 글자가 흰색으로 보이며, 글자에 직접 준 색은 바뀌지 않습니다. 줄무늬나 합계 행은 행을 추가하거나 지운 뒤 다시 골라야 맞습니다. `기본`을 고르면 처음 모양으로 돌아갑니다.
@@ -54,7 +55,18 @@
 - **넣기:** `이미지 넣기`로 고르거나, 붙여넣거나, 본문에 끌어다 놓습니다. PNG, JPG, GIF, WebP, BMP를 쓸 수 있습니다. 처음에는 너비 240px로 작게 들어갑니다.
 - **나란히 넣기:** 이미지를 누르고 `이미지 나란히 넣기`로 사진을 고르면 오른쪽 옆에 같은 높이로 들어갑니다. 여러 장을 한 번에 고를 수 있고, 다시 누르면 같은 줄에 이어서 들어갑니다. 테두리 없는 표에 담기므로, 사진 사이의 경계를 끌면 칸 너비가 바뀌고 표 도구의 `열 삭제`로 사진을 칸째 뺄 수 있습니다.
 - **크기와 위치:** 이미지를 누르면 뜨는 메뉴에 너비(px)를 적고 `적용`이나 `Enter`를 누르거나, `본문 너비`, `원래 크기`를 누르거나, 모서리를 끌어 크기를 바꾸고, 정렬 버튼으로 위치를 정합니다.
+- **옆으로 글 흘리기:** 이미지를 누르면 뜨는 메뉴에서 `왼쪽에 두고 글 흘리기`나 `오른쪽에 두고 글 흘리기`를 누르면 다음 글이 이미지 옆으로 올라옵니다. `한 줄 전체 차지`를 누르면 풀려서 글이 이미지 위아래에만 놓입니다. 이미지를 본문만큼 크게 하려면 `본문 너비`를 누릅니다. 여기까지만 흘리고 싶으면 `구분선`을 넣습니다. 휴대폰처럼 좁은 화면에서는 이미지가 한 줄을 차지합니다. 캡션이 있거나 나란히 넣은 이미지에는 쓸 수 없습니다.
 - **캡션:** 이미지를 선택하고 `이미지 캡션`을 누릅니다.
+
+### 동영상
+
+`동영상 넣기`를 누르고 유튜브, Vimeo, 네이버 TV의 주소나 공유 코드를 붙여넣습니다. `.mp4`, `.webm`처럼 동영상 파일의 주소도 됩니다. 컴퓨터에 있는 동영상 파일을 올리는 기능은 없습니다.
+
+편집하는 동안에는 대표 그림만 보이고, 저장한 글에서 재생됩니다. 누르면 이미지처럼 너비와 정렬, 캡션을 바꿀 수 있습니다. 재생할 수 없는 미리보기, 인쇄, 메일, Word에서는 동영상을 여는 링크로 바뀝니다.
+
+### 파일 첨부하기
+
+`파일 첨부`로 고르거나 본문에 끌어다 놓으면 이름과 크기가 적힌 링크가 들어갑니다. 글을 보는 사람이 누르면 파일을 내려받습니다. 지울 때는 글자처럼 `Backspace`를 누릅니다. 페이지에 파일을 저장할 서버가 연결되어 있을 때만 버튼이 보입니다. 메일에는 파일이 아니라 내려받는 링크가 들어갑니다.
 
 ### Word, Excel, 한글에서 붙여넣기
 
@@ -73,6 +85,24 @@
 ### 변경 추적
 
 `변경 추적`에서 `변경 내용 추적하기`를 켜면 추가하고 지운 내용이 표시됩니다. 같은 목록에서 하나씩 또는 한꺼번에 적용하거나 취소합니다. 목록이나 인용으로 바꾸거나 셀을 병합하면, 바뀐 문단이나 표가 통째로 지운 것과 새로 넣은 것으로 나란히 보입니다.
+
+### 댓글
+
+- **달기:** 글자를 선택하고, 옆에 뜨는 메뉴나 툴바의 `댓글`을 누른 뒤 내용을 적고 `Enter`를 누릅니다. `Shift+Enter`는 줄을 바꿉니다.
+- **보기:** 댓글을 단 글자는 노란 바탕으로 보입니다. 그 글자를 누르면 댓글이 뜨고, 툴바의 `댓글`에서는 모든 댓글을 봅니다. 목록에서 노란 줄이 붙은 글자를 누르면 그 자리로 갑니다.
+- **답글과 해결:** 댓글 아래에 답글을 적습니다. `해결`을 누르면 본문의 표시가 사라지고 목록 아래쪽에 남으며, `다시 열기`로 되돌립니다. `삭제`는 답글까지 모두 지웁니다. 잘못 지웠으면 `Ctrl+Z`를 누릅니다.
+
+댓글을 단 글자를 지우면 댓글도 사라집니다. 이미지와 동영상에는 달 수 없습니다. 미리보기, 인쇄, 메일, Word에는 나타나지 않습니다.
+
+### 휴대폰에서 쓰기
+
+손가락으로 쓰는 좁은 화면에서는 툴바가 한 줄로 바뀝니다. 옆으로 밀면 나머지 도구가 나오고, 표 도구는 커서가 표 안에 있을 때만 보입니다. 접기 버튼과 너비를 끄는 손잡이는 나오지 않습니다.
+
+- 표의 세로선을 옆으로 끌면 열 너비가 바뀝니다. 행 높이는 표 도구의 `행 높이`에 적습니다.
+- 이미지를 누르고 모서리의 점을 끌면 크기가 바뀝니다.
+- 셀 여러 개를 끌어서 선택할 수는 없습니다. 셀 병합은 PC에서 하세요.
+
+페이지의 `<head>`에 `<meta name="viewport" content="width=device-width, initial-scale=1">`이 있어야 합니다.
 
 ### 인쇄와 PDF
 
@@ -151,9 +181,15 @@ editor.setHTML(contents);
 
 - 본문이 비어 있으면 `getHTML()`은 `''`입니다.
 - 변경 추적 기록은 HTML에 함께 저장됩니다. 기록 없이 최종본만 필요하면 `getHTML({ changes: 'accept' })`를 씁니다. 표의 행과 셀은 태그로 감쌀 수 없어 `data-changes` 속성에 기록되므로, 서버의 필터에서 이 속성을 지우지 마세요.
+- 동영상은 `<iframe>`으로 저장됩니다. 서버의 필터에서는 `https://www.youtube-nocookie.com/embed/`, `https://player.vimeo.com/video/`, `https://tv.naver.com/embed/`로 시작하는 주소만 허용하세요. CSP를 쓰는 페이지라면 `frame-src`에 이 사이트들을, 유튜브의 대표 그림을 보려면 `img-src`에 `https://i.ytimg.com`을 넣습니다.
+- 댓글도 `<span data-comment="…">`로 HTML에 함께 저장됩니다. 화면에는 보이지 않지만 페이지 소스에는 남으므로, 글을 공개할 때는 댓글과 변경 기록을 뺀 `getHTML({ changes: 'accept', comments: 'remove' })`를 쓰세요. 작성자 이름은 `author` 옵션으로 정하며, 브라우저에서 바꿀 수 있는 값이므로 증거로 쓸 수는 없습니다.
 - 브라우저의 XSS 필터는 우회할 수 있으므로, HTML을 저장하는 서버에서도 반드시 검증하세요.
 
 ### 색 바꾸기
+
+`theme` 옵션에 `'dark'`를 주면 어두운 화면으로 보이고, `'auto'`를 주면 사용자의 기기 설정을 따릅니다. 기본은 밝은 화면입니다. 실행 중에는 `setTheme('dark')`로 바꿉니다.
+
+어두운 화면은 편집할 때만 적용됩니다. 저장한 HTML과 메일은 같고, `미리보기` 탭은 늘 실제 결과대로 흰 바탕에 보여줍니다. 어두운 글자색은 읽을 수 있게 밝혀 보여주지만, 바탕색을 정한 셀과 형광펜은 원래 색 그대로 보입니다. 검은색으로 정한 표 테두리는 어두운 화면에서 잘 보이지 않습니다.
 
 사용하는 페이지의 CSS에서 `--oe-accent`를 정하면 아이콘, 선택 표시, `적용` 버튼이 그 색으로 바뀝니다. 버튼의 글자가 흰색이므로 진한 색을 고르세요.
 
@@ -231,6 +267,20 @@ Word에서 붙여넣은 그림은 자동으로 올립니다. Word 파일을 열�
 editor.setHTML(html);
 await editor.uploadEmbeddedImages(); // 모두 바꿨으면 true
 ```
+
+## 파일 첨부
+
+파일을 받을 서버 주소를 `uploadFile`에 적습니다. 요청과 응답은 [이미지 업로드](#이미지-업로드)와 같고, 주소 대신 함수를 줄 수도 있습니다.
+
+```js
+NeoEditor.create('#editor', { uploadImage: '/api/images', uploadFile: '/api/files' }); // 주소는 예시
+```
+
+본문에는 파일이 아니라 링크만 저장됩니다. `<a href="…" download="보고서.pdf" data-attachment="크기(바이트)">` 모양이며, 서버의 필터에서 `download`와 `data-attachment` 속성을 지우지 마세요.
+
+- **내려받게 하기:** 저장한 파일은 `Content-Disposition: attachment`로 응답하세요. HTML 같은 파일이 같은 사이트의 페이지로 열리면 로그인 정보를 빼앗길 수 있습니다. `examples/image-server/images.mjs`가 이렇게 합니다.
+- **권한:** 글을 볼 수 있는 사람만 받아야 하는 파일이라면 내려받는 주소에서도 로그인을 확인하세요.
+- **메일:** 용량 때문에 메일에 넣지 않고 링크로 보냅니다. 받는 사람이 열 수 있는 주소여야 합니다.
 
 ## Vue
 
@@ -331,19 +381,22 @@ function Page() {
 | `placeholder` | 없음 | 비어 있을 때 보여줄 안내 문구 |
 | `readOnly` | `false` | 읽기 전용 |
 | `uploadImage` | 없음 | 이미지를 받을 서버 주소(`'/api/images'`) 또는 `async (file) => ({ url })`. 없으면 base64로 문서에 넣음. [이미지 업로드](#이미지-업로드) 참고 |
+| `uploadFile` | 없음 | 첨부 파일을 받을 서버 주소(`'/api/files'`) 또는 `async (file) => ({ url })`. 없으면 `파일 첨부` 버튼이 보이지 않음. [파일 첨부](#파일-첨부) 참고 |
 | `tabs` | `true` | 아래쪽의 편집/HTML/미리보기 탭 |
 | `autosave` | 없음 | `{ key }`. 작성 중인 글을 브라우저에 임시 저장. 아래 [임시 저장](#임시-저장) 참고 |
 | `characterCount` | `false` | 아래쪽에 글자 수 표시 |
-| `trackChanges` | 없음 | `{ author, enabled }`. 변경 기록에 남길 이름과 처음부터 켤지 여부 |
+| `theme` | `'light'` | `'dark'`면 어두운 화면, `'auto'`면 기기 설정을 따름 |
+| `author` | 없음 | 댓글과 변경 기록에 남길 이름 |
+| `trackChanges` | 없음 | `{ enabled: true }`면 처음부터 변경을 추적함. `author`도 주면 변경 기록에는 이 이름을 씀 |
 | `fonts` | `NeoEditor.defaultFonts` | 글꼴 목록. `'Pretendard'`처럼 이름만 주거나 `{ label: '나눔고딕', family: "'Nanum Gothic', sans-serif" }`로 줌. 웹 글꼴은 페이지에서 직접 불러와야 하고, 미리보기와 인쇄에는 PC에 설치된 글꼴만 적용됨 |
 | `localFonts` | `true` | 글꼴 목록에 "내 PC 글꼴 불러오기" 표시. PC용 Chrome과 Edge의 HTTPS(또는 localhost) 페이지에서만 보이고, 처음 한 번 권한을 물음 |
 | `customTools` | 없음 | 직접 만든 버튼. `{ save: { label, icon, run: (editor) => {} } }`로 정의하고 `toolbar`에 `'custom:save'`로 넣음. `icon`은 `<svg>` 문자열이며(`viewBox="0 0 20 20"` 권장, 1px 선으로 표시) 생략하면 `label`을 글자로 표시 |
 | `collaboration` | 없음 | 공동 편집 연결. 아래 [공동 편집](#공동-편집) 참고 |
 | `nonce` | 없음 | CSP를 쓰는 페이지의 스타일 nonce |
 
-도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `table` `symbol` `find` `track` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
+도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `video` `file` `table` `symbol` `find` `track` `comment` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
 
-크기와 툴바 접기는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`, `data-width`, `data-min-width`, `data-max-width`, `data-toolbar-collapsible`, `data-toolbar-collapsed`를 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
+크기와 툴바 접기는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`, `data-width`, `data-min-width`, `data-max-width`, `data-toolbar-collapsible`, `data-toolbar-collapsed`, `data-theme`을 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
 
 ```html
 <div id="editor" data-height="500" data-width="800"></div>
@@ -355,13 +408,14 @@ function Page() {
 
 | 메서드 | 설명 |
 |---|---|
-| `getHTML()` | 저장용 HTML. 빈 문서는 `''`. 추적 중인 변경을 적용한 최종본은 `getHTML({ changes: 'accept' })` |
+| `getHTML()` | 저장용 HTML. 빈 문서는 `''`. 변경을 적용하고 댓글을 뺀 최종본은 `getHTML({ changes: 'accept', comments: 'remove' })` |
 | `setHTML(html)` | 문서 불러오기. 실행 취소 기록은 새로 시작. 정리된 항목을 `{ removed }`로 반환 |
 | `setHeight(height)`, `getHeight()` | 높이 바꾸기(숫자는 px, `null`이면 내용에 맞춤), 지금 높이(px) 얻기 |
+| `setTheme(theme)` | 밝은 화면 `'light'`, 어두운 화면 `'dark'`, 기기 설정대로 `'auto'` |
 | `setWidth(width)`, `getWidth()` | 너비 바꾸기(숫자는 px, `null`이면 놓인 자리를 채움), 지금 너비(px) 얻기 |
 | `setToolbarCollapsed(true)`, `isToolbarCollapsed()` | 툴바를 맨 윗줄만 남기고 접기/펴기, 접혀 있는지 확인 |
 | `getText()`, `isEmpty()` | 텍스트만 얻기, 빈 문서인지 확인 |
-| `isUploading()` | 이미지를 업로드하는 중인지 확인. 끝나지 않은 이미지는 `getHTML()`에 없으므로 저장 전에 확인 |
+| `isUploading()` | 이미지나 첨부 파일을 업로드하는 중인지 확인. 끝나지 않은 것은 `getHTML()`에 없으므로 저장 전에 확인 |
 | `uploadEmbeddedImages()` | 본문에 base64로 들어 있는 이미지를 `uploadImage`로 올려 주소로 바꿈. 끝나면 남은 base64가 없는지를 `true`/`false`로 반환 |
 | `focus()`, `setReadOnly(true)` | 커서 두기, 읽기 전용 전환 |
 | `on(event, handler)` | `change`, `selection`, `focus`, `blur`. 반환된 함수를 부르면 해제. `change`는 사용자가 편집했을 때만, `blur`는 본문이나 HTML 소스를 벗어날 때 발생 |
@@ -371,6 +425,7 @@ function Page() {
 | `getPrintHTML()` | 인쇄용 HTML 문서 전체를 문자열로 얻기 |
 | `clearDraft(savedHTML)` | 서버에 저장한 뒤 임시 저장한 글 지우기 |
 | `core.getChanges()`, `core.acceptChange(id)`, `core.rejectChange(id)`, `core.setTracking(true)` | 변경 추적. `id`를 생략하면 모든 변경에 적용 |
+| `core.getComments()`, `core.addComment(text)`, `core.replyComment(id, text)`, `core.resolveComment(id)`, `core.deleteComment(id)` | 댓글. `addComment`는 선택한 글자에 달고 `id`를 돌려줌 |
 | `exportEmail()` | `Promise<{ html, text, attachments, warnings }>` |
 | `NeoEditor.toEml(mail, { subject })` | `exportEmail()` 결과를 `.eml` 문자열로 변환 |
 | `destroy()` | 편집기를 없애고 `textarea`를 원래대로 되돌림 |

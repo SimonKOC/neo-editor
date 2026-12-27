@@ -1,12 +1,20 @@
 import DOMPurify from 'dompurify';
+import { isVideoFrame } from './video';
 
 /** 스크립트, 이벤트 속성, 위험한 URL을 제거한다. 저장 서버에서도 별도 검증이 필요하다. */
 export function sanitizeHTML(html: string): string {
-  return DOMPurify.sanitize(html, {
+  const clean = DOMPurify.sanitize(html, {
     USE_PROFILES: { html: true },
-    ADD_ATTR: ['colwidth', 'target'],
+    ADD_TAGS: ['iframe'],
+    ADD_ATTR: ['colwidth', 'target', 'allow', 'allowfullscreen', 'referrerpolicy'],
     FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select'],
   });
+  if (!/<iframe/i.test(clean)) return clean;
+  // 아는 동영상 사이트의 재생기만 남긴다.
+  const template = document.createElement('template');
+  template.innerHTML = clean;
+  for (const frame of template.content.querySelectorAll('iframe')) if (!isVideoFrame(frame.getAttribute('src'))) frame.remove();
+  return template.innerHTML;
 }
 
 const TAG_ALIAS: Record<string, string> = { b: 'strong', i: 'em', strike: 's', del: 's' };

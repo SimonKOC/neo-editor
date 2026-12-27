@@ -1,8 +1,11 @@
-import { TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CopiedFormat, type EditorCore, type TableStyle } from '@neo-editor/core';
+import { MIN_ROW_HEIGHT, TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CopiedFormat, type EditorCore, type TableStyle } from '@neo-editor/core';
+import { commentField, createThreads } from './comments';
 import { createBorderPen, type PenMode } from './border-pen';
 import { canReadLocalFonts, findFont, firstFamily, isLocalFontsAllowed, readLocalFonts, type Font } from './fonts';
 import { format, type Messages } from './i18n';
 import { drawIcon, ICONS, type Icon } from './icons';
+import { createRowResize } from './row-resize';
+import { createTouchDrag } from './touch';
 
 interface Actions {
   toggleSource: () => void;
@@ -26,7 +29,7 @@ const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 const ITEMS = [
   'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'letterSpacing', 'bulletList', 'orderedList', 'outdent', 'indent',
-  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'table', 'symbol', 'find', 'track', 'print', 'fullscreen', 'source',
+  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', 'find', 'track', 'comment', 'print', 'fullscreen', 'source',
 ] as const;
 type ItemName = (typeof ITEMS)[number];
 export type ToolbarItem = ItemName | '|' | `custom:${string}`;
@@ -35,12 +38,12 @@ export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', '|', 'block', 'font', 'size', '|',
   'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear', '|',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'letterSpacing', '|',
-  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'table', 'symbol', '|', 'find', 'track', 'print', 'fullscreen',
+  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', '|', 'find', 'track', 'comment', 'print', 'fullscreen',
 ];
 
 /** 글자를 선택하면 뜨는 메뉴 */
 export const DEFAULT_SELECTION_TOOLBAR: ToolbarItem[] = [
-  'font', 'size', '|', 'bold', 'italic', 'underline', 'strike', '|', 'color', 'background', '|', 'link', 'clear',
+  'font', 'size', '|', 'bold', 'italic', 'underline', 'strike', '|', 'color', 'background', '|', 'link', 'comment', 'clear',
 ];
 
 const SYMBOLS = [
@@ -122,7 +125,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   /** 테두리 창에서 고른 선. 창을 닫아도 남아 있고, 선 그리기에도 쓴다. */
   const borderLine: BorderLine = { width: 1, style: 'solid', color: '#1f2328' };
   const pen = createBorderPen(core, borderLine, () => refresh());
-  cleanups.push(pen.destroy);
+  cleanups.push(pen.destroy, createRowResize(core), createTouchDrag(engine.view.dom as HTMLElement));
 
   const main = row();
   const tableRow = row();
@@ -217,12 +220,14 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   }
 
   const chain = () => engine.chain().focus();
+  /** 선택한 이미지나 동영상의 속성 */
+  const media = () => ['image', 'video'].filter((name) => engine.isActive(name)).map((name) => engine.getAttributes(name))[0];
   const align = (value: 'left' | 'center' | 'right' | 'justify') => () => {
-    if (engine.isActive('image')) chain().setImageAlign(value === 'justify' ? 'left' : value).run();
+    if (media()) chain().setImageAlign(value === 'justify' ? 'left' : value).run();
     else chain().setTextAlign(value).run();
   };
   const isAligned = (value: string) => () =>
-    engine.isActive('image') ? engine.getAttributes('image').align === value : engine.isActive({ textAlign: value });
+    media() ? (media()!.align ?? 'left') === value : engine.isActive({ textAlign: value });
 
   const inCaption = () => !!engine.getAttributes('paragraph').caption;
   const mark = (name: string) => ({ active: () => engine.isActive(name) });
@@ -293,9 +298,11 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     quote: () => button(ICONS.quote, t.quote, () => chain().toggleBlockquote().run(), mark('blockquote')),
     hr: () => button(ICONS.hr, t.hr, () => chain().setHorizontalRule().run()),
     link: linkPicker,
-    image: () => imageButton(ICONS.image, t.image, (files) => core.insertImages(files)),
+    image: () => fileButton(ICONS.image, t.image, (files) => core.insertImages(files)),
     imageBeside: () =>
-      imageButton(ICONS.imageBeside, t.imageBeside, (files) => core.insertImagesBeside(files), () => core.canInsertBeside()),
+      fileButton(ICONS.imageBeside, t.imageBeside, (files) => core.insertImagesBeside(files), () => core.canInsertBeside()),
+    video: videoPicker,
+    file: () => fileButton(ICONS.file, t.file, (files) => core.insertFiles(files), undefined, ''),
     caption: () =>
       button(
         ICONS.caption,
@@ -309,6 +316,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     symbol: symbolPicker,
     find: () => button(ICONS.find, t.find, actions.openFind),
     track: trackPicker,
+    comment: commentPicker,
     print: () => button(ICONS.print, t.print, actions.print),
     fullscreen: () => button(ICONS.fullscreen, t.fullscreen, actions.toggleFullscreen, { active: actions.isFullscreen }),
     source: () => button(ICONS.source, t.source, actions.toggleSource),
@@ -336,13 +344,37 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   });
   const selectionTools = row();
   fill(selectionTools, selectionItems);
+  // 댓글을 단 글자를 누르면 뜨는 창
+  const cursorThreads = createThreads(core, t, () => core.focus());
+  updaters.push(() => cursorThreads.render(core.getCommentsAtCursor().filter((thread) => !thread.resolved)));
   const imageTools = row();
-  group(imageTools, ...imageWidthInput());
+  const imageWidth = numberField({
+    label: t.imageWidthLabel,
+    title: t.imageWidth,
+    min: 24,
+    current: () => core.getImageWidth(),
+    apply: (width) => width && core.setImageSize(width),
+  });
+  const applyWidth = button(t.colorApply, t.colorApply, imageWidth.apply);
+  applyWidth.classList.add('oe-primary');
+  group(imageTools, imageWidth.element, applyWidth);
   group(
     imageTools,
     button(t.imageFull, t.imageFull, () => core.setImageSize('full'), { active: () => core.isImageSize('full') }),
     button(t.imageOriginal, t.imageOriginal, () => core.setImageSize('original'), { active: () => core.isImageSize('original') }),
   );
+  // 다시 누르면 글을 흘리지 않는다.
+  const wrapButton = (value: 'wrap-left' | 'wrap-right', icon: Icon, title: string) => {
+    const isOn = () => engine.getAttributes('image').align === value;
+    return button(icon, title, () => chain().setImageAlign(isOn() ? 'left' : value).run(), { active: isOn, enabled: () => engine.can().setImageAlign(value) });
+  };
+  const isWrapped = () => String(engine.getAttributes('image').align).startsWith('wrap-');
+  // 이미 한 줄을 차지하면 가운데 정렬 등을 건드리지 않는다. 나란히 놓은 이미지는 한 줄을 나눠 쓴다.
+  const ownLine = button(ICONS.wrapNone, t.wrapNone, () => (isWrapped() ? chain().setImageAlign('left').run() : core.focus()), {
+    active: () => !isWrapped() && !core.isInImageRow(),
+    enabled: () => !core.isInImageRow(),
+  });
+  group(imageTools, ownLine, wrapButton('wrap-left', ICONS.wrapLeft, t.wrapLeft), wrapButton('wrap-right', ICONS.wrapRight, t.wrapRight));
 
   group(
     tableRow,
@@ -382,6 +414,17 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         return engine.state.selection.ranges.length > 1 ? uniform('cell', (attrs) => attrs.verticalAlign ?? 'top', current) : current();
       },
     ),
+  );
+  group(
+    tableRow,
+    numberField({
+      label: t.rowHeightLabel,
+      title: t.rowHeight,
+      min: MIN_ROW_HEIGHT,
+      empty: t.auto,
+      current: () => core.getRowHeight(),
+      apply: (height) => engine.commands.setRowHeight(height),
+    }).element,
   );
   group(tableRow, button(ICONS.tableDelete, t.tableDelete, () => chain().deleteTable().run()));
 
@@ -510,7 +553,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         else set(null);
         core.focus();
       },
-      { active: () => !!format, enabled: () => !!format || !engine.isActive('image') },
+      { active: () => !!format, enabled: () => !!format || !media() },
     );
     el.ondblclick = () => set(core.copyFormat(), true);
     const onMouseDown = (event: MouseEvent) => (pressed = !!format && event.button === 0 && dom.contains(event.target as Node));
@@ -626,6 +669,46 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     }, active);
   }
 
+  function videoPicker() {
+    return popup(ICONS.video, t.video, (panel, close) => {
+      panel.classList.add('oe-link');
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.inputMode = 'url';
+      input.spellcheck = false;
+      input.placeholder = 'https://youtu.be/…';
+      label.append(t.videoUrl, input);
+      const hint = document.createElement('p');
+      hint.className = 'oe-hint';
+      hint.textContent = t.videoHint;
+      const error = document.createElement('p');
+      error.className = 'oe-link-error';
+      error.setAttribute('role', 'alert');
+      const apply = () => {
+        if (core.insertVideo(input.value)) return close();
+        input.setAttribute('aria-invalid', 'true');
+        error.textContent = t.videoInvalid;
+        input.focus();
+      };
+      input.oninput = () => {
+        input.removeAttribute('aria-invalid');
+        error.textContent = '';
+      };
+      input.onkeydown = (event) => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault(); // 편집기를 감싼 폼이 전송되지 않게 한다
+        apply();
+      };
+      panel.append(label, hint, error, actionsRow(close, apply));
+      panel.addEventListener('oe-open', () => {
+        input.value = '';
+        input.dispatchEvent(new Event('input'));
+        input.focus();
+      });
+    });
+  }
+
   /** 패널 아래쪽의 취소와 적용 버튼 */
   function actionsRow(close: () => void, apply: () => void, first?: HTMLElement) {
     const row = document.createElement('div');
@@ -640,25 +723,34 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     return row;
   }
 
-  /** 적용 버튼이나 Enter를 누르거나 칸을 벗어나면 적용한다. 화살표로 바꾸면 바로 적용된다. */
-  function imageWidthInput(): HTMLElement[] {
+  /**
+   * px를 적는 칸. Enter를 누르거나 칸을 벗어나면 적용하고, 화살표로 바꾸면 바로 적용된다.
+   * empty를 주면 비워 둘 수 있고, 그때 그 글자를 흐리게 보여준다.
+   */
+  function numberField({ label, title, min, empty, current, apply: write }: { label: string; title: string; min: number; empty?: string; current: () => number | null; apply: (value: number | null) => void }) {
     const input = document.createElement('input');
     input.type = 'number';
-    input.min = '24';
-    input.className = 'oe-image-width';
-    input.setAttribute('aria-label', t.imageWidth);
-    input.title = t.imageWidth;
+    input.min = String(min);
+    input.className = 'oe-number';
+    input.placeholder = empty ?? '';
+    input.setAttribute('aria-label', title);
+    input.title = title;
     let target = -1;
     let shown: number | null = null;
+    const read = () => {
+      const value = current();
+      return value === null ? null : Math.round(value);
+    };
     const sync = () => {
-      const width = (shown = core.getImageWidth());
-      if (width !== null) input.value = String(Math.round(width));
+      shown = read();
+      input.value = String(shown ?? '');
     };
     const apply = () => {
-      const width = Math.round(Number(input.value));
-      // 다른 이미지를 눌러 칸을 벗어났으면 그 이미지를 바꾸지 않는다.
-      if (width > 0 && engine.state.selection.from === target && width !== core.getImageWidth()) core.setImageSize(width);
-      sync(); // 본문보다 넓게 적었으면 실제로 적용된 값을 보여준다
+      const value = Math.round(Number(input.value)) || null;
+      const valid = value ? value > 0 : empty !== undefined && !input.validity.badInput;
+      // 다른 곳을 눌러 칸을 벗어났으면 새로 고른 것을 바꾸지 않는다.
+      if (valid && engine.state.selection.from === target && value !== read()) write(value);
+      sync(); // 범위를 벗어나게 적었으면 실제로 적용된 값을 보여준다
     };
     input.onfocus = () => {
       target = engine.state.selection.from;
@@ -672,21 +764,19 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       input.select();
     };
     updaters.push(() => {
-      // 적는 중에는 지우지 않되, 본문 너비 버튼 등으로 이미지가 바뀌었으면 새 값을 보여준다.
-      if (document.activeElement !== input || core.getImageWidth() !== shown) sync();
+      // 적는 중에는 지우지 않되, 다른 버튼 등으로 값이 바뀌었으면 새 값을 보여준다.
+      if (document.activeElement !== input || read() !== shown) sync();
     });
-    const wrap = document.createElement('label');
-    wrap.className = 'oe-image-size';
-    wrap.append(t.imageWidthLabel, input, 'px');
-    const ok = button(t.colorApply, t.colorApply, apply);
-    ok.classList.add('oe-primary');
-    return [wrap, ok];
+    const element = document.createElement('label');
+    element.className = 'oe-number-field';
+    element.append(label, input, 'px');
+    return { element, apply };
   }
 
-  function imageButton(icon: Icon, title: string, insert: (files: File[]) => Promise<void>, enabled?: () => boolean) {
+  function fileButton(icon: Icon, title: string, insert: (files: File[]) => Promise<void>, enabled?: () => boolean, accept = 'image/png,image/jpeg,image/gif,image/webp,image/bmp') {
     const file = document.createElement('input');
     file.type = 'file';
-    file.accept = 'image/png,image/jpeg,image/gif,image/webp,image/bmp';
+    file.accept = accept;
     file.multiple = true;
     file.hidden = true;
     file.onchange = () => {
@@ -704,6 +794,31 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     const panel = document.createElement('div');
     panel.className = 'oe-panel';
     panel.hidden = true;
+    /** 좁은 화면에서는 툴바 바로 아래에, 화면 안에 들어오게 놓는다. */
+    const placeCompact = () => {
+      if (panel.hidden || !wrap.closest('.oe-compact')) return;
+      const screen = window.visualViewport;
+      const [screenTop, height] = [screen?.offsetTop ?? 0, screen?.height ?? innerHeight];
+      const bar = wrap.closest('.oe-bar')!.getBoundingClientRect();
+      const below = screenTop + height - bar.bottom - 12;
+      const above = bar.top - screenTop - 12;
+      const room = Math.min(440, Math.max(below, above, 120));
+      Object.assign(panel.style, { top: '0px', left: '0px', maxHeight: `${room}px` });
+      // 페이지에 transform을 준 요소가 있으면 화면이 아니라 그 요소가 기준이 된다.
+      const box = panel.getBoundingClientRect();
+      const top = below >= Math.min(box.height, above) ? bar.bottom + 4 : bar.top - box.height - 4;
+      const left = Math.max(8, Math.min(wrap.getBoundingClientRect().left, innerWidth - box.width - 8));
+      Object.assign(panel.style, { top: `${top - box.top}px`, left: `${left - box.left}px` });
+    };
+    const onScroll = (event: Event) => {
+      if (!(event.target instanceof Node && panel.contains(event.target))) placeCompact();
+    };
+    document.addEventListener('scroll', onScroll, true);
+    window.visualViewport?.addEventListener('resize', placeCompact);
+    cleanups.push(() => {
+      document.removeEventListener('scroll', onScroll, true);
+      window.visualViewport?.removeEventListener('resize', placeCompact);
+    });
     const toggle = button(label, title, () => {
       panel.hidden = !panel.hidden;
       toggle.setAttribute('aria-expanded', String(!panel.hidden));
@@ -712,9 +827,13 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       // 편집기 오른쪽 밖으로 나가지 않게 민다.
       panel.style.left = '0px';
       panel.style.top = '';
+      panel.style.maxHeight = '';
+      if (wrap.closest('.oe-compact')) return placeCompact();
       const box = panel.getBoundingClientRect();
-      const over = box.right - wrap.closest('.oe-root')!.getBoundingClientRect().right + 6;
-      if (over > 0) panel.style.left = `${-over}px`;
+      const root = wrap.closest('.oe-root')!.getBoundingClientRect();
+      const over = box.right - root.right + 6;
+      // 편집기가 창보다 좁으면 왼쪽을 맞춘다.
+      if (over > 0) panel.style.left = `${Math.max(-over, root.left + 6 - box.left)}px`;
       // 화면 아래로 넘치고 위에 자리가 있으면 위로 연다.
       if (box.bottom > innerHeight && wrap.getBoundingClientRect().top > box.height + 4) panel.style.top = `${-box.height - 4}px`;
     }, { active });
@@ -942,6 +1061,44 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     return wrap;
   }
 
+  function commentPicker() {
+    return popup(ICONS.comment, t.comment, (panel, close) => {
+      panel.classList.add('oe-comments');
+      const { input, run } = commentField(t.commentPlaceholder, (text) => {
+        if (!core.addComment(text)) actions.showMessage(t.commentFailed);
+        close();
+        core.focus();
+      });
+      const add = button(t.commentAdd, t.commentAdd, run);
+      add.classList.add('oe-primary');
+      const compose = document.createElement('div');
+      compose.className = 'oe-comment-new';
+      compose.append(input, add);
+      const hint = document.createElement('p');
+      hint.className = 'oe-hint';
+      hint.textContent = t.commentHint;
+      const threads = createThreads(core, t, ({ pos, quote }) => {
+        close();
+        engine.view.focus();
+        engine.chain().setTextSelection(pos + (quote ? 1 : 0)).scrollIntoView().run();
+      });
+      const render = () => {
+        if (panel.hidden) return;
+        const { selection } = engine.state;
+        const canAdd = !selection.empty && !('node' in selection);
+        compose.hidden = !canAdd;
+        hint.hidden = canAdd;
+        threads.render(core.getComments());
+      };
+      updaters.push(render);
+      panel.append(compose, hint, threads.element);
+      panel.addEventListener('oe-open', () => {
+        render();
+        if (!compose.hidden) input.focus();
+      });
+    });
+  }
+
   function borderPicker() {
     return popup(ICONS.border, t.border, (panel, close) => {
       panel.classList.add('oe-borders');
@@ -1135,6 +1292,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     selectionTools: selectionTools.childElementCount ? selectionTools : null,
     /** 이미지를 선택했을 때 보여줄 크기 버튼 */
     imageTools,
+    /** 커서가 놓인 글자의 댓글 */
+    commentTools: cursorThreads.element,
     hasItems: items.length > 0,
     isCollapsed: () => collapsed,
     setCollapsed,

@@ -347,6 +347,13 @@ export function allowBlockChanges(extensions: AnyExtension[], overrides: Record<
 
 export const trackExtensions = (author: string) => [Insertion, Deletion, Modification, TrackPlugin.configure({ author })];
 
+/** 글자가 없는 것을 변경 목록에 보여줄 이름 */
+const BLOCK_NAMES: Record<string, (node: Node) => string> = {
+  image: () => '[이미지]',
+  video: () => '[동영상]',
+  attachment: (node) => `[${node.attrs.name}]`,
+};
+
 export function listChanges(doc: Node): TrackedChange[] {
   const changes = new Map<string, TrackedChange>();
   doc.descendants((node, pos) => {
@@ -354,7 +361,7 @@ export function listChanges(doc: Node): TrackedChange[] {
       const id = String(mark.attrs.id);
       const type = TYPES[mark.type.name as MarkName];
       const key = `${type}:${id}`;
-      const text = (node.isText ? node.text! : node.textContent || (node.type.name === 'image' ? '[이미지]' : '')).replace(/\u200b/g, '');
+      const text = (node.isText ? node.text! : node.textContent || (BLOCK_NAMES[node.type.name]?.(node) ?? '')).replace(/\u200b/g, '');
       const found = changes.get(key);
       if (found) found.text += text;
       else changes.set(key, { id, type, author: authorOf(id), at: timeOf(id), text, pos });

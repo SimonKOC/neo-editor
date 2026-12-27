@@ -53,6 +53,13 @@ describe('메일용 HTML', () => {
     expect(cell.getAttribute('style')).not.toContain('#bfbfbf');
   });
 
+  it('행 높이를 Outlook도 읽도록 셀에 적는다', async () => {
+    const { html } = await toEmail('<table><tbody><tr style="height: 80px"><td rowspan="2"><p>가</p></td><td><p>나</p></td></tr><tr><td><p>다</p></td></tr></tbody></table>');
+    const cells = [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('td')];
+    expect(cells.map((cell) => cell.getAttribute('height'))).toEqual([null, '80', null]);
+    expect(cells[1].style.height).toBe('80px');
+  });
+
   it('너비가 없는 열은 본문 폭을 나눠 갖는다', async () => {
     const { html } = await toEmail('<table><tbody><tr><td><p>a</p></td><td colwidth="200"><p>b</p></td></tr></tbody></table>');
     expect([...parse(html).querySelectorAll('td')].map((c) => c.getAttribute('width'))).toEqual(['440', '200']);
@@ -69,6 +76,38 @@ describe('메일용 HTML', () => {
     expect(imgs[2].getAttribute('src')).toBe('https://example.com/a.png');
     expect(imgs[0].parentElement!.getAttribute('align')).toBe('center');
     expect(mail.html).not.toContain('data:');
+  });
+
+  it('옆으로 글이 흐르는 이미지는 다음 문단에 넣고 Outlook용 속성을 적는다', async () => {
+    const img = (side: string) => `<img src="https://x.test/a.png" data-align="wrap-${side}" width="100" height="50">`;
+    const { html } = await toEmail(`${img('left')}<p>옆 글</p>${img('right')}<hr>`);
+    const [left, right] = new DOMParser().parseFromString(html, 'text/html').querySelectorAll('img');
+    expect(left.parentElement!.textContent).toBe('옆 글');
+    expect([left.align, left.style.float, left.hspace, left.style.width]).toEqual(['left', 'left', 12, '100px']);
+    expect([right.align, right.parentElement!.textContent]).toEqual(['right', '']);
+    expect(html).not.toContain('data-align');
+  });
+
+  it('동영상은 대표 그림과 링크로 바꾼다', async () => {
+    const { html, text, attachments } = await toEmail('<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=90" data-align="center"></iframe><video src="https://x.test/a.mp4"></video>');
+    expect(html).not.toMatch(/<iframe|<video/);
+    expect(html).toContain('src="https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg"');
+    expect(html).toContain('href="https://www.youtube.com/watch?v=dQw4w9WgXcQ&amp;t=90s"');
+    expect(text).toBe('\n▶ 동영상 보기: https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=90s\n▶ 동영상 보기: https://x.test/a.mp4\n'.trimStart());
+    expect(attachments).toEqual([]);
+  });
+
+  it('댓글은 받는 사람에게 넘어가지 않는다', async () => {
+    const { html, text } = await toEmail('<p>앞 <span data-comment="{&quot;text&quot;:&quot;비밀&quot;}"><strong>글</strong></span></p>');
+    expect(html).toContain('<strong>글</strong>');
+    expect(html + text).not.toMatch(/비밀|data-comment/);
+  });
+
+  it('첨부 파일은 도메인이 있는 링크로 바꾼다', async () => {
+    const { html, text } = await toEmail('<p><a href="/files/a" download="a.zip" data-attachment="10">a.zip (10B)</a></p>');
+    expect(html).toContain(`href="${location.origin}/files/a"`);
+    expect(html).not.toMatch(/download|data-/);
+    expect(text).toContain('a.zip (10B)');
   });
 
   it('줄간격, 글꼴, 빈 문단, 인용을 메일용으로 바꾼다', async () => {

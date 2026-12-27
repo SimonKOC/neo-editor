@@ -47,7 +47,7 @@ my-editor/
 
 - `setHTML()`은 문서를 새로 여는 것이다. 실행 취소 기록을 새로 시작하고 `change`를 내지 않는다. 사용자 편집에 해당하는 교체(소스 보기)는 내부의 `replaceHTML()`을 쓴다.
 - 빈 문서의 `getHTML()`은 빈 문자열이다.
-- 이미지 저장 위치는 라이브러리가 정하지 않고 `uploadImage`로 사용하는 쪽에 맡긴다. 서버 예제는 `examples/image-server`에 있다.
+- 이미지와 첨부 파일의 저장 위치는 라이브러리가 정하지 않고 `uploadImage`, `uploadFile`로 사용하는 쪽에 맡긴다. 서버 예제는 `examples/image-server`에 있다.
 - 화면 문구는 `packages/ui/src/i18n.ts`에만 둔다. `core`는 문구 대신 오류 코드(`EditorError`)를 낸다.
 - 스타일은 `<head>` 맨 앞에 한 번만 넣어 호스트 페이지가 덮어쓸 수 있게 한다.
 
@@ -65,6 +65,8 @@ my-editor/
 
 - `setHTML`, 소스 편집, 붙여넣기에 모두 XSS 필터를 적용한다.
 - `script`, 이벤트 속성(`onclick` 등), `javascript:` 링크를 제거한다.
+- `<iframe>`은 정해 둔 동영상 사이트의 재생 주소만 남긴다 (`packages/core/src/video.ts`).
+- 댓글과 변경 기록은 저장한 HTML에 들어 있다. 공개할 글에서는 `getHTML({ changes: 'accept', comments: 'remove' })`로 뺀다.
 - 클라이언트 필터는 우회할 수 있으므로, 저장하는 서버에서도 검증해야 한다고 사용 문서에 명시한다.
 
 메일 발송 서버는 클라이언트가 만든 HTML을 믿지 않고 `sanitize-html`로 다시 거른다. 사용법은 `06-manual.md`에 있다.

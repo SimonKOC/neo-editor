@@ -8,14 +8,19 @@
 .oe-content h4 { font-size: 16px; }
 .oe-content ul, .oe-content ol { margin: 0 0 0 28px; padding: 0; }
 .oe-content a { color: #0563c1; }
-.oe-content hr { border: 0; border-top: 1px solid #bfbfbf; margin: 12px 0; }
-.oe-content blockquote { margin: 8px 0; padding: 4px 0 4px 12px; border-left: 4px solid #c8cdd3; color: #555; }
+.oe-content hr { clear: both; border: 0; border-top: 1px solid #bfbfbf; margin: 12px 0; }
+.oe-content blockquote { display: flow-root; margin: 8px 0; padding: 4px 0 4px 12px; border-left: 4px solid #c8cdd3; color: #555; }
 .oe-content pre { margin: 8px 0; padding: 10px; background: #f3f4f6; font: 14px/1.5 Consolas, monospace; white-space: pre-wrap; }
 .oe-content table { table-layout: fixed; }
 .oe-content td, .oe-content th { position: relative; overflow-wrap: anywhere; }
 .oe-content img { max-width: 100%; }
 /* 칸보다 큰 이미지는 너비만 줄어 찌그러지므로 높이를 비율에 맞춘다 */
 .oe-content :is(td, th) img { height: auto !important; }
+.oe-content a[data-attachment] { display: inline-block; max-width: 100%; box-sizing: border-box; margin: 2px 0; padding: 3px 11px 3px 9px; border: 1px solid #d5d9e0; border-radius: 7px; background: #f7f8fa; color: #1f2328; font-size: 13px; line-height: 1.6; text-decoration: none; overflow-wrap: anywhere; }
+.oe-content a[data-attachment]:hover { border-color: #b3b9c4; }
+.oe-content a[data-attachment]::before { content: ''; display: inline-block; width: 14px; height: 14px; margin-right: 6px; background: #5c6370; vertical-align: -2px; -webkit-mask: var(--oe-clip) center / contain no-repeat; mask: var(--oe-clip) center / contain no-repeat; --oe-clip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='m11.8 6.6-5 5a3 3 0 0 1-4.3-4.3l5.3-5.2a2 2 0 0 1 2.8 2.8L5.5 10a1 1 0 0 1-1.4-1.4l4.6-4.5'/%3E%3C/svg%3E"); }
+/* 좁은 화면에서는 이미지 옆에 글이 들어갈 자리가 없다 */
+@media (max-width: 480px) { .oe-content img[data-align^='wrap-'] { display: block; float: none !important; margin: 4px 0 !important; } }
 .oe-content ins { background: #dff5e3; color: #14692b; text-decoration: underline; }
 .oe-content del[data-id] { background: #fde4e1; color: #a32116; text-decoration: line-through; }
 .oe-content [data-changes*='["ins"'] { background: #dff5e3; }

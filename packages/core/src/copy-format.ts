@@ -6,8 +6,8 @@ export interface CopiedFormat {
   block: { type: NodeType; attrs: Attrs } | null;
 }
 
-/** 링크와 변경 기록은 서식이 아니므로 옮기지 않는다. */
-const isFormat = (type: MarkType) => !['link', 'insertion', 'deletion', 'modification'].includes(type.name);
+/** 링크, 댓글, 변경 기록은 서식이 아니므로 옮기지 않는다. */
+const isFormat = (type: MarkType) => !['link', 'comment', 'insertion', 'deletion', 'modification'].includes(type.name);
 const isPlainBlock = (type: NodeType) => type.name === 'paragraph' || type.name === 'heading';
 
 /** 선택한 곳의 첫 글자와 그 문단의 서식을 읽는다. */

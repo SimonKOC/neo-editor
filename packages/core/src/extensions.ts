@@ -1,19 +1,23 @@
 import { Extension, getStyleProperty, type Extensions } from '@tiptap/core';
 import { Image } from '@tiptap/extension-image';
-import { Table, TableRow } from '@tiptap/extension-table';
+import { Table } from '@tiptap/extension-table';
 import { Subscript } from '@tiptap/extension-subscript';
 import { Superscript } from '@tiptap/extension-superscript';
 import { TextAlign } from '@tiptap/extension-text-align';
 import { TextStyleKit } from '@tiptap/extension-text-style';
 import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
+import { Attachment } from './attachment';
 import { Cell, CellCommands, HeaderCell } from './cells';
 import { Caption } from './caption';
+import { Comment } from './comments';
 import { OfficeFormatting } from './formatting';
+import { Row } from './row-height';
 import { Search } from './search';
 import { safeCss } from './safe-css';
 import { allowBlockChanges, trackExtensions } from './track';
 import { Uploads } from './uploads';
+import { Video } from './video';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -97,6 +101,16 @@ const dimension = (name: 'width' | 'height') => ({
 const ALIGN_STYLE: Record<string, string> = {
   center: 'display: block; margin-left: auto; margin-right: auto',
   right: 'display: block; margin-left: auto; margin-right: 0',
+  // 이미지 옆으로 글이 흐른다.
+  'wrap-left': 'float: left; margin: 4px 16px 8px 0',
+  'wrap-right': 'float: right; margin: 4px 0 8px 16px',
+};
+const readAlign = (el: HTMLElement) => {
+  const value = el.getAttribute('data-align');
+  if (value) return Object.hasOwn(ALIGN_STYLE, value) ? value : null;
+  // 다른 곳에서 만든 글
+  const side = el.style.float || el.getAttribute('align')?.toLowerCase();
+  return side === 'left' || side === 'right' ? `wrap-${side}` : null;
 };
 
 const OfficeImage = Image.extend({
@@ -107,12 +121,9 @@ const OfficeImage = Image.extend({
       height: dimension('height'),
       align: {
         default: null,
-        parseHTML: (el) => {
-          const value = el.getAttribute('data-align');
-          return value && value in ALIGN_STYLE ? value : null;
-        },
+        parseHTML: readAlign,
         renderHTML: (attrs) =>
-          attrs.align ? { 'data-align': attrs.align, style: ALIGN_STYLE[attrs.align] } : {},
+          typeof attrs.align === 'string' && Object.hasOwn(ALIGN_STYLE, attrs.align) ? { 'data-align': attrs.align, style: ALIGN_STYLE[attrs.align] } : {},
       },
     };
   },
@@ -170,13 +181,16 @@ export function createExtensions({ placeholder = '', captionPlaceholder = '', au
     OfficeFormatting,
     Placeholder.configure({ placeholder: ({ node }) => (node.attrs.caption ? captionPlaceholder : placeholder) }),
     Table.configure({ resizable: true, cellMinWidth: 32, HTMLAttributes: { style: 'border-collapse: collapse' } }),
-    TableRow,
+    Row,
     Cell,
     HeaderCell,
     CellCommands,
     OfficeImage,
+    Attachment,
+    Video,
     Uploads,
     Search,
+    Comment,
     ...trackExtensions(author),
     ...(collaboration ?? []),
   ];

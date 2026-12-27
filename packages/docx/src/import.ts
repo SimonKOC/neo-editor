@@ -203,7 +203,10 @@ class Reader {
     // 제목 스타일의 글자 모양은 편집기의 제목 모양에 맡긴다.
     const base: Css = {};
     if (!depth) for (const style of styles) if (!style.isDefault) Object.assign(base, runCss(kid(style.el, 'rPr')));
-    const pieces = this.inline(el, base);
+    const all = this.inline(el, base);
+    // 옆으로 글이 흐르는 그림은 문단 어디에 있든 문단 앞에 둔다. 그 자리에서 문단을 나누면 글이 끊긴다.
+    const isFloat = (piece: { html: string }) => piece.html.startsWith('<img data-align=');
+    const pieces = [...all.filter(isFloat), ...all.filter((piece) => !isFloat(piece))];
 
     const text = pieces.filter((p) => !p.block).map((p) => p.html).join('');
     if (!text && !pieces.length && kid(find('pBdr'), 'bottom')) return { html: '<hr>', list: null };
@@ -222,7 +225,7 @@ class Reader {
       else {
         flush();
         const place = css['text-align'];
-        html += piece.html.replace('<img', place === 'center' || place === 'right' ? `<img data-align="${place}"` : '<img');
+        html += piece.html.replace('<img', !isFloat(piece) && (place === 'center' || place === 'right') ? `<img data-align="${place}"` : '<img');
       }
     }
     if (hasImage) flush();
@@ -363,7 +366,8 @@ class Reader {
     }
     const alt = all.find((x) => x.localName === 'docPr')?.getAttribute('descr') ?? '';
     const dims = size[0] > 0 && size[1] > 0 ? ` width="${size[0]}" height="${size[1]}"` : '';
-    return `<img src="data:${type};base64,${base64(data)}"${alt ? ` alt="${escape(alt)}"` : ''}${dims}>`;
+    const wrap = all.some((x) => ['wrapSquare', 'wrapTight', 'wrapThrough'].includes(x.localName));
+    return `<img${wrap ? ` data-align="wrap-${floatSide(all, size[0])}"` : ''} src="data:${type};base64,${base64(data)}"${alt ? ` alt="${escape(alt)}"` : ''}${dims}>`;
   }
 
   // ---- 표 ----
@@ -376,6 +380,7 @@ class Reader {
 
     interface Cell { el: Element; col: number; span: number; rows: number; header: boolean }
     const rows: Cell[][] = [];
+    const heights: number[] = [];
     const open = new Map<number, Cell>();
     for (const tr of flatten(el).filter((x) => x.localName === 'tr')) {
       const trPr = kid(tr, 'trPr');
@@ -398,6 +403,7 @@ class Reader {
         col += span;
       }
       rows.push(row);
+      heights.push(Math.round(Number(val(kid(trPr, 'trHeight')) ?? 0) / 15) || 0);
     }
     if (!rows.some((row) => row.length)) return '';
     const columns = Math.max(...rows.flat().map((c) => c.col + c.span));
@@ -429,13 +435,22 @@ class Reader {
         this.inHeader = outer;
         return `<${tag}${attrs}${styleAttr(css)}>${content}</${tag}>`;
       });
-      return `<tr>${cells.join('')}</tr>`;
+      return `<tr${heights[r] ? ` style="height: ${heights[r]}px"` : ''}>${cells.join('')}</tr>`;
     });
     return `<table><tbody>${body.join('')}</tbody></table>`;
   }
 }
 
 // ---- 도우미 ----
+
+/** 글이 흐르는 그림이 놓인 쪽. 위치를 숫자로 정했으면 그림의 가운데가 본문의 어느 쪽인지 본다. */
+function floatSide(all: Element[], width: number): 'left' | 'right' {
+  const position = all.find((x) => x.localName === 'positionH');
+  const align = kid(position, 'align')?.textContent?.trim();
+  if (align) return align === 'right' || align === 'outside' ? 'right' : 'left';
+  const offset = Number(kid(position, 'posOffset')?.textContent ?? 0) / 9525;
+  return offset + width / 2 > 320 ? 'right' : 'left';
+}
 
 const kids = (el: Element | null | undefined, name: string) => [...(el?.children ?? [])].filter((x) => x.localName === name);
 const kid = (el: Element | null | undefined, name: string) => kids(el, name)[0] ?? null;

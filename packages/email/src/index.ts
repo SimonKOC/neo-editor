@@ -1,8 +1,10 @@
 import { addStyle, expandBorders, parseStyle, writeStyle } from './style';
 import { toPlainText } from './text';
+import { replaceVideos } from './video';
 
 export { toEml, type EmlOptions } from './eml';
 export { parseStyle, toHex } from './style';
+export { replaceVideos } from './video';
 
 export interface EmailAttachment {
   cid: string;
@@ -40,6 +42,10 @@ export async function toEmail(html: string, options: EmailOptions = {}): Promise
   const doc = new DOMParser().parseFromString(`<!DOCTYPE html><body>${html}</body>`, 'text/html');
   const body = doc.body;
   const warnings: string[] = [];
+  for (const file of body.querySelectorAll('a[data-attachment]')) convertFile(file);
+  replaceVideos(body);
+  // 댓글이 받는 사람에게 넘어가지 않게 한다.
+  for (const el of body.querySelectorAll('[data-comment]')) el.replaceWith(...el.childNodes);
   const text = toPlainText(body);
 
   const attachments = await embedImages(body, warnings);
@@ -65,7 +71,7 @@ export async function toEmail(html: string, options: EmailOptions = {}): Promise
   for (const list of body.querySelectorAll('ul,ol')) addStyle(list, { margin: '0', padding: '0 0 0 28px' });
   for (const li of body.querySelectorAll('li')) addStyle(li, base);
   for (const block of body.querySelectorAll('p,li,h1,h2,h3,h4')) fixLineHeight(block);
-  for (const a of body.querySelectorAll('a')) addStyle(a, { color: '#0563c1', 'text-decoration': 'underline' });
+  for (const a of body.querySelectorAll('a:not([data-file])')) addStyle(a, { color: '#0563c1', 'text-decoration': 'underline' });
   for (const hr of body.querySelectorAll('hr')) {
     addStyle(hr, { border: '0', 'border-top': '1px solid #bfbfbf', margin: '12px 0' });
   }
@@ -84,7 +90,8 @@ export async function toEmail(html: string, options: EmailOptions = {}): Promise
   for (const table of body.querySelectorAll('table')) convertTable(table, contentWidth);
   for (const quote of [...body.querySelectorAll('blockquote')].reverse()) convertQuote(quote);
   for (const img of body.querySelectorAll('img')) convertImage(img);
-  for (const el of body.querySelectorAll('[colwidth],[class]')) {
+  for (const el of body.querySelectorAll('[colwidth],[class],[data-file]')) {
+    el.removeAttribute('data-file');
     el.removeAttribute('colwidth');
     el.removeAttribute('class');
   }
@@ -234,10 +241,13 @@ function convertTable(table: HTMLTableElement, contentWidth: number): void {
     writeStyle(el, own);
     const hasBorder = [...own.keys()].some((name) => name.startsWith('border'));
     setAttrs(el, { width, valign: own.get('vertical-align') ?? 'top' });
+    // Outlook은 행의 높이를 읽지 않으므로 셀에도 적는다.
+    const height = el.rowSpan === 1 ? parseFloat(parseStyle(el.parentElement!.getAttribute('style')).get('height') ?? '') : 0;
+    if (height) setAttrs(el, { height });
     addStyle(
       el,
       { ...(hasBorder ? {} : { border: '1px solid #bfbfbf' }), padding: '6px 8px', 'vertical-align': 'top' },
-      { width: `${width}px`, 'box-sizing': 'border-box', 'word-break': 'break-word' },
+      { width: `${width}px`, ...(height ? { height: `${height}px` } : {}), 'box-sizing': 'border-box', 'word-break': 'break-word' },
     );
     // 칸보다 큰 이미지는 화면에서는 줄어 보이지만 메일에서는 표를 밀어낸다.
     for (const img of el.querySelectorAll('img')) {
@@ -263,9 +273,10 @@ function convertQuote(quote: Element): void {
   quote.replaceWith(table);
 }
 
-/** 이미지의 여백 정렬은 메일에서 무시되므로 정렬된 문단으로 감싼다. */
+/** 이미지의 여백 정렬은 메일에서 무시되므로 정렬된 문단으로 감싼다. 옆으로 글이 흐르는 이미지는 다음 문단에 넣는다. */
 function convertImage(img: HTMLImageElement): void {
-  const align = img.getAttribute('data-align');
+  const [, wrap] = /^wrap-(left|right)$/.exec(img.getAttribute('data-align') ?? '') ?? [];
+  const align = wrap ? null : img.getAttribute('data-align');
   const width = img.getAttribute('width');
   const height = img.getAttribute('height');
   img.removeAttribute('data-align');
@@ -274,12 +285,30 @@ function convertImage(img: HTMLImageElement): void {
     'style',
     `border:0;${width ? `width:${width}px;` : ''}${height ? `height:${height}px;` : ''}`.replace(/;$/, ''),
   );
+  if (wrap) {
+    // Outlook은 float와 여백을 읽지 않고 align과 hspace를 읽는다.
+    setAttrs(img, { align: wrap, hspace: 12, vspace: 4 });
+    addStyle(img, {}, { float: wrap, margin: wrap === 'left' ? '4px 16px 8px 0' : '4px 0 8px 16px' });
+    const next = img.nextElementSibling;
+    if (!img.closest('p') && next?.matches('p,h1,h2,h3,h4')) return next.prepend(img);
+  }
   if (img.closest('p')) return;
   const p = img.ownerDocument.createElement('p');
   if (align) p.setAttribute('align', align);
   p.setAttribute('style', `margin:0;${align ? `text-align:${align}` : ''}`.replace(/;$/, ''));
   img.replaceWith(p);
   p.append(img);
+}
+
+/** 첨부 파일은 용량 때문에 메일에 넣지 않고 링크로 보낸다. 받는 사람에게는 도메인까지 있는 주소가 필요하다. */
+function convertFile(file: Element): void {
+  file.setAttribute('href', new URL(file.getAttribute('href') ?? '', document.baseURI).href);
+  file.removeAttribute('download');
+  file.removeAttribute('data-attachment');
+  file.setAttribute('data-file', '');
+  file.setAttribute('style', 'color:#1f2328;background-color:#f1f3f6;text-decoration:none;font-size:13px');
+  file.prepend('\u00a0📎 ');
+  file.append('\u00a0');
 }
 
 function setAttrs(el: Element, attrs: Record<string, string | number>): void {

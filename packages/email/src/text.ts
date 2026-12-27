@@ -40,7 +40,8 @@ function inline(node: Node): string {
     else if ((child as Element).tagName === 'A') {
       const href = (child as Element).getAttribute('href') ?? '';
       const label = inline(child);
-      out += href && href !== label ? `${label} (${href})` : label;
+      // 주소를 이미 적었거나 이미지뿐인 링크에는 덧붙이지 않는다.
+      out += href && label && !label.includes(href) ? `${label} (${href})` : label;
     } else out += inline(child);
   }
   return out;

@@ -30,10 +30,24 @@ it.each([
   ['목록', '<ul><li><p>하나</p><ol><li><p>안쪽</p></li><li><p>둘</p></li></ol></li><li><p>다음</p></li></ul><p>사이</p><ol><li><p>새 번호</p></li></ol><p>사이</p><ol start="5"><li><p>다섯</p></li></ol>'],
   ['링크와 구분선', '<p>앞 <a href="https://example.com/?a=1&amp;b=2">링크</a> 뒤</p><hr><p>끝</p>'],
   ['병합된 표', '<table><tbody><tr><th colspan="2" colwidth="100,150"><p>제목</p></th><th colwidth="80"><p>C</p></th></tr><tr><td rowspan="2" colwidth="100" style="background-color: #ddeeff; vertical-align: middle"><p>세로</p></td><td colwidth="150" style="border-top: 2px dashed #ff0000; border-right: none; border-bottom: 1px solid #000000; border-left: 3px dotted #0000ff"><p>1</p></td><td colwidth="80"><p>2</p></td></tr><tr><td colwidth="150"><p>3</p><p>4</p></td><td colwidth="80"><p><br></p></td></tr></tbody></table><p>끝</p>'],
+  ['옆으로 글이 흐르는 이미지', `<p>앞</p><img src="data:image/png;base64,${PNG}" width="120" height="60" data-align="wrap-right"><p>옆 글</p><img src="data:image/png;base64,${PNG}" width="50" height="60" data-align="wrap-left"><ul><li><p>목록</p></li></ul>`],
+  ['행 높이', '<table><tbody><tr style="height: 80px"><td colwidth="100"><p>가</p></td></tr><tr><td colwidth="100"><p>나</p></td></tr></tbody></table><p>끝</p>'],
   ['이미지', `<img src="data:image/png;base64,${PNG}" alt="그림 &quot;하나&quot;" width="120" height="60" data-align="center"><p>끝</p>`],
 ])('%s: Word로 저장했다가 열어도 같다', async (_name, html) => {
   const source = normalize(html);
   expect(await roundTrip(source)).toBe(source);
+});
+
+it('동영상과 첨부 파일은 링크로 옮긴다', async () => {
+  const html = await roundTrip('<iframe src="https://player.vimeo.com/video/1"></iframe><p><a href="/files/a" download="a.zip" data-attachment="10">a.zip (10B)</a></p>');
+  expect(html).toContain('href="https://vimeo.com/1"');
+  expect(html).toContain(`href="${location.origin}/files/a"`);
+});
+
+it('댓글은 옮기지 않는다', async () => {
+  const html = await roundTrip('<p>앞 <span data-comment="{&quot;text&quot;:&quot;비밀&quot;}">글</span></p>');
+  expect(html).toContain('앞 글');
+  expect(html).not.toMatch(/비밀|comment/);
 });
 
 it('어두운 셀의 흰 글자를 유지한다', async () => {

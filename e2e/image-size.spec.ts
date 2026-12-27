@@ -108,7 +108,7 @@ test('끌어서 바꾸면 메뉴가 따라오고, 고른 크기는 실행 취소
   await expect(bar(page)).toBeVisible();
   const [dragged] = await widths(page);
   expect(dragged).toBeGreaterThan(300);
-  await expect(bar(page).locator('[aria-pressed="true"]')).toHaveCount(0);
+  await expect(bar(page).locator('.oe-group:first-child [aria-pressed="true"]')).toHaveCount(0);
   await page.waitForTimeout(600);
   await expect(field(page)).toHaveValue(String(dragged));
   await field(page).fill('480');

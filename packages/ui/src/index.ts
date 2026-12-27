@@ -4,9 +4,10 @@ import {
   formatSource,
   type EditorCoreOptions,
   type EditorEvent,
+  type GetHTMLOptions,
   type SetHTMLResult,
 } from '@neo-editor/core';
-import { toEmail, toEml, type EmailContent } from '@neo-editor/email';
+import { replaceVideos, toEmail, toEml, type EmailContent } from '@neo-editor/email';
 import { cleanOfficeHTML } from '@neo-editor/paste';
 import { DraftKeeper, type AutosaveOptions, type Draft } from './drafts';
 import { createFindBar } from './find';
@@ -16,12 +17,13 @@ import { createResizeHandle, createWidthHandle } from './resize';
 import contentCss from './content.css?inline';
 import css from './style.css?inline';
 import { createSelectionBar } from './selection-bar';
+import { isTouch } from './touch';
 import { createToolbar, DEFAULT_SELECTION_TOOLBAR, DEFAULT_TOOLBAR, type ToolbarItem } from './toolbar';
 
 export { toEml } from '@neo-editor/email';
 export { bindValue } from './binding';
 export type { EmailContent } from '@neo-editor/email';
-export type { EditorEvent, SetHTMLResult, TrackedChange } from '@neo-editor/core';
+export type { CommentThread, EditorEvent, GetHTMLOptions, SetHTMLResult, TrackedChange } from '@neo-editor/core';
 export type { ToolbarItem } from './toolbar';
 export type { AutosaveOptions } from './drafts';
 export type { FontOption } from './fonts';
@@ -38,6 +40,8 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   toolbarCollapsible?: boolean;
   /** 처음부터 툴바를 맨 윗줄만 남기고 접어 둔다. 태그의 data-toolbar-collapsed로도 줄 수 있다. 기본은 false */
   toolbarCollapsed?: boolean;
+  /** 'dark'는 어두운 화면, 'auto'는 사용자의 기기 설정을 따른다. 태그의 data-theme으로도 줄 수 있다. 기본은 'light'. 저장되는 HTML은 바뀌지 않는다. */
+  theme?: Theme;
   /** 아래쪽의 편집/HTML/미리보기 탭. 기본은 true */
   tabs?: boolean;
   /** 아래쪽에 글자 수를 보여준다. */
@@ -76,6 +80,7 @@ export interface CustomTool {
   run: (editor: NeoEditor) => void;
 }
 
+export type Theme = 'light' | 'dark' | 'auto';
 export type EditorView = 'edit' | 'source' | 'preview';
 
 /** 툴바를 포함한 완성형 편집기 */
@@ -97,6 +102,7 @@ export class NeoEditor {
   private readonly toolbar: ReturnType<typeof createToolbar>;
   private readonly selectionBar: ReturnType<typeof createSelectionBar> | null;
   private readonly imageBar: ReturnType<typeof createSelectionBar> | null;
+  private readonly commentBar: ReturnType<typeof createSelectionBar> | null;
   private readonly findBar: ReturnType<typeof createFindBar>;
   private readonly releaseField: () => void;
   private sourceBefore: string | null = null;
@@ -109,6 +115,9 @@ export class NeoEditor {
   private readonly wholeHeight: boolean;
   private readonly collapsible: boolean;
   private updateCount = () => {};
+  private theme: Theme = 'light';
+  private readonly sizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.fitScreen()) : null;
+  private readonly systemDark = matchMedia('(prefers-color-scheme: dark)');
   private destroyed = false;
   /** 소스를 벗어날 때 부를 blur 처리기 */
   private readonly leaveSource = new Set<() => void>();
@@ -126,17 +135,20 @@ export class NeoEditor {
       height = sizeFrom(dataset.height), minHeight = sizeFrom(dataset.minHeight), maxHeight = sizeFrom(dataset.maxHeight),
       width = sizeFrom(dataset.width), minWidth = sizeFrom(dataset.minWidth), maxWidth = sizeFrom(dataset.maxWidth),
       toolbarCollapsible = flagFrom(dataset.toolbarCollapsible) ?? true, toolbarCollapsed = flagFrom(dataset.toolbarCollapsed) ?? false,
-      language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, ...rest
+      theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, ...rest
     } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
     const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], selectionToolbar, imageToolbar = toolbar !== false, ...coreOptions } = rest;
-    const shown: readonly ToolbarItem[] = toolbar || [];
+    // 올릴 곳이 없으면 파일을 첨부할 수 없다.
+    const shown: readonly ToolbarItem[] = (toolbar || []).filter((item) => item !== 'file' || options.uploadFile);
     const selectionItems = selectionToolbar ?? DEFAULT_SELECTION_TOOLBAR.filter((item) => item === '|' || shown.includes(item));
     this.nonce = options.nonce;
     this.messages = MESSAGES[language] ?? MESSAGES.ko;
     injectStyle(options.nonce);
 
     this.root.className = 'oe-root';
+    this.setTheme(theme);
+    this.systemDark.addEventListener('change', this.showTheme);
     const { area } = this;
     area.className = 'oe-area';
     this.source.className = 'oe-source';
@@ -151,7 +163,7 @@ export class NeoEditor {
     this.preview.className = 'oe-preview';
     this.preview.title = this.messages.tabPreview;
     // 스크립트는 막고, 링크는 새 창에서 열리게 한다. same-origin은 로그인이 필요한 이미지를 보여주는 데 필요하다.
-    this.preview.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+    this.preview.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads');
     this.notice.className = 'oe-notice';
     this.notice.setAttribute('role', 'status');
     this.notice.hidden = true;
@@ -183,7 +195,7 @@ export class NeoEditor {
     body.setAttribute('aria-label', this.messages.editorArea);
     this.findBar = createFindBar(this.core, this.messages);
     try {
-      this.toolbar = createToolbar(this.core, toolbar || [], this.messages, {
+      this.toolbar = createToolbar(this.core, [...shown], this.messages, {
         toggleSource: () => this.setView(this.view === 'source' ? 'edit' : 'source'),
         openFind: () => this.findBar.open(),
         showError: (error) => this.showError(error),
@@ -205,7 +217,8 @@ export class NeoEditor {
     this.collapsible = toolbarCollapsible;
     this.setToolbarCollapsed(toolbarCollapsed);
     this.root.append(this.toolbar.element, this.findBar.element, this.draftBar, this.notice, area, this.source, this.preview);
-    const { selectionTools, imageTools } = this.toolbar;
+    const { selectionTools, imageTools, commentTools } = this.toolbar;
+    this.commentBar = shown.includes('comment') ? createSelectionBar(this.core, this.root, this.toolbar.element, commentTools, this.messages, 'comment') : null;
     this.imageBar = imageToolbar ? createSelectionBar(this.core, this.root, this.toolbar.element, imageTools, this.messages, 'image') : null;
     this.selectionBar = selectionTools && createSelectionBar(this.core, this.root, this.toolbar.element, selectionTools, this.messages);
     this.createTabs();
@@ -279,13 +292,15 @@ export class NeoEditor {
     this.releaseField = field ? this.replaceField(field) : () => {};
     if (field) field.after(this.root);
     else element.append(this.root);
+    this.fitScreen();
+    this.sizeObserver?.observe(this.root);
   }
 
   /**
    * 소스 보기 중이면 편집 중인 소스를 먼저 반영한다.
-   * 추적 중인 변경을 뺀 최종본이 필요하면 { changes: 'accept' }를 준다.
+   * 추적 중인 변경과 댓글을 뺀 최종본이 필요하면 { changes: 'accept', comments: 'remove' }를 준다.
    */
-  getHTML(options?: { changes?: 'keep' | 'accept' | 'reject' }): string {
+  getHTML(options?: GetHTMLOptions): string {
     this.applySource();
     return this.core.getHTML(options);
   }
@@ -348,6 +363,7 @@ export class NeoEditor {
     this.core.setReadOnly(readOnly);
     this.selectionBar?.update();
     this.imageBar?.update();
+    this.commentBar?.update();
     this.showToolbar();
     this.tabs.hidden = readOnly || !this.hasTabs;
     this.draftBar.hidden = readOnly || !this.hasDraft;
@@ -355,7 +371,7 @@ export class NeoEditor {
 
   /** 추적 중인 변경은 모두 적용한 상태로 바꾼다. */
   exportEmail(): Promise<EmailContent> {
-    return toEmail(this.getHTML({ changes: 'accept' }));
+    return toEmail(this.getHTML({ changes: 'accept', comments: 'remove' }));
   }
 
   /** 인쇄용 HTML 문서. 추적 중인 변경은 모두 적용한 상태다. */
@@ -395,6 +411,22 @@ export class NeoEditor {
       this.leaveSource.delete(leave);
     };
   }
+
+  /** 손가락으로 쓰는 좁은 화면이면 툴바를 한 줄로 바꾼다. */
+  private fitScreen(): void {
+    const touch = isTouch();
+    this.root.classList.toggle('oe-touch', touch);
+    this.root.classList.toggle('oe-compact', touch && this.root.offsetWidth > 0 && this.root.offsetWidth < 600);
+  }
+
+  setTheme(theme: Theme = 'light'): void {
+    this.theme = theme;
+    this.showTheme();
+  }
+
+  private readonly showTheme = () => {
+    this.root.classList.toggle('oe-dark', this.theme === 'dark' || (this.theme === 'auto' && this.systemDark.matches));
+  };
 
   /** 높이를 바꾼다. 숫자는 px. 생략하거나 null이면 내용에 맞춰 늘어난다. */
   setHeight(height?: number | string | null): void {
@@ -503,6 +535,9 @@ export class NeoEditor {
     this.destroyed = true;
     this.selectionBar?.destroy();
     this.imageBar?.destroy();
+    this.systemDark.removeEventListener('change', this.showTheme);
+    this.sizeObserver?.disconnect();
+    this.commentBar?.destroy();
     this.toolbar.destroy();
     this.findBar.destroy();
     this.core.destroy();
@@ -593,7 +628,11 @@ export class NeoEditor {
   private page(css: string, head = ''): string {
     const title = document.title.replace(/[<>&]/g, '');
     const nonce = this.nonce ? ` nonce="${this.nonce.replace(/[^\w+/=-]/g, '')}"` : '';
-    return `<!DOCTYPE html><html><head><meta charset="utf-8">${head}<title>${title}</title><style${nonce}>${contentCss}${css}</style></head><body><div class="oe-content">${this.getHTML({ changes: 'accept' })}</div></body></html>`;
+    // 여기서는 스크립트가 막혀 재생할 수 없으므로 링크로 보여준다.
+    const content = document.createElement('template');
+    content.innerHTML = this.getHTML({ changes: 'accept', comments: 'remove' });
+    replaceVideos(content.content);
+    return `<!DOCTYPE html><html><head><meta charset="utf-8">${head}<title>${title}</title><style${nonce}>${contentCss}${css}</style></head><body><div class="oe-content">${content.innerHTML}</div></body></html>`;
   }
 
   private offerDraft(draft: Draft | null, language: Language): void {

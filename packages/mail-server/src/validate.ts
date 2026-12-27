@@ -80,7 +80,7 @@ export function sanitizeEmailHTML(html: string): string {
     allowedAttributes: {
       '*': ['style', 'width', 'height', 'align', 'valign', 'bgcolor', 'border', 'cellpadding', 'cellspacing', 'role'],
       a: ['href', 'target', 'rel', 'style'],
-      img: ['src', 'alt', 'title', 'width', 'height', 'border', 'style'],
+      img: ['src', 'alt', 'title', 'width', 'height', 'border', 'hspace', 'vspace', 'style'],
       td: ['colspan', 'rowspan', 'width', 'height', 'align', 'valign', 'bgcolor', 'style'],
       th: ['colspan', 'rowspan', 'width', 'height', 'align', 'valign', 'bgcolor', 'style'],
       ol: ['start', 'type', 'style'],

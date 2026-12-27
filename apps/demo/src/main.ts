@@ -6,8 +6,10 @@ const editor = NeoEditor.create('#editor', {
   toolbar: [...NeoEditor.defaultToolbar, '|', 'custom:openDocx', 'custom:saveDocx'],
   characterCount: true,
   uploadImage: '/api/images', // vite.config.ts가 받아 서버 폴더에 저장한다
+  uploadFile: '/api/files',
   autosave: { key: 'demo' },
-  trackChanges: { author: '데모 사용자' },
+  author: '데모 사용자',
+  theme: 'auto',
   customTools: {
     openDocx: {
       label: 'Word 열기',

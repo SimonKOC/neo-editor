@@ -186,7 +186,7 @@ export const HeaderCell = TableHeader.extend({
 const thicker = (a: string, b: string) => ((parseFloat(b) || 0) > (parseFloat(a) || 0) ? b : a);
 
 /** prosemirror-tables 1.8.5의 addRow는 가로로 병합된 셀을 지날 때 다음 칸을 빠뜨려 직접 구현한다. */
-function addRow(tr: Transaction, { map, tableStart, table }: TableRect, row: number) {
+function addRow(tr: Transaction, { map, tableStart, table }: TableRect, row: number, height: number | null) {
   const types = tableNodeTypes(table.type.schema);
   // 제목 행 옆에는 보통 행을 넣는다.
   let ref: number | null = row > 0 ? row - 1 : 0;
@@ -205,7 +205,7 @@ function addRow(tr: Transaction, { map, tableStart, table }: TableRect, row: num
   }
   let pos = tableStart;
   for (let i = 0; i < row; i++) pos += table.child(i).nodeSize;
-  tr.insert(pos, types.row.create(null, cells));
+  tr.insert(pos, types.row.create({ height }, cells));
 }
 
 /** 행이나 열을 넣고, 새 셀이 주변의 테두리를 이어받게 한다. */
@@ -216,7 +216,8 @@ function insertLine(state: EditorState, tr: Transaction, axis: 'row' | 'column',
   const [start, end] = isRow ? [rect.top, rect.bottom] : [rect.left, rect.right];
   const at = side === 'before' ? start : end;
   const near = side === 'before' ? start : end - 1;
-  (isRow ? addRow : addColumn)(tr, rect, at);
+  if (isRow) addRow(tr, rect, at, table.child(near).attrs.height); // 옆 행과 같은 높이로 넣는다
+  else addColumn(tr, rect, at);
   // 추적 중에는 테두리 변경까지 기록에 남아 번거로우므로 행과 열만 추가한다.
   if (isSuggestChangesEnabled(state)) return;
 

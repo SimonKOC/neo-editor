@@ -69,16 +69,16 @@ test('링크를 넣고 고치고 해제한다', async ({ page }) => {
   await setHTML(page, '<p>가나다</p>');
   await selectAll(page);
   await tool(page, '링크').click();
-  await expect(page.locator('.oe-toolbar').getByLabel('주소')).toBeFocused();
+  await expect(page.locator('.oe-toolbar').getByLabel('주소', { exact: true })).toBeFocused();
   await expect(page.locator('.oe-toolbar').getByLabel('표시할 글자')).toBeHidden();
   for (const bad of ['', 'javascript:alert(1)', 'a b']) {
-    await page.locator('.oe-toolbar').getByLabel('주소').fill(bad);
+    await page.locator('.oe-toolbar').getByLabel('주소', { exact: true }).fill(bad);
     await page.keyboard.press('Enter');
-    await expect(page.locator('.oe-link-error')).toHaveText('사용할 수 없는 주소입니다.');
+    await expect(page.locator('.oe-link:not([hidden]) .oe-link-error')).toHaveText('사용할 수 없는 주소입니다.');
   }
-  const { violations } = await new AxeBuilder({ page }).include('.oe-link').analyze();
+  const { violations } = await new AxeBuilder({ page }).include('.oe-link:not([hidden])').analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
-  await page.locator('.oe-toolbar').getByLabel('주소').fill('example.com/a');
+  await page.locator('.oe-toolbar').getByLabel('주소', { exact: true }).fill('example.com/a');
   await page.keyboard.press('Enter');
   const link = page.locator('.oe-content a');
   await expect(link).toHaveText('가나다');
@@ -87,9 +87,9 @@ test('링크를 넣고 고치고 해제한다', async ({ page }) => {
   await link.click();
   await expect(tool(page, '링크')).toHaveAttribute('aria-pressed', 'true');
   await tool(page, '링크').click();
-  await expect(page.locator('.oe-toolbar').getByLabel('주소')).toHaveValue('https://example.com/a');
+  await expect(page.locator('.oe-toolbar').getByLabel('주소', { exact: true })).toHaveValue('https://example.com/a');
   await shot(page, 'link');
-  await page.locator('.oe-toolbar').getByLabel('주소').fill('me@example.com');
+  await page.locator('.oe-toolbar').getByLabel('주소', { exact: true }).fill('me@example.com');
   await inPanel(page, '적용').click();
   await expect(link).toHaveAttribute('href', 'mailto:me@example.com');
   await tool(page, '링크').click();
@@ -100,7 +100,7 @@ test('링크를 넣고 고치고 해제한다', async ({ page }) => {
   await setHTML(page, '<p></p>');
   await page.locator('.oe-content').click();
   await tool(page, '링크').click();
-  await page.locator('.oe-toolbar').getByLabel('주소').fill('localhost:3000/x');
+  await page.locator('.oe-toolbar').getByLabel('주소', { exact: true }).fill('localhost:3000/x');
   await page.locator('.oe-toolbar').getByLabel('표시할 글자').fill('여기');
   await shot(page, 'link-new');
   await inPanel(page, '적용').click();

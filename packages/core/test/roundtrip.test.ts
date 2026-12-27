@@ -419,6 +419,27 @@ describe('이미지 캡션', () => {
   });
 });
 
+describe('이미지 옆으로 글 흘리기', () => {
+  const image = '<img src="https://example.com/a.png" width="200" height="100">';
+  it('저장하고 다시 열며, 다른 곳에서 만든 글도 읽는다', () => {
+    const editor = open(`${image}<p>글</p>`);
+    editor.engine.chain().setNodeSelection(0).setImageAlign('wrap-right').run();
+    expect(expectStable(editor.getHTML())).toContain('data-align="wrap-right" style="float: right;');
+    for (const old of ['style="float: left"', 'align="left"']) expect(expectStable(`<img src="https://example.com/a.png" ${old}><p>글</p>`)).toContain('data-align="wrap-left"');
+    editor.engine.chain().setNodeSelection(0).setImageAlign('left').run();
+    expect(editor.getHTML()).not.toContain('float');
+  });
+
+  it('캡션과 함께 쓰지 않고, 나란히 넣으면 풀린다', () => {
+    const editor = open(`${image}<p data-caption="left">설명</p>`);
+    editor.engine.commands.setNodeSelection(0);
+    expect(editor.engine.can().setImageAlign('wrap-left')).toBe(false);
+    const wrapped = open(`<img src="https://example.com/a.png" data-align="wrap-left"><p>글</p>`);
+    wrapped.engine.commands.setNodeSelection(0);
+    expect(wrapped.engine.can().insertCaption()).toBe(false);
+  });
+});
+
 describe('서식 복사', () => {
   it('글자 서식만, 문단 전체를 고르면 문단 서식까지 입히고 링크는 건드리지 않는다', () => {
     const editor = open('<h2 style="text-align: center;"><strong>제목</strong></h2><p><em>가나</em> <a href="https://example.com">다라</a></p>');

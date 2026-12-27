@@ -169,6 +169,8 @@ describe('추적한 편집은 취소하면 원래대로, 적용하면 추적하�
     ['셀 병합', TABLE, [merge]],
     ['제목 행', TABLE, [at(4), (e) => e.engine.commands.toggleHeaderRow()]],
     ['셀 배경', TABLE, [at(4), (e) => e.engine.commands.setCellAttribute('backgroundColor', '#ff0000')]],
+    ['글 흘리기', '<img src="https://x.test/a.png"><p>글</p>', [(e) => e.engine.chain().setNodeSelection(0).setImageAlign('wrap-left').run()]],
+    ['행 높이', TABLE, [at(4), (e) => e.engine.commands.setRowHeight(80)]],
     ['표 스타일과 셀 배경', TABLE, [at(4), (e) => e.engine.commands.setTableStyle({ line: '#bfbfbf', header: '#1e4f9c' }), (e) => e.engine.commands.setCellBackground('#ffe699')]],
     ['셀 테두리', TABLE, [at(4), (e) => e.engine.commands.setCellBorders('bottom', { width: 2, style: 'solid', color: '#ff0000' }), (e) => e.engine.commands.setCellEdges([{ pos: 2, side: 'right' }], null)]],
     ['마지막 문단을 목록으로', TEXT, [at(8), (e) => e.engine.commands.toggleBulletList()]],

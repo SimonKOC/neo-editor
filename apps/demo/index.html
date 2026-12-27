@@ -16,6 +16,11 @@
       /* 너비를 가운데 단보다 넓게도 끌어 볼 수 있게 화면 오른쪽 끝까지 자리를 준다 */
       #editor { margin-right: calc((100% - 100vw) / 2 + 20px); }
       #result { margin-top: 16px; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #14161a; color: #e6e8ec; }
+        #save { background: #2f62d9; }
+        #save:hover { background: #4574de; }
+      }
     </style>
   </head>
   <body>

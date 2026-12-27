@@ -1,20 +1,29 @@
 import { hasCellBorders, type BorderLine, type BorderMode } from './cells';
+import { splitLinks } from './attachment';
+import { addComment, changeComment, commentsAt, listComments, type CommentThread } from './comments';
 import { applyFormat, copyFormat, type CopiedFormat } from './copy-format';
 import { Editor, type Extensions } from '@tiptap/core';
 import { DOMParser as SchemaParser, DOMSerializer, Fragment, Slice } from '@tiptap/pm/model';
 import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { Transform } from '@tiptap/pm/transform';
 import { createExtensions } from './extensions';
 import { fromStorageHTML, toStorageHTML } from './html';
+import { safeUrl } from './safe-url';
 import { findRemoved, sanitizeHTML } from './sanitize';
 import { searchStatus, type SearchStatus } from './search';
 import { changeMarks, isSuggestChangesEnabled, listChanges, packTableChanges, resolveChanges, resolveDoc, suggestChangesKey, type TrackedChange } from './track';
 import { imageRowAt, PADDING, placeBeside, type ImageAttrs } from './image-row';
+import { rowHeight } from './row-height';
 import { BORDER, columnWidths, equalWidths, fitWidths, setColumnWidths, tableAt } from './table-width';
+import { readVideo, VIDEO_WIDTH } from './video';
 import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from './uploads';
 
 export { formatSource } from './html';
 export { sanitizeHTML } from './sanitize';
 export { TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CellEdge, type TableStyle } from './cells';
+export { readVideo, type VideoSource } from './video';
+export { MIN_ROW_HEIGHT } from './row-height';
+export type { CommentItem, CommentThread } from './comments';
 export type { CopiedFormat } from './copy-format';
 export type { SearchStatus } from './search';
 export type { TrackedChange } from './track';
@@ -26,8 +35,10 @@ export interface EditorCoreOptions {
   placeholder?: string;
   /** 빈 이미지 캡션에 보여줄 안내 문구 */
   captionPlaceholder?: string;
-  /** 변경 기록에 남길 이름. enabled면 처음부터 변경을 추적한다. */
-  trackChanges?: { author: string; enabled?: boolean };
+  /** 댓글과 변경 기록에 남길 이름 */
+  author?: string;
+  /** enabled면 처음부터 변경을 추적한다. author를 주면 변경 기록에는 이 이름을 쓴다. */
+  trackChanges?: { author?: string; enabled?: boolean };
   /** @neo-editor/collab의 createCollaboration() 결과. 이때 content는 쓰지 않는다. */
   collaboration?: { extensions: Extensions };
   /** CSP에서 인라인 스타일에 nonce가 필요할 때 */
@@ -37,6 +48,11 @@ export interface EditorCoreOptions {
    * 주소를 주면 multipart/form-data의 file로 보내고 { url }을 받는다.
    */
   uploadImage?: string | ((file: File) => Promise<{ url: string }>);
+  /**
+   * 첨부 파일을 받아 저장할 서버 주소, 또는 직접 올리고 주소를 돌려주는 함수. 요청과 응답은 uploadImage와 같다.
+   * 없으면 파일을 첨부할 수 없다.
+   */
+  uploadFile?: string | ((file: File) => Promise<{ url: string }>);
   /** 새로 넣는 이미지의 최대 너비(px). 'full'이면 본문 너비까지. 기본은 240 */
   imageWidth?: number | 'full';
   onError?: (error: unknown) => void;
@@ -49,6 +65,11 @@ export type ImageSize = number | 'full' | 'original';
 const DEFAULT_IMAGE_WIDTH = 240;
 const MIN_IMAGE_WIDTH = 24;
 
+export interface GetHTMLOptions {
+  changes?: 'keep' | 'accept' | 'reject';
+  comments?: 'keep' | 'remove';
+}
+
 export interface SetHTMLResult {
   /** 지원하지 않아 정리된 태그, 속성, 스타일 */
   removed: string[];
@@ -60,7 +81,7 @@ const ENGINE_EVENT = { change: 'update', selection: 'transaction', focus: 'focus
 
 export class EditorError extends Error {
   constructor(
-    readonly code: 'unsupported-image' | 'upload-failed',
+    readonly code: 'unsupported-image' | 'upload-failed' | 'file-upload-failed',
     readonly detail: string,
   ) {
     super(`${code}: ${detail}`);
@@ -87,7 +108,7 @@ export class EditorCore {
       extensions: createExtensions({
         placeholder: options.placeholder,
         captionPlaceholder: options.captionPlaceholder,
-        author: options.trackChanges?.author,
+        author: this.trackAuthor(),
         collaboration: options.collaboration?.extensions,
       }),
       content: options.collaboration ? undefined : prepare(options.content ?? ''),
@@ -118,7 +139,7 @@ export class EditorCore {
         // 이어서 브라우저의 커서를 따라가 선택을 풀어 버리므로 다시 선택한다.
         handleClickOn: (view, _pos, node, nodePos, _event, direct) => {
           const { selection } = view.state;
-          if (!direct || node.type.name !== 'image' || !(selection instanceof NodeSelection) || selection.from !== nodePos) return false;
+          if (!direct || !['image', 'video'].includes(node.type.name) || !(selection instanceof NodeSelection) || selection.from !== nodePos) return false;
           view.focus();
           view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));
           return true;
@@ -139,16 +160,18 @@ export class EditorCore {
 
   /**
    * 빈 문서는 빈 문자열이다. 추적 중인 변경은 <ins>, <del>로 함께 저장된다.
-   * changes를 주면 모두 적용하거나 취소한 결과를 얻는다. 편집 중인 문서는 바뀌지 않는다.
+   * changes를 주면 모두 적용하거나 취소한 결과를, comments에 'remove'를 주면 댓글을 뺀 결과를 얻는다. 편집 중인 문서는 바뀌지 않는다.
    */
-  getHTML(options: { changes?: 'keep' | 'accept' | 'reject' } = {}): string {
-    const { changes = 'keep' } = options;
+  getHTML(options: GetHTMLOptions = {}): string {
+    const { changes = 'keep', comments = 'keep' } = options;
     if (this.isEmpty()) return '';
     const { schema, state } = this.engine;
-    const doc = changes === 'keep' ? state.doc : resolveDoc(state.doc, changes);
+    let doc = changes === 'keep' ? state.doc : resolveDoc(state.doc, changes);
+    if (comments === 'remove') doc = new Transform(doc).removeMark(0, doc.content.size, schema.marks.comment).doc;
     const box = document.implementation.createHTMLDocument('').createElement('div');
     DOMSerializer.fromSchema(schema).serializeFragment(doc.content, { document: box.ownerDocument }, box);
     packTableChanges(box);
+    splitLinks(box);
     return toStorageHTML(box.innerHTML);
   }
 
@@ -212,6 +235,54 @@ export class EditorCore {
     const { state, view } = this.engine;
     const { tr } = state;
     if (resolveChanges(tr, mode, id)) view.dispatch(tr.setMeta(suggestChangesKey, { skip: true }));
+  }
+
+  private trackAuthor(): string {
+    return this.options.trackChanges?.author ?? this.options.author ?? '';
+  }
+
+  /** 선택한 이미지가 다른 이미지와 나란히 놓여 있다. */
+  isInImageRow(): boolean {
+    const { doc, selection } = this.engine.state;
+    return 'node' in selection && !!imageRowAt(doc, selection.from);
+  }
+
+  getComments(): CommentThread[] {
+    return listComments(this.engine.state.doc);
+  }
+
+  /** 커서가 놓인 글자의 댓글 */
+  getCommentsAtCursor(): CommentThread[] {
+    const ids = commentsAt(this.engine.state);
+    return ids.length ? this.getComments().filter(({ id }) => ids.includes(id)) : [];
+  }
+
+  /** 선택한 글자에 댓글을 달고 id를 돌려준다. 선택한 글자가 없거나 달 수 없는 곳이면 null */
+  addComment(text: string): string | null {
+    const added = addComment(this.engine.state, this.options.author ?? this.trackAuthor(), text);
+    if (added) this.engine.view.dispatch(added.tr.setMeta(suggestChangesKey, { skip: true }));
+    return added?.id ?? null;
+  }
+
+  replyComment(id: string, text: string): void {
+    const author = this.options.author ?? this.trackAuthor();
+    if (text.trim()) this.changeComment(id, (thread) => ({ ...thread, items: [...thread.items, { author, at: Date.now(), text: text.trim() }] }));
+  }
+
+  /** 해결한 댓글은 본문에 표시하지 않고 목록에만 남는다. */
+  resolveComment(id: string, resolved = true): void {
+    this.changeComment(id, (thread) => ({ ...thread, resolved }));
+  }
+
+  /** 답글까지 모두 지운다. */
+  deleteComment(id: string): void {
+    this.changeComment(id, () => null);
+  }
+
+  /** 댓글은 본문이 아니므로 변경 기록으로 남기지 않는다. */
+  private changeComment(...change: Parameters<typeof changeComment> extends [unknown, ...infer Rest] ? Rest : never): void {
+    const tr = changeComment(this.engine.state, ...change);
+    if (tr) this.engine.view.dispatch(tr.setMeta(suggestChangesKey, { skip: true }));
   }
 
   focus(): void {
@@ -313,7 +384,7 @@ export class EditorCore {
     const jobs = files.map((file) => ({ id: {}, loaded: this.loadImage(file, limit).catch((error: unknown) => ({ error })) }));
     engine.view.dispatch(engine.state.tr.setMeta(uploadKey, { add: jobs.map(({ id }) => ({ id, pos })) }));
     // 함께 넣은 이미지는 변경 기록도 하나로 남긴다.
-    const change = changeMarks(engine.schema, this.options.trackChanges?.author ?? '');
+    const change = changeMarks(engine.schema, this.trackAuthor());
     // 업로드는 동시에 하고, 넣을 때는 고른 순서를 지킨다.
     for (const [i, { id, loaded }] of jobs.entries()) {
       const result = await loaded;
@@ -333,6 +404,62 @@ export class EditorCore {
       if (stayed) selectAfter(tr, end);
       const ids = jobs.slice(i + 1).map((job) => job.id);
       engine.view.dispatch(tr.setMeta(uploadKey, { remove: id, following: { ids, pos: end } }));
+    }
+  }
+
+  /** 지금 커서 위치에 동영상을 넣는다. 유튜브, Vimeo, 네이버 TV의 주소나 공유 코드, 동영상 파일의 주소를 받는다. 쓸 수 없는 주소면 false */
+  insertVideo(address: string): boolean {
+    const video = readVideo(address);
+    if (!video) return false;
+    const { engine } = this;
+    const { tr, schema } = engine.state;
+    const width = Math.min(video.vertical ? 315 : VIDEO_WIDTH, Math.floor(this.contentWidth()));
+    const node = schema.nodes.video.create({ src: video.src, width, height: Math.round(video.vertical ? (width * 16) / 9 : (width * 9) / 16) });
+    const tracking = this.isTracking();
+    const change = tracking ? changeMarks(schema, this.trackAuthor()) : null;
+    selectAfter(tr, insertBlock(tr, tr.selection.from, node, change));
+    if (tracking) tr.setMeta(suggestChangesKey, { skip: true }); // 위에서 이미 기록했다
+    engine.view.dispatch(tr);
+    engine.view.focus();
+    return true;
+  }
+
+  canAttachFiles(): boolean {
+    return !!this.options.uploadFile;
+  }
+
+  /** 파일을 올리고 지금 커서 위치에 링크로 넣는다. 이미지도 본문에 보이지 않고 파일로 첨부된다. */
+  async insertFiles(files: File[]): Promise<void> {
+    const { engine } = this;
+    if (!this.canAttachFiles() || !files.length) return;
+    const pos = engine.state.selection.from;
+    const jobs = files.map((file) => ({
+      id: {},
+      file,
+      loaded: this.upload(file, 'file').catch((error: unknown) => ({ error })),
+    }));
+    engine.view.dispatch(engine.state.tr.setMeta(uploadKey, { add: jobs.map(({ id }) => ({ id, pos })) }));
+    const change = changeMarks(engine.schema, this.trackAuthor());
+    for (const { id, file, loaded } of jobs) {
+      const result = await loaded;
+      if (engine.isDestroyed) return;
+      const at = uploadPosition(engine.state, id);
+      if (at === null) continue; // 그 자리가 지워졌거나 다른 문서를 불러왔다
+      const { tr, schema } = engine.state;
+      const href = typeof result === 'string' ? safeUrl(result) : '';
+      if (!href) {
+        engine.view.dispatch(tr.setMeta(uploadKey, { remove: id }));
+        (this.options.onError ?? console.error)(typeof result === 'string' ? new EditorError('file-upload-failed', result.slice(0, 80)) : result.error);
+        continue;
+      }
+      const tracking = this.isTracking();
+      const marks = tracking ? [change.insertion] : [];
+      const content = [schema.nodes.attachment.create({ href, name: file.name, size: file.size }, null, marks), schema.text(' ', marks)];
+      const { parent } = tr.doc.resolve(at);
+      if (parent.inlineContent && !parent.type.spec.code) tr.insert(at, content);
+      else insertBlock(tr, at, schema.nodes.paragraph.create(null, content), tracking ? change : null);
+      if (tracking) tr.setMeta(suggestChangesKey, { skip: true }); // 위에서 이미 기록했다
+      engine.view.dispatch(tr.setMeta(uploadKey, { remove: id }).scrollIntoView());
     }
   }
 
@@ -370,14 +497,20 @@ export class EditorCore {
     for (const result of results) if ('error' in result) (this.options.onError ?? console.error)(result.error);
   }
 
-  /** 선택한 이미지의 크기를 바꾸는 데 필요한 값. 이미지를 선택하지 않았으면 null */
+  /** 선택한 이미지나 동영상의 크기를 바꾸는 데 필요한 값. 선택하지 않았으면 null */
   private selectedImage() {
-    if (!this.canInsertBeside()) return null;
     const { state, view } = this.engine;
-    const { from: pos, node } = state.selection as NodeSelection;
+    if (!(state.selection instanceof NodeSelection) || !['image', 'video'].includes(state.selection.node.type.name)) return null;
+    const { from: pos, node } = state.selection;
+    const isVideo = node.type.name === 'video';
     const dom = view.nodeDOM(pos) as HTMLElement | null;
     const img = dom?.querySelector('img');
-    const [width, height] = img?.naturalWidth ? [img.naturalWidth, img.naturalHeight] : [node.attrs.width, node.attrs.height];
+    let [width, height] = img?.naturalWidth ? [img.naturalWidth, img.naturalHeight] : [node.attrs.width, node.attrs.height];
+    if (isVideo) {
+      const ratio = width && height ? height / width : 9 / 16;
+      width = ratio > 1 ? 315 : VIDEO_WIDTH;
+      height = width * ratio;
+    }
     if (!width || !height) return null;
     // 나란히 놓은 이미지는 칸도 함께 바뀌므로, 줄에서 다른 칸이 쓰고 남은 너비까지 커질 수 있다.
     const row = imageRowAt(state.doc, pos);
@@ -391,7 +524,7 @@ export class EditorCore {
     return { pos, current, widthOf, ratio: height / width, row, columns };
   }
 
-  /** 선택한 이미지의 너비(px). 이미지를 선택하지 않았으면 null */
+  /** 선택한 이미지나 동영상의 너비(px). 선택하지 않았으면 null */
   getImageWidth(): number | null {
     return this.selectedImage()?.current ?? null;
   }
@@ -399,6 +532,11 @@ export class EditorCore {
   /** 선택한 셀의 해당 선이 모두 line(null이면 선 없음)과 같은지. 해당하는 선이 없으면 null */
   hasCellBorders(mode: BorderMode, line: BorderLine | null): boolean | null {
     return hasCellBorders(this.engine.state, mode, line);
+  }
+
+  /** 선택한 행의 높이(px). 내용에 맞추고 있거나 행마다 다르면 null */
+  getRowHeight(): number | null {
+    return rowHeight(this.engine.state);
   }
 
   /** 선택한 이미지가 이미 그 크기인지 */
@@ -466,18 +604,19 @@ export class EditorCore {
     }
   }
 
-  private async upload(file: File): Promise<string> {
-    const { uploadImage } = this.options;
-    if (!uploadImage) return readDataURL(file);
-    if (typeof uploadImage === 'function') return (await uploadImage(file)).url;
+  private async upload(file: File, kind: 'image' | 'file' = 'image'): Promise<string> {
+    const target = kind === 'image' ? this.options.uploadImage : this.options.uploadFile;
+    const code = kind === 'image' ? 'upload-failed' : 'file-upload-failed';
+    if (!target) return readDataURL(file);
+    if (typeof target === 'function') return (await target(file)).url;
     const body = new FormData();
     body.append('file', file, file.name);
-    const response = await fetch(uploadImage, { method: 'POST', body }).catch((error: Error) => {
-      throw new EditorError('upload-failed', error.message);
+    const response = await fetch(target, { method: 'POST', body }).catch((error: Error) => {
+      throw new EditorError(code, error.message);
     });
     const result = await response.json().catch(() => null);
     if (!response.ok || typeof result?.url !== 'string' || !result.url) {
-      throw new EditorError('upload-failed', typeof result?.message === 'string' ? result.message : `HTTP ${response.status}`);
+      throw new EditorError(code, typeof result?.message === 'string' ? result.message : `HTTP ${response.status}`);
     }
     return result.url;
   }
@@ -514,7 +653,14 @@ export class EditorCore {
     const files = droppedFiles(data);
     if (!files.length) return false;
     event.preventDefault();
-    void this.insertImages(files);
+    // 첨부할 수 없으면 이미지가 아닌 파일도 넘겨 지원하지 않는다고 알린다.
+    const isImage = (file: File) => !this.canAttachFiles() || IMAGE_TYPES.includes(file.type);
+    const images = files.filter(isImage);
+    const others = files.filter((file) => !isImage(file));
+    void (async () => {
+      if (images.length) await this.insertImages(images);
+      await this.insertFiles(others);
+    })();
     return true;
   }
 }

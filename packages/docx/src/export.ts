@@ -1,7 +1,8 @@
-import { toHex } from '@neo-editor/email';
+import { replaceVideos, toHex } from '@neo-editor/email';
 import {
-  AlignmentType, BorderStyle, Document, ExternalHyperlink, HeadingLevel, ImageRun, LevelFormat, LineRuleType, Packer,
-  Paragraph, ShadingType, Table, TableCell, TableLayoutType, TableRow, TextRun, VerticalAlign, WidthType,
+  AlignmentType, BorderStyle, Document, ExternalHyperlink, HeadingLevel, HeightRule, HorizontalPositionAlign, HorizontalPositionRelativeFrom, ImageRun, LevelFormat, LineRuleType, Packer,
+  Paragraph, ShadingType, Table, TableCell, TableLayoutType, TableRow, TextRun, TextWrappingSide, TextWrappingType, VerticalAlign,
+  VerticalPositionRelativeFrom, WidthType,
   type IParagraphOptions, type IRunOptions,
 } from 'docx';
 
@@ -32,6 +33,7 @@ interface Context {
 const FONT = '맑은 고딕';
 const PAGE = { width: 11906, height: 16838, margin: 1134 }; // A4, 여백 20mm
 const TWIP = 15; // 1px
+const EMU = 9525; // 1px
 const LIST_STEP = 28;
 const TEXT_WIDTH = (PAGE.width - PAGE.margin * 2) / TWIP;
 const HEADINGS: Record<string, { level: (typeof HeadingLevel)[keyof typeof HeadingLevel]; px: number }> = {
@@ -50,6 +52,7 @@ export async function exportDocx(html: string, options: ExportOptions = {}): Pro
   const root = new DOMParser().parseFromString(html, 'text/html').body;
   // 지운 행과 셀은 태그로 감쌀 수 없어 속성에 적혀 있다.
   root.querySelectorAll('del[data-id], [data-changes*=\'["del"\']').forEach((el) => el.remove());
+  replaceVideos(root, false);
   const writer = new Writer(options);
   const children = await writer.blocks(root, { left: 0, quote: false, width: TEXT_WIDTH, level: -1, run: {} });
   const heading = (px: number) => ({
@@ -91,13 +94,22 @@ class Writer {
     let inline: Node[] = [];
     // 목록 기호는 항목의 첫 문단에만 붙는다.
     let extra = first;
+    /** 옆으로 글이 흐르는 이미지. 다음 문단에 붙인다. */
+    let floats: TextRun[] = [];
+    const flushFloats = () => {
+      if (floats.length) out.push(new Paragraph({ children: floats }));
+      floats = [];
+    };
     const add = (block: Block) => {
+      flushFloats();
       // Word는 맞닿은 두 표를 하나로 합치므로 사이에 빈 문단을 둔다.
       if (block instanceof Table && out.at(-1) instanceof Table) out.push(new Paragraph({}));
       out.push(block);
     };
     const paragraph = async (nodes: Node[], el: HTMLElement | null, more: Para = {}, run: Run = {}) => {
-      add(new Paragraph({ ...this.layout(el, ctx), ...more, ...extra, children: await this.inline(nodes, { ...ctx.run, ...run }) }));
+      const children = [...floats, ...(await this.inline(nodes, { ...ctx.run, ...run }))];
+      floats = [];
+      add(new Paragraph({ ...this.layout(el, ctx), ...more, ...extra, children }));
       extra = {};
     };
     const flush = async () => {
@@ -135,6 +147,11 @@ class Writer {
         add(new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, space: 1, color: 'BFBFBF' } } }));
       } else if (tag === 'IMG') {
         await flush();
+        const [, side] = /^wrap-(left|right)$/.exec(el.dataset.align ?? '') ?? [];
+        if (side) {
+          floats.push(await this.image(el as HTMLImageElement, ctx, side as 'left' | 'right'));
+          continue;
+        }
         const align = ALIGN[el.dataset.align ?? ''];
         add(new Paragraph({ ...this.layout(null, ctx), ...extra, alignment: align, children: [await this.image(el as HTMLImageElement, ctx)] }));
         extra = {};
@@ -149,6 +166,7 @@ class Writer {
       } else inline.push(node);
     }
     await flush();
+    flushFloats();
     return out;
   }
 
@@ -209,7 +227,9 @@ class Writer {
         continue;
       }
       const next = { ...run, ...runStyle(el) };
-      const href = el.tagName === 'A' ? (el.getAttribute('href') ?? '') : '';
+      const link = el.tagName === 'A' ? (el.getAttribute('href') ?? '') : '';
+      // 첨부 파일의 주소에는 도메인이 없을 수 있다.
+      const href = link && el.hasAttribute('data-attachment') ? new URL(link, document.baseURI).href : link;
       if (/^(https?:|mailto:|tel:)/i.test(href)) {
         const children = await this.inline(el.childNodes, { color: '0563C1', underline: {}, ...next });
         out.push(new ExternalHyperlink({ link: href, children: children as TextRun[] }));
@@ -252,7 +272,12 @@ class Writer {
           }),
         );
       }
-      result.push(new TableRow({ children: cells, tableHeader: r === 0 && [...row.cells].every((c) => c.tagName === 'TH') }));
+      const height = parseFloat(row.style.height);
+      result.push(new TableRow({
+        children: cells,
+        height: height ? { value: Math.round(height * TWIP), rule: HeightRule.ATLEAST } : undefined,
+        tableHeader: r === 0 && [...row.cells].every((c) => c.tagName === 'TH'),
+      }));
     }
     const total = widths.reduce((a, b) => a + b, 0);
     return new Table({
@@ -265,7 +290,7 @@ class Writer {
     });
   }
 
-  private async image(el: HTMLImageElement, ctx: Context): Promise<TextRun> {
+  private async image(el: HTMLImageElement, ctx: Context, side?: 'left' | 'right'): Promise<TextRun> {
     const src = el.getAttribute('src') ?? '';
     const alt = el.getAttribute('alt') ?? '';
     try {
@@ -281,6 +306,12 @@ class Writer {
           type: picture.type,
           data: picture.data,
           transformation: { width: Math.round(width * scale), height: Math.round(height * scale) },
+          floating: side && {
+            horizontalPosition: { relative: HorizontalPositionRelativeFrom.COLUMN, align: HorizontalPositionAlign[side === 'left' ? 'LEFT' : 'RIGHT'] },
+            verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 },
+            wrap: { type: TextWrappingType.SQUARE, side: TextWrappingSide.BOTH_SIDES },
+            margins: { top: 4 * EMU, bottom: 8 * EMU, left: (side === 'left' ? 0 : 16) * EMU, right: (side === 'left' ? 16 : 0) * EMU },
+          },
           altText: { name: alt || 'image', title: '', description: alt },
         }) as unknown as TextRun;
       }

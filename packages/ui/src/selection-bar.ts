@@ -1,21 +1,25 @@
 import type { EditorCore } from '@neo-editor/core';
 import type { Messages } from './i18n';
+import { isTouch } from './touch';
 
 const GAP = 8;
 const EDGE = 4;
 
 /** 글자나 이미지를 선택하면 그 근처에 뜨는 메뉴. 보이지 않을 때는 문서에서 뺀다. */
-export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar: HTMLElement, tools: HTMLElement, t: Messages, target: 'text' | 'image' = 'text') {
+export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar: HTMLElement, tools: HTMLElement, t: Messages, target: 'text' | 'image' | 'comment' = 'text') {
   const { engine } = core;
   const { view } = engine;
   const dom = view.dom;
   const element = document.createElement('div');
   element.className = 'oe-selection-bar oe-bar';
   element.setAttribute('role', 'group');
-  element.setAttribute('aria-label', target === 'image' ? t.imageSize : t.selectionToolbar);
+  element.setAttribute('aria-label', { image: t.imageSize, comment: t.comment, text: t.selectionToolbar }[target]);
   element.append(tools);
+  element.classList.toggle('oe-comment-card', target === 'comment');
 
   let dragging = false;
+  /** 마지막으로 마우스를 눌러 커서를 옮겼다. 글을 쓰는 동안에는 댓글이 글을 가리지 않게 한다. */
+  let clicked = false;
   /** Escape로 닫은 선택. 다른 곳을 선택할 때까지 다시 띄우지 않는다. */
   let dismissed: string | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -23,7 +27,8 @@ export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar:
   const key = () => `${engine.state.selection.from}-${engine.state.selection.to}`;
   const hasTarget = () => {
     const { selection, doc } = engine.state;
-    if (target === 'image') return core.canInsertBeside();
+    if (target === 'comment') return clicked && core.getCommentsAtCursor().some((thread) => !thread.resolved);
+    if (target === 'image') return core.getImageWidth() !== null;
     // 셀을 여러 개 선택했거나 이미지를 고른 것은 글자 선택이 아니다.
     if (selection.empty || '$anchorCell' in selection || 'node' in selection) return false;
     return !!doc.textBetween(selection.from, selection.to, ' ').trim();
@@ -31,7 +36,7 @@ export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar:
 
   const place = () => {
     const { from, to } = engine.state.selection;
-    const image = target === 'image' && (view.nodeDOM(from) as HTMLElement | null)?.querySelector('img')?.getBoundingClientRect();
+    const image = target === 'image' && (view.nodeDOM(from) as HTMLElement | null)?.querySelector('img, [data-video]')?.getBoundingClientRect();
     const [start, end] = image ? [image, image] : [view.coordsAtPos(from, 1), view.coordsAtPos(to, -1)];
     const box = root.getBoundingClientRect();
     const area = dom.parentElement!.getBoundingClientRect();
@@ -44,6 +49,8 @@ export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar:
     const highest = Math.max(EDGE, toolbar.offsetHeight ? toolbar.getBoundingClientRect().bottom : 0);
     let top = start.top - height - GAP;
     if (top < highest) top = end.bottom + GAP;
+    // 휴대폰은 선택한 글자 위에 자기 메뉴를, 아래에 손잡이를 띄운다.
+    if (target === 'text' && isTouch()) top = end.bottom + 32;
     // 위아래 모두 자리가 없을 만큼 길게 선택하면 보이는 곳 맨 위에 둔다.
     if (top + height > innerHeight) top = highest + EDGE;
     element.style.left = `${left - box.left - root.clientLeft}px`;
@@ -71,7 +78,11 @@ export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar:
   const onMouseDown = (event: MouseEvent) => {
     if (event.button !== 0) return;
     dragging = true;
+    clicked = true;
     element.remove();
+  };
+  const onType = (event: Event) => {
+    if ((event as KeyboardEvent).key !== 'Escape') clicked = false;
   };
   const onMouseUp = () => {
     if (!dragging) return;
@@ -89,6 +100,8 @@ export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar:
     if (inside) core.focus();
   };
   dom.addEventListener('mousedown', onMouseDown);
+  dom.addEventListener('keydown', onType, true);
+  dom.addEventListener('beforeinput', onType, true); // 한글처럼 조합해서 쓰는 글자
   document.addEventListener('mouseup', onMouseUp);
   document.addEventListener('scroll', onMove, true);
   window.addEventListener('resize', onMove);
@@ -102,6 +115,8 @@ export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar:
       clearTimeout(timer);
       offs.forEach((off) => off());
       dom.removeEventListener('mousedown', onMouseDown);
+      dom.removeEventListener('keydown', onType, true);
+      dom.removeEventListener('beforeinput', onType, true);
       document.removeEventListener('mouseup', onMouseUp);
       document.removeEventListener('scroll', onMove, true);
       window.removeEventListener('resize', onMove);

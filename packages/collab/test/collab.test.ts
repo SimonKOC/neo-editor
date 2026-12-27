@@ -77,3 +77,18 @@ it('상대가 보낸 위험한 값은 화면과 저장 HTML에 나오지 않는�
   view.dispatch(tr);
   for (const html of [a.getHTML(), a.engine.view.dom.outerHTML]) expect(html).not.toMatch(/position|evil|javascript/);
 });
+
+it('행 높이, 글 흘리기, 첨부 파일, 동영상, 겹친 댓글이 상대에게 똑같이 보인다', () => {
+  const [a, b] = pair({ author: '가' });
+  a.setHTML('<table><tbody><tr style="height: 80px"><td><p>셀</p></td></tr></tbody></table><img src="https://example.com/a.png" data-align="wrap-left"><p>글 <a href="/files/a" download="a.zip" data-attachment="5">a.zip (5B)</a></p><iframe src="https://player.vimeo.com/video/1" width="320" height="180"></iframe><p>가나다라</p>');
+  const end = a.engine.state.doc.content.size - 1;
+  a.engine.commands.setTextSelection({ from: end - 4, to: end - 1 });
+  const first = a.addComment('하나')!;
+  a.engine.commands.setTextSelection({ from: end - 2, to: end });
+  a.addComment('둘');
+  b.replyComment(first, '답글');
+  expect(b.getComments().map(({ quote, items }) => [quote, items.length])).toEqual([['가나다', 2], ['다라', 1]]);
+  expect(b.getComments()).toEqual(a.getComments());
+  for (const part of ['height: 80px', 'wrap-left', 'data-attachment="5"', '<iframe']) expect(b.getHTML()).toContain(part);
+  expect(b.getHTML({ comments: 'remove' })).toBe(a.getHTML({ comments: 'remove' }));
+});

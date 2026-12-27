@@ -358,8 +358,11 @@ class Converter {
     const out = this.out.createElement('table');
     const body = this.out.createElement('tbody');
     out.append(body);
-    for (const line of placed) {
+    for (const [r, line] of placed.entries()) {
       const tr = this.out.createElement('tr');
+      // Word와 Excel은 모든 행에 높이를 적는다. 한 줄 높이면 정하지 않은 것과 같으므로 옮기지 않는다.
+      const height = Math.round(toPx(this.css(rows[r]).get('height')) || Number(rows[r].getAttribute('height')) || 0);
+      if (height >= 40) tr.style.height = `${height}px`;
       for (const { cell, col } of line) {
         const css = this.css(cell);
         const td = this.out.createElement(cell.tagName === 'TH' ? 'th' : 'td');

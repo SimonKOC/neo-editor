@@ -26,7 +26,7 @@ test('--oe-accent를 정하면 아이콘과 적용 버튼의 색이 바뀐다', 
   await page.addStyleTag({ content: ':root { --oe-accent: rgb(15, 118, 110); }' });
   await expect(page.locator('.oe-toolbar .oe-i-accent').first()).toHaveCSS('stroke', 'rgb(15, 118, 110)');
   await page.getByRole('button', { name: '링크', exact: true }).click();
-  await expect(page.locator('.oe-link .oe-primary')).toHaveCSS('background-color', 'rgb(15, 118, 110)');
+  await expect(page.locator('.oe-link:not([hidden]) .oe-primary')).toHaveCSS('background-color', 'rgb(15, 118, 110)');
 });
 
 test('줄 끝에는 구분선을 그리지 않는다', async ({ page }) => {
