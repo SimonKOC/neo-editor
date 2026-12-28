@@ -46,6 +46,8 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   toolbarCollapsible?: boolean;
   /** 처음부터 툴바를 맨 윗줄만 남기고 접어 둔다. 태그의 data-toolbar-collapsed로도 줄 수 있다. 기본은 false */
   toolbarCollapsed?: boolean;
+  /** 화면의 모양. 'modern'은 부드러운 회색, 'classic'은 각진 오피스 스타일, 'minimal'은 흰 바탕의 흑백, 'raised'는 입체, 'simple'은 상자 없이 선만, 'soft'는 강조색을 옅게 입힌 것, 'navy'는 남색 툴바, 'aurora'는 그라데이션, 'paper'는 크림색, 'bold'는 굵은 선. 태그의 data-design으로도 줄 수 있다. 기본은 'modern'. theme과 함께 쓸 수 있고, 저장되는 HTML은 바뀌지 않는다. */
+  design?: Design;
   /** 'dark'는 어두운 화면, 'auto'는 사용자의 기기 설정을 따른다. 태그의 data-theme으로도 줄 수 있다. 기본은 'light'. 저장되는 HTML은 바뀌지 않는다. */
   theme?: Theme;
   /** 아래쪽의 편집/HTML/미리보기 탭. 기본은 true */
@@ -90,6 +92,8 @@ export interface CustomTool {
   run: (editor: NeoEditor) => void;
 }
 
+const DESIGNS = ['modern', 'classic', 'minimal', 'raised', 'simple', 'soft', 'navy', 'aurora', 'paper', 'bold'] as const;
+export type Design = (typeof DESIGNS)[number];
 export type Theme = 'light' | 'dark' | 'auto';
 export type EditorView = 'edit' | 'source' | 'preview';
 
@@ -98,6 +102,8 @@ export class NeoEditor {
   static readonly defaultToolbar: readonly ToolbarItem[] = DEFAULT_TOOLBAR;
   static readonly defaultSelectionToolbar: readonly ToolbarItem[] = DEFAULT_SELECTION_TOOLBAR;
   static readonly defaultFonts: readonly FontOption[] = DEFAULT_FONTS;
+  /** 고를 수 있는 디자인의 이름 */
+  static readonly designs: readonly Design[] = DESIGNS;
   static readonly defaultTemplates = DEFAULT_TEMPLATES;
   static readonly toEml = toEml;
   /** HTML 속의 {이름}을 받는 사람의 값으로 바꾼다. */
@@ -150,7 +156,7 @@ export class NeoEditor {
       height = sizeFrom(dataset.height), minHeight = sizeFrom(dataset.minHeight), maxHeight = sizeFrom(dataset.maxHeight),
       width = sizeFrom(dataset.width), minWidth = sizeFrom(dataset.minWidth), maxWidth = sizeFrom(dataset.maxWidth),
       toolbarCollapsible = flagFrom(dataset.toolbarCollapsible) ?? true, toolbarCollapsed = flagFrom(dataset.toolbarCollapsed) ?? false,
-      theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, templates = DEFAULT_TEMPLATES[language] ?? DEFAULT_TEMPLATES.ko, signature, ...rest
+      design = dataset.design as Design | undefined, theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, templates = DEFAULT_TEMPLATES[language] ?? DEFAULT_TEMPLATES.ko, signature, ...rest
     } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
     const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], selectionToolbar, imageToolbar = toolbar !== false, ...coreOptions } = rest;
@@ -164,6 +170,7 @@ export class NeoEditor {
     injectStyle(options.nonce);
 
     this.root.className = 'oe-root';
+    this.setDesign(design);
     this.setTheme(theme);
     this.systemDark.addEventListener('change', this.showTheme);
     const { area } = this;
@@ -453,6 +460,11 @@ export class NeoEditor {
     const touch = isTouch();
     this.root.classList.toggle('oe-touch', touch);
     this.root.classList.toggle('oe-compact', touch && this.root.offsetWidth > 0 && this.root.offsetWidth < 600);
+  }
+
+  /** 화면의 모양을 바꾼다. 모르는 이름이면 'modern' */
+  setDesign(design: Design = 'modern'): void {
+    for (const name of DESIGNS) this.root.classList.toggle(`oe-${name}`, name !== 'modern' && name === design);
   }
 
   setTheme(theme: Theme = 'light'): void {

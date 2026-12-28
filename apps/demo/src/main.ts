@@ -1,5 +1,5 @@
 import { exportDocx, importDocx } from '@neo-editor/docx';
-import { NeoEditor, toEml } from '@neo-editor/ui';
+import { NeoEditor, toEml, type Design } from '@neo-editor/ui';
 
 const LOST = { images: '그림', shapes: '도형', notes: '각주', equations: '수식' };
 /** 문서 앞에 W를 붙인 아이콘. 화살표는 열기는 위, 저장은 아래 */
@@ -43,6 +43,11 @@ const editor = NeoEditor.create('#editor', {
 });
 const result = document.querySelector<HTMLElement>('#result')!;
 Object.assign(window, { editor, toEml });
+
+const design = document.querySelector<HTMLSelectElement>('#design')!;
+const applyDesign = () => editor.setDesign(design.value as Design);
+design.addEventListener('change', applyDesign);
+applyDesign(); // 새로고침하면 브라우저가 고른 값을 기억하기도 한다
 
 document.querySelector<HTMLButtonElement>('#save')!.addEventListener('click', async () => {
   if (editor.isUploading() || !(await editor.uploadEmbeddedImages())) {

@@ -212,6 +212,75 @@ editor.setHTML(contents);
 - 댓글도 `<span data-comment="…">`로 HTML에 함께 저장됩니다. 화면에는 보이지 않지만 페이지 소스에는 남으므로, 글을 공개할 때는 댓글과 변경 기록을 뺀 `getHTML({ changes: 'accept', comments: 'remove' })`를 쓰세요. 작성자 이름은 `author` 옵션으로 정하며, 브라우저에서 바꿀 수 있는 값이므로 증거로 쓸 수는 없습니다.
 - 브라우저의 XSS 필터는 우회할 수 있으므로, HTML을 저장하는 서버에서도 반드시 검증하세요.
 
+### 디자인 고르기
+
+`design` 옵션으로 열 가지 중 하나를 고릅니다. 생략하면 `modern`입니다.
+
+```js
+NeoEditor.create('#editor', { design: 'classic' });
+```
+
+HTML 태그에 적어도 됩니다.
+
+```html
+<div id="editor" data-design="minimal"></div>
+```
+
+| 값 | 모양 | 어울리는 곳 |
+|---|---|---|
+| `modern` | 옅은 회색 툴바, 둥근 모서리, 파란 강조색 | 일반 웹 서비스 |
+| `classic` | 각진 모서리, 뚜렷한 선, 진한 회색 툴바 | 사내 시스템, 게시판, 관리자 화면 |
+| `minimal` | 흰 바탕에 흑백, 구분선 없음 | 블로그, 글쓰기 화면 |
+| `raised` | 도구 묶음과 버튼이 도드라진 입체 | 설치형 프로그램 느낌의 업무 화면 |
+| `simple` | 바깥 상자 없이 선만, 단색 아이콘. 켜진 도구만 강조색 | 다른 입력 칸과 함께 놓는 폼, 댓글 |
+| `soft` | 툴바에 옅은 보라색, 많이 둥근 모서리. `--oe-accent`를 정하면 그 색을 입힘 | 교육, 커뮤니티 |
+| `navy` | 툴바와 거기서 여는 창만 진한 남색 | 금융, 기업용 서비스 |
+| `aurora` | 툴바에 파랑에서 분홍으로 번지는 색, 반투명한 도구 묶음 | 새로 시작하는 서비스, 디자인·AI 도구 |
+| `paper` | 크림색 종이와 갈색. 편집하는 본문의 바탕도 옅은 크림색이지만 저장한 글의 바탕은 정하지 않음 | 글쓰기, 출판, 일기 |
+| `bold` | 노란 툴바, 굵은 검은 선, 또렷한 그림자 | 이벤트, 개성 있는 브랜드 |
+
+**modern**
+
+![modern 디자인](images/design/modern.png)
+
+**classic**
+
+![classic 디자인](images/design/classic.png)
+
+**minimal**
+
+![minimal 디자인](images/design/minimal.png)
+
+**raised**
+
+![raised 디자인](images/design/raised.png)
+
+**simple**
+
+![simple 디자인](images/design/simple.png)
+
+**soft**
+
+![soft 디자인](images/design/soft.png)
+
+**navy**
+
+![navy 디자인](images/design/navy.png)
+
+**aurora**
+
+![aurora 디자인](images/design/aurora.png)
+
+**paper**
+
+![paper 디자인](images/design/paper.png)
+
+**bold**
+
+![bold 디자인](images/design/bold.png)
+
+버튼의 크기와 자리, 기능은 모두 같습니다. 실행 중에는 `setDesign('minimal')`로 바꿉니다. 아래의 어두운 화면과 강조색은 어느 디자인에서나 함께 쓸 수 있고, 저장한 HTML은 바뀌지 않습니다.
+
 ### 색 바꾸기
 
 `theme` 옵션에 `'dark'`를 주면 어두운 화면으로 보이고, `'auto'`를 주면 사용자의 기기 설정을 따릅니다. 기본은 밝은 화면입니다. 실행 중에는 `setTheme('dark')`로 바꿉니다.
@@ -415,6 +484,7 @@ function Page() {
 | `templates` | `NeoEditor.defaultTemplates[language]` | `템플릿` 버튼으로 고를 양식. `[{ name: '견적서', html: '<h1>견적서</h1>' }]`. 기본 양식에 더하려면 `[...NeoEditor.defaultTemplates.ko, 내양식]`, 빈 배열이면 버튼이 보이지 않음 |
 | `signature` | 이 브라우저에 저장 | `{ html, onSave: (html) => {} }`를 주면 서버 등에 저장한 서명을 씀. 서명을 지우면 `onSave('')`. 한 브라우저를 여러 사용자가 쓰면 `{ key: userId }`로 나눔 |
 | `variables` | 없음 | 메일을 보낼 때 바꿀 자리의 이름. `['이름', '회사']`를 주면 `받는 사람 정보` 버튼이 보이고 본문의 `{이름}`을 눈에 띄게 표시. [메일 보내기](#메일-보내기) 참고 |
+| `design` | `'modern'` | 화면의 모양. `'modern'`, `'classic'`, `'minimal'`, `'raised'`, `'simple'`, `'soft'`, `'navy'`, `'aurora'`, `'paper'`, `'bold'`. [디자인 고르기](#디자인-고르기) 참고 |
 | `theme` | `'light'` | `'dark'`면 어두운 화면, `'auto'`면 기기 설정을 따름 |
 | `author` | 없음 | 댓글과 변경 기록에 남길 이름 |
 | `trackChanges` | 없음 | `{ enabled: true }`면 처음부터 변경을 추적함. `author`도 주면 변경 기록에는 이 이름을 씀 |
@@ -426,7 +496,9 @@ function Page() {
 
 도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `spacing` `letterSpacing` `bulletList` `orderedList` `multilevelList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `video` `file` `table` `symbol` `template` `toc` `signature` `variable` `find` `track` `comment` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. `fullscreen`은 배열의 순서와 상관없이 툴바 오른쪽 위에 놓입니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
 
-크기와 툴바 접기는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`, `data-width`, `data-min-width`, `data-max-width`, `data-toolbar-collapsible`, `data-toolbar-collapsed`, `data-theme`을 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
+툴바의 줄 수는 너비에 따라 달라집니다. 모든 도구를 켠 상태에서 너비가 987px 이상이면 기본 도구 2줄과 표 도구 1줄, 모두 3줄입니다. 글꼴이나 화면 언어에 따라 조금 달라질 수 있습니다. 더 좁은 자리에서는 `toolbar`로 도구를 줄이거나 `toolbarCollapsed`로 접어 두세요.
+
+크기와 툴바 접기는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`, `data-width`, `data-min-width`, `data-max-width`, `data-toolbar-collapsible`, `data-toolbar-collapsed`, `data-design`, `data-theme`을 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
 
 ```html
 <div id="editor" data-height="500" data-width="800"></div>
@@ -447,6 +519,7 @@ function Page() {
 | `getHTML()` | 저장용 HTML. 빈 문서는 `''`. 변경을 적용하고 댓글을 뺀 최종본은 `getHTML({ changes: 'accept', comments: 'remove' })` |
 | `setHTML(html)` | 문서 불러오기. 실행 취소 기록은 새로 시작. 정리된 항목을 `{ removed }`로 반환 |
 | `setHeight(height)`, `getHeight()` | 높이 바꾸기(숫자는 px, `null`이면 내용에 맞춤), 지금 높이(px) 얻기 |
+| `setDesign(design)` | 화면의 모양 바꾸기. 이름 목록은 `NeoEditor.designs` |
 | `setTheme(theme)` | 밝은 화면 `'light'`, 어두운 화면 `'dark'`, 기기 설정대로 `'auto'` |
 | `setWidth(width)`, `getWidth()` | 너비 바꾸기(숫자는 px, `null`이면 놓인 자리를 채움), 지금 너비(px) 얻기 |
 | `setToolbarCollapsed(true)`, `isToolbarCollapsed()` | 툴바를 맨 윗줄만 남기고 접기/펴기, 접혀 있는지 확인 |

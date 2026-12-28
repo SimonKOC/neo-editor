@@ -10,6 +10,8 @@
       main { max-width: 1000px; margin: 0 auto; padding: 28px 20px; }
       header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
       header h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+      header > div { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+      #design { height: 34px; margin-left: 6px; padding: 0 8px; border: 1px solid #c9ced6; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
       #save { padding: 8px 22px; border: 0; border-radius: 8px; background: #1b1f27; color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
       #save:hover { background: #3a3f49; }
       #save:focus-visible { outline: 2px solid #2b5bd7; outline-offset: 2px; }
@@ -18,6 +20,7 @@
       #result { margin-top: 16px; }
       @media (prefers-color-scheme: dark) {
         body { background: #14161a; color: #e6e8ec; }
+        #design { border-color: #474d58; background: #1f2228; }
         #save { background: #2f62d9; }
         #save:hover { background: #4574de; }
       }
@@ -27,7 +30,21 @@
     <main>
       <header>
         <h1><img src="/logo.svg" width="32" height="32" alt="" />Neo Editor</h1>
-        <button type="button" id="save">저장</button>
+        <div>
+          <label>디자인<select id="design">
+            <option value="modern">모던</option>
+            <option value="classic">클래식</option>
+            <option value="minimal">미니멀</option>
+            <option value="raised">입체</option>
+            <option value="simple">심플</option>
+            <option value="soft">소프트</option>
+            <option value="navy">네이비</option>
+            <option value="aurora">오로라</option>
+            <option value="paper">페이퍼</option>
+            <option value="bold">볼드</option>
+          </select></label>
+          <button type="button" id="save">저장</button>
+        </div>
       </header>
       <div id="editor" data-height="500" data-width="1000"></div>
       <div id="result" aria-live="polite"></div>

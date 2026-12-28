@@ -276,6 +276,16 @@ await page.getByRole('tab', { name: '편집' }).click();
 await page.evaluate(() => window.editor.setTheme('dark'));
 await shot('19-dark');
 
+// 디자인. 개발자용 매뉴얼에 쓴다
+const DESIGNS = fileURLToPath(new URL('../doc/images/design/', import.meta.url));
+await mkdir(DESIGNS, { recursive: true });
+await page.evaluate(() => window.editor.setTheme('light'));
+await editor.locator('td').nth(5).click();
+for (const design of ['modern', 'classic', 'minimal', 'raised', 'simple', 'soft', 'navy', 'aurora', 'paper', 'bold']) {
+  await page.evaluate((name) => window.editor.setDesign(name), design);
+  await shot(`../design/${design}`);
+}
+
 // 휴대폰
 const phone = await open({ viewport: { width: 380, height: 700 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 await phone.evaluate((html) => { window.editor.setHeight(280); window.editor.setHTML(html); }, `<h2>상반기 워크숍 안내</h2><p>${LONG}</p><p></p>`);
