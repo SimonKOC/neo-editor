@@ -1,6 +1,6 @@
 import { Extension, getStyleProperty, type Extensions } from '@tiptap/core';
 import { Image } from '@tiptap/extension-image';
-import { Table } from '@tiptap/extension-table';
+import { OfficeTable } from './table-align';
 import { Subscript } from '@tiptap/extension-subscript';
 import { Superscript } from '@tiptap/extension-superscript';
 import { TextAlign } from '@tiptap/extension-text-align';
@@ -192,7 +192,7 @@ export function createExtensions({ placeholder = '', captionPlaceholder = '', au
     OfficeFormatting,
     EnterOverBlocks,
     Placeholder.configure({ placeholder: ({ node }) => (node.attrs.caption ? captionPlaceholder : placeholder) }),
-    Table.configure({ resizable: true, cellMinWidth: 32, HTMLAttributes: { style: 'border-collapse: collapse' } }),
+    OfficeTable.configure({ resizable: true, cellMinWidth: 32, HTMLAttributes: { style: 'border-collapse: collapse' } }),
     Row,
     Cell,
     HeaderCell,

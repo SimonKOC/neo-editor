@@ -101,6 +101,13 @@
 .oe-expanded { border-bottom-color: transparent; border-radius: 11px; box-shadow: var(--oe-float); }
 .oe-expanded ~ .oe-selection-bar { visibility: hidden; }
 /* 셀 분할 창 */
+/* 이름이 보이는 버튼을 세로로 놓은 창 */
+.oe-bar .oe-panel.oe-list { padding: 6px; max-width: min(260px, calc(100vw - 16px)); }
+.oe-bar .oe-list .oe-btn.oe-list-btn { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-width: 150px; height: auto; min-height: 32px; padding: 4px 10px; font-size: 13px; text-align: left; white-space: nowrap; }
+.oe-list-btn[data-key]::after { content: attr(data-key); }
+.oe-list-btn > b, .oe-list-btn[data-key]::after { margin-left: auto; padding-left: 16px; overflow: hidden; text-overflow: ellipsis; }
+.oe-list-btn[data-key]::after { color: var(--oe-muted); font-size: 11px; }
+.oe-list > p { margin: 4px 0 2px; padding: 6px 10px 2px; border-top: 1px solid var(--oe-line); color: var(--oe-muted); font-size: 12px; line-height: 1.5; text-align: left; word-break: keep-all; }
 .oe-split-fields { display: flex; gap: 12px; margin-bottom: 12px; }
 .oe-split-fields label { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
 /* 이미지 너비와 행 높이를 적는 칸 */
@@ -175,6 +182,7 @@
 .oe-content > .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--oe-placeholder); pointer-events: none; }
 /* 표의 바깥 테두리는 너비 밖으로 조금 나가므로 여유를 둔다. 없으면 테두리가 잘리고 스크롤이 생긴다. */
 .oe-content .tableWrapper { margin: 4px -4px 4px 0; overflow-x: auto; }
+.oe-content .tableWrapper > table[style*='margin-right: 0'] { margin-right: 4px !important; }
 .oe-content .selectedCell::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--oe-a) 16%, transparent); pointer-events: none; }
 .oe-content .column-resize-handle { position: absolute; top: 0; right: -2px; bottom: 0; width: 4px; background: var(--oe-a); pointer-events: none; }
 .oe-content.resize-cursor { cursor: col-resize; }
@@ -413,3 +421,4 @@
 .oe-touch .oe-content [data-resize-handle] { width: 18px; height: 18px; margin: -9px; border-width: 2px; border-radius: 50%; touch-action: none; }
 .oe-touch .oe-resize { min-height: 24px; }
 .oe-touch .oe-content .column-resize-handle { right: -3px; width: 6px; }
+.oe-compact .oe-list-btn[data-key]::after { content: none; }

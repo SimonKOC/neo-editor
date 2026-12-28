@@ -222,6 +222,16 @@ function convertTable(table: HTMLTableElement, contentWidth: number): void {
   }
   const total = widths.reduce((a, b) => a + b, 0);
 
+  // Outlook은 표의 여백 정렬을 읽지 않고, 표에 align을 주면 다음 글이 옆으로 흐른다. 그래서 정렬한 상자로 감싼다.
+  const { marginLeft, marginRight } = table.style;
+  if (marginLeft === 'auto') {
+    const box = table.ownerDocument.createElement('div');
+    box.setAttribute('align', marginRight === 'auto' ? 'center' : 'right');
+    table.replaceWith(box);
+    box.append(table);
+    addStyle(table, {}, { 'text-align': 'left' });
+  }
+
   table.querySelector('colgroup')?.remove();
   const group = table.ownerDocument.createElement('colgroup');
   for (const width of widths) {

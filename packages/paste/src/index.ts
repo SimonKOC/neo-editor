@@ -356,6 +356,9 @@ class Converter {
     }
 
     const out = this.out.createElement('table');
+    const css = this.css(table);
+    const place = css.get('margin-left') === 'auto' && css.get('margin-right') === 'auto' ? 'center' : (table.getAttribute('align') ?? table.parentElement?.closest('div[align]')?.getAttribute('align'))?.toLowerCase();
+    if (place === 'center' || place === 'right') out.setAttribute('style', `margin-left: auto; margin-right: ${place === 'center' ? 'auto' : '0'}`);
     const body = this.out.createElement('tbody');
     out.append(body);
     for (const [r, line] of placed.entries()) {

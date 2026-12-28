@@ -18,6 +18,7 @@
 | CSS | 클래스와 스타일시트 대신 인라인 `style`로 변환 |
 | 레이아웃 | 구형 Outlook에 맞춰 표 기반으로 구성. flex, grid, position은 쓰지 않음 |
 | 표 | 너비, 테두리, 셀 여백을 `width`, `border`, `cellpadding` 등의 속성으로도 명시 |
+| 표 위치 | 가운데나 오른쪽에 둔 표는 `<div align>`으로 감싼다. Outlook은 여백 정렬을 읽지 않고, 표에 직접 `align="right"`를 주면 다음 글이 옆으로 흐른다 |
 | 셀 테두리 | `border-top` 등 변마다 따로 표기. 브라우저가 합친 `border-color: a b c d` 표기는 Word 엔진이 색을 잘못 그림 |
 | 줄간격 | 문단에서 가장 큰 글자를 기준으로 계산한 px와 `mso-line-height-rule:at-least`. 배수나 %는 Word 엔진이 글꼴 고유의 줄 높이에 곱해 너무 넓어짐 |
 | 목록 | 들여쓰기는 margin이 아니라 padding. margin은 Word 엔진의 기본 들여쓰기에 더해짐 |

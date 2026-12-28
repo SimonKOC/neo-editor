@@ -112,3 +112,10 @@ it('<li> 밖에 있는 안쪽 목록은 앞 항목에 넣는다', () => {
   expect([...body.querySelectorAll('body > ul > li')].map((li) => li.firstElementChild!.textContent)).toEqual(['하나', '넷']);
   expect([...body.querySelectorAll('body > ul > li:first-child > ul > li')].map((li) => li.textContent)).toEqual(['둘', '셋']);
 });
+
+it('Word에서 가운데에 둔 표의 위치를 옮긴다', () => {
+  const html = word("<div align=center><table><tr><td width=100><p class=MsoNormal align=center>가</p></td></tr></table></div><table><tr><td>나</td></tr></table>");
+  const [center, plain] = dom(cleanOfficeHTML(html, '').html).querySelectorAll('table');
+  expect(center.style.marginLeft + center.style.marginRight).toBe('autoauto');
+  expect(plain.style.marginLeft).toBe('');
+});

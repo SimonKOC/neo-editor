@@ -5,7 +5,8 @@ import { applyFormat, copyFormat, type CopiedFormat } from './copy-format';
 import { Editor, type Extensions } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
 import { DOMParser as SchemaParser, DOMSerializer, Fragment, Slice, type Node } from '@tiptap/pm/model';
-import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { EditorState, NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state';
+import { CellSelection, isInTable, selectedRect } from '@tiptap/pm/tables';
 import { Transform } from '@tiptap/pm/transform';
 import { createExtensions } from './extensions';
 import { fromStorageHTML, toStorageHTML } from './html';
@@ -14,9 +15,12 @@ import { findRemoved, sanitizeHTML } from './sanitize';
 import { searchStatus, type SearchStatus } from './search';
 import { changeMarks, isSuggestChangesEnabled, listChanges, packTableChanges, resolveChanges, resolveDoc, suggestChangesKey, type TrackedChange } from './track';
 import { imageRowAt, PADDING, placeBeside, type ImageAttrs } from './image-row';
-import { rowHeight } from './row-height';
+import { MIN_ROW_HEIGHT, rowHeight } from './row-height';
 import { splitCells, splitSize } from './split-cells';
-import { BORDER, columnWidths, equalWidths, fitWidths, setColumnWidths, tableAt } from './table-width';
+import type { TableAlign } from './table-align';
+import { moveLines, sortRows, type MoveDirection, type SortDirection } from './table-order';
+import { insertTotals, readTotals, type TotalMode } from './table-total';
+import { BORDER, columnWidths, equalWidths, fitWidths, setColumnWidths, shareWidths, tableAt } from './table-width';
 import { readVideo, VIDEO_WIDTH } from './video';
 import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from './uploads';
 
@@ -26,6 +30,9 @@ export { TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type Ce
 export { readVideo, type VideoSource } from './video';
 export { MIN_ROW_HEIGHT } from './row-height';
 export { MAX_SPLIT } from './split-cells';
+export type { TableAlign } from './table-align';
+export type { MoveDirection, SortDirection } from './table-order';
+export type { TotalMode } from './table-total';
 export type { CommentItem, CommentThread } from './comments';
 export type { CopiedFormat } from './copy-format';
 export type { SearchStatus } from './search';
@@ -374,6 +381,93 @@ export class EditorCore {
     const changed = { ...table, node: tr.doc.nodeAt(table.pos)! };
     if (!this.isTracking() && total(table.node) <= space && total(changed.node) > space) setColumnWidths(tr, changed, fitWidths(columnWidths(changed.node), space));
     if (tr.docChanged) view.dispatch(closeHistory(tr)); // 바로 앞의 편집과 따로 취소되게 한다
+    view.focus();
+    return true;
+  }
+
+  /** 셀을 선택했으면 그 열들을, 아니면 표의 모든 열을 같은 너비로 맞춘다. 전체 너비는 그대로다. */
+  distributeColumns(): boolean {
+    return this.changeTable((state, tr) => {
+      const { table, tableStart, left, right, map } = selectedRect(state);
+      const [from, to] = state.selection instanceof CellSelection && right - left > 1 ? [left, right] : [0, map.width];
+      const widths = columnWidths(table);
+      const known = widths.some(Boolean) ? fitWidths(widths, Infinity) : equalWidths(this.tableSpace(tableStart - 1), map.width);
+      setColumnWidths(tr, { node: table, pos: tableStart - 1 }, shareWidths(known, from, to));
+      return true;
+    });
+  }
+
+  /** 셀을 선택했으면 그 행들을, 아니면 표의 모든 행을 같은 높이로 맞춘다. 내용이 가장 많은 행보다 낮아지지는 않는다. */
+  distributeRows(): boolean {
+    return this.changeTable((state, tr) => {
+      const { table, tableStart, top, bottom, map } = selectedRect(state);
+      const [from, to] = state.selection instanceof CellSelection && bottom - top > 1 ? [top, bottom] : [0, map.height];
+      const dom = (this.engine.view.nodeDOM(tableStart - 1) as Element).querySelector('table')!;
+      const heights = (el: HTMLTableElement) => [...el.rows].slice(from, to).map((row) => row.getBoundingClientRect().height);
+      // 정해 둔 높이를 뺀 사본으로 내용에 필요한 높이를 잰다.
+      const copy = dom.cloneNode(true) as HTMLTableElement;
+      copy.style.cssText += ';position:absolute;visibility:hidden';
+      for (const row of copy.rows) row.style.height = '';
+      dom.after(copy);
+      const needed = heights(copy);
+      copy.remove();
+      const average = heights(dom).reduce((a, b) => a + b, 0) / (to - from);
+      const height = Math.max(MIN_ROW_HEIGHT, Math.ceil(Math.max(average, ...needed) - 0.1));
+      table.forEach((_row, offset, index) => {
+        if (index >= from && index < to) tr.setNodeAttribute(tableStart + offset, 'height', height);
+      });
+      return true;
+    });
+  }
+
+  /** 선택한 행이나 열을 그쪽으로 옮길 수 있는지 */
+  canMoveTableLine(direction: MoveDirection): boolean {
+    return moveLines(this.engine.state, direction);
+  }
+
+  /** 선택한 행(up, down)이나 열(left, right)을 옆 줄과 바꾼다. 병합된 셀은 함께 옮긴다. */
+  moveTableLine(direction: MoveDirection): boolean {
+    return this.changeTable((state, tr) => moveLines(state, direction, tr.scrollIntoView()));
+  }
+
+  /** 표가 놓인 위치. 표 밖이면 null */
+  getTableAlign(): TableAlign | null {
+    const table = tableAt(this.engine.state.selection.$from);
+    return table && (table.node.attrs.align ?? 'left');
+  }
+
+  setTableAlign(align: TableAlign): boolean {
+    return this.engine.chain().focus().setTableAlign(align).run();
+  }
+
+  canSortTable(): boolean {
+    return sortRows(this.engine.state, 'asc');
+  }
+
+  /** 커서가 있는 열을 기준으로 행을 정렬한다. 제목 행과 맨 아래 합계 행은 그대로 둔다. */
+  sortTable(direction: SortDirection): boolean {
+    return this.changeTable((state, tr) => sortRows(state, direction, tr));
+  }
+
+  /** insertTableTotal()로 넣을 값. 더할 수가 없거나 적을 자리가 없으면 null */
+  getTableTotal(mode: TotalMode): string[] | null {
+    return readTotals(this.engine.state, mode);
+  }
+
+  /**
+   * 선택한 칸의 합계나 평균을 아래(한 행이면 오른쪽)에 넣는다. 셀 하나에 커서가 있으면 위나 왼쪽의 수로 계산해 그 셀에 넣는다.
+   * 자리가 없어 새 행을 만들면 첫 칸에 label을 적는다. 넣은 값은 글자라서 표를 고쳐도 다시 계산하지 않는다.
+   */
+  insertTableTotal(mode: TotalMode, label?: string): boolean {
+    return this.changeTable((state, tr) => insertTotals(state, tr, mode, label));
+  }
+
+  /** 바로 앞의 편집과 따로 실행 취소되는 표 편집 */
+  private changeTable(change: (state: EditorState, tr: Transaction) => boolean): boolean {
+    const { state, view, isEditable } = this.engine;
+    const { tr } = state;
+    if (!isEditable || !isInTable(state) || !change(state, tr)) return false;
+    if (tr.docChanged) view.dispatch(closeHistory(tr));
     view.focus();
     return true;
   }

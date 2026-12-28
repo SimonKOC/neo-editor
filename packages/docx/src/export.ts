@@ -285,6 +285,7 @@ class Writer {
       layout: TableLayoutType.FIXED,
       width: { size: Math.round(total * TWIP), type: WidthType.DXA },
       columnWidths: widths.map((w) => Math.round(w * TWIP)),
+      alignment: el.style.marginLeft === 'auto' ? (el.style.marginRight === 'auto' ? AlignmentType.CENTER : AlignmentType.RIGHT) : undefined,
       indent: ctx.left ? { size: Math.round(ctx.left * TWIP), type: WidthType.DXA } : undefined,
       margins: { top: 90, bottom: 90, left: 120, right: 120, marginUnitType: WidthType.DXA },
     });

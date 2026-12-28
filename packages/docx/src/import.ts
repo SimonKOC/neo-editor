@@ -437,7 +437,9 @@ class Reader {
       });
       return `<tr${heights[r] ? ` style="height: ${heights[r]}px"` : ''}>${cells.join('')}</tr>`;
     });
-    return `<table><tbody>${body.join('')}</tbody></table>`;
+    const place = layers.map((layer) => val(kid(layer, 'jc'))).filter(Boolean).at(-1);
+    const margin = place === 'center' ? 'auto' : place === 'right' || place === 'end' ? '0' : null;
+    return `<table${margin ? ` style="margin-left: auto; margin-right: ${margin}"` : ''}><tbody>${body.join('')}</tbody></table>`;
   }
 }
 

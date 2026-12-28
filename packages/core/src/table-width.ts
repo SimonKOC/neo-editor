@@ -44,6 +44,13 @@ export function fitWidths(widths: number[], available: number): number[] {
   }
 }
 
+/** from부터 to 앞까지의 열을 같은 너비로 바꾼다. 합은 그대로 둔다. */
+export function shareWidths(widths: number[], from: number, to: number): number[] {
+  const count = to - from;
+  const total = Math.max(MIN * count, Math.round(widths.slice(from, to).reduce((a, b) => a + b, 0)));
+  return widths.map((w, i) => (i < from || i >= to ? w : Math.floor(total / count) + (i - from < total % count ? 1 : 0)));
+}
+
 export function setColumnWidths(tr: Transaction, table: { node: Node; pos: number }, widths: number[]): void {
   const map = TableMap.get(table.node);
   for (const pos of new Set(map.map)) {

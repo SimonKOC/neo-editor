@@ -1,4 +1,4 @@
-import { MAX_SPLIT, MIN_ROW_HEIGHT, TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CopiedFormat, type EditorCore, type TableStyle } from '@neo-editor/core';
+import { MAX_SPLIT, MIN_ROW_HEIGHT, TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CopiedFormat, type EditorCore, type MoveDirection, type TableAlign, type TableStyle, type TotalMode } from '@neo-editor/core';
 import { commentField, createThreads } from './comments';
 import { createBorderPen, type PenMode } from './border-pen';
 import { canReadLocalFonts, findFont, firstFamily, isLocalFontsAllowed, readLocalFonts, type Font } from './fonts';
@@ -394,6 +394,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     button(ICONS.colBefore, t.colBefore, () => core.addColumn('before')),
     button(ICONS.colAfter, t.colAfter, () => core.addColumn('after')),
     button(ICONS.colDelete, t.colDelete, () => chain().deleteColumn().run()),
+    movePicker(),
+    distributePicker(),
   );
   group(
     tableRow,
@@ -432,6 +434,18 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       current: () => core.getRowHeight(),
       apply: (height) => engine.commands.setRowHeight(height),
     }).element,
+  );
+  group(
+    tableRow,
+    iconSelect(
+      (value) => ({ center: ICONS.placeCenter, right: ICONS.placeRight })[value] ?? ICONS.placeLeft,
+      t.tablePlace,
+      [[t.placeLeft, 'left'], [t.placeCenter, 'center'], [t.placeRight, 'right']],
+      (v) => core.setTableAlign(v as TableAlign),
+      () => core.getTableAlign() ?? 'left',
+    ),
+    sortPicker(),
+    totalPicker(),
   );
   group(tableRow, button(ICONS.tableDelete, t.tableDelete, () => chain().deleteTable().run()));
 
@@ -645,6 +659,86 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         rows.value = String(size?.rows ?? 1);
         columns.focus();
         columns.select();
+      });
+    });
+  }
+
+  /** 패널에 세로로 놓는, 이름이 보이는 버튼 */
+  function listButton(icon: Icon, name: string, run: () => void, enabled?: () => boolean) {
+    const el = button(icon, name, run, { enabled });
+    el.classList.add('oe-list-btn');
+    el.append(name);
+    return el;
+  }
+
+  /** 여러 칸을 옮길 수 있도록 눌러도 닫지 않는다. */
+  function movePicker() {
+    return popup(ICONS.moveLines, t.moveLines, (panel) => {
+      panel.classList.add('oe-list');
+      const item = (icon: Icon, name: string, direction: MoveDirection, key: string) => {
+        const el = listButton(icon, name, () => core.moveTableLine(direction), () => core.canMoveTableLine(direction));
+        el.dataset.key = `Alt+Shift+${key}`;
+        panel.append(el);
+      };
+      item(ICONS.moveUp, t.moveUp, 'up', '↑');
+      item(ICONS.moveDown, t.moveDown, 'down', '↓');
+      item(ICONS.moveLeft, t.moveLeft, 'left', '←');
+      item(ICONS.moveRight, t.moveRight, 'right', '→');
+    });
+  }
+
+  function distributePicker() {
+    return popup(ICONS.distribute, t.distribute, (panel, close) => {
+      panel.classList.add('oe-list');
+      panel.append(
+        listButton(ICONS.distributeColumns, t.distributeColumns, () => (close(), core.distributeColumns())),
+        listButton(ICONS.distributeRows, t.distributeRows, () => (close(), core.distributeRows())),
+      );
+    });
+  }
+
+  function sortPicker() {
+    return popup(ICONS.sort, t.sort, (panel, close) => {
+      panel.classList.add('oe-list');
+      const hint = document.createElement('p');
+      const can = () => core.canSortTable();
+      panel.append(
+        listButton(ICONS.sortAsc, t.sortAsc, () => (close(), core.sortTable('asc')), can),
+        listButton(ICONS.sortDesc, t.sortDesc, () => (close(), core.sortTable('desc')), can),
+        hint,
+      );
+      panel.addEventListener('oe-open', () => (hint.textContent = can() ? t.sortHint : t.sortBlocked));
+    });
+  }
+
+  /** 넣기 전에 값을 보여준다. */
+  function totalPicker() {
+    return popup(ICONS.total, t.total, (panel, close) => {
+      panel.classList.add('oe-list');
+      const hint = document.createElement('p');
+      hint.textContent = t.totalHint;
+      const item = (mode: TotalMode, name: string) => {
+        const el = document.createElement('button');
+        const value = document.createElement('b');
+        Object.assign(el, { type: 'button', className: 'oe-btn oe-list-btn' });
+        el.onmousedown = (event) => event.preventDefault(); // 본문 선택 유지
+        el.onclick = () => {
+          close();
+          core.insertTableTotal(mode, name);
+        };
+        el.append(name, value);
+        panel.append(el);
+        return { mode, el, value };
+      };
+      const items = [item('sum', t.totalSum), item('average', t.totalAverage)];
+      panel.append(hint);
+      panel.addEventListener('oe-open', () => {
+        for (const { mode, el, value } of items) {
+          const texts = core.getTableTotal(mode);
+          el.disabled = !texts;
+          value.textContent = texts?.join(' / ') ?? '';
+          hint.hidden = !!texts;
+        }
       });
     });
   }

@@ -60,6 +60,13 @@ describe('메일용 HTML', () => {
     expect(cells[1].style.height).toBe('80px');
   });
 
+  it('표의 위치는 Outlook도 읽는 정렬 상자로 바꾼다', async () => {
+    for (const [right, align] of [['auto', 'center'], ['0', 'right']]) {
+      const { html } = await toEmail(`<table style="margin-left: auto; margin-right: ${right}"><tbody><tr><td colwidth="200"><p>a</p></td></tr></tbody></table>`);
+      expect(html).toMatch(new RegExp(`<div align="${align}"><table [^>]*text-align:\\s?left`));
+    }
+  });
+
   it('너비가 없는 열은 본문 폭을 나눠 갖는다', async () => {
     const { html } = await toEmail('<table><tbody><tr><td><p>a</p></td><td colwidth="200"><p>b</p></td></tr></tbody></table>');
     expect([...parse(html).querySelectorAll('td')].map((c) => c.getAttribute('width'))).toEqual(['440', '200']);
