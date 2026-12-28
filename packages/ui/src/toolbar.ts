@@ -1,10 +1,12 @@
-import { MAX_SPLIT, MIN_ROW_HEIGHT, TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CopiedFormat, type EditorCore, type MoveDirection, type TableAlign, type TableStyle, type TotalMode } from '@neo-editor/core';
+import { MAX_SPACING, MAX_SPLIT, sanitizeHTML, MIN_ROW_HEIGHT, TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CopiedFormat, type EditorCore, type MoveDirection, type TableAlign, type TableStyle, type TotalMode } from '@neo-editor/core';
 import { commentField, createThreads } from './comments';
 import { createBorderPen, type PenMode } from './border-pen';
 import { canReadLocalFonts, findFont, firstFamily, isLocalFontsAllowed, readLocalFonts, type Font } from './fonts';
 import { format, type Messages } from './i18n';
 import { drawIcon, ICONS, type Icon } from './icons';
 import { createRowResize } from './row-resize';
+import type { SignatureKeeper } from './signature';
+import type { Template } from './templates';
 import { createTouchDrag } from './touch';
 
 interface Actions {
@@ -19,6 +21,10 @@ interface Actions {
   /** 안내를 보여주고, 사용자가 버튼을 누르면 load를 부른다. */
   offerLocalFonts: (load: () => void) => void;
   showMessage: (message: string) => void;
+  templates: readonly Template[];
+  signature: SignatureKeeper;
+  variables: readonly string[];
+  openCrop: () => void;
   custom: Record<string, { label: string; title?: string; icon?: string; run: () => void }>;
 }
 
@@ -28,8 +34,8 @@ const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 
 const ITEMS = [
   'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear',
-  'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'letterSpacing', 'bulletList', 'orderedList', 'outdent', 'indent',
-  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', 'find', 'track', 'comment', 'print', 'fullscreen', 'source',
+  'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'spacing', 'letterSpacing', 'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent',
+  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', 'template', 'toc', 'signature', 'variable', 'find', 'track', 'comment', 'print', 'fullscreen', 'source',
 ] as const;
 type ItemName = (typeof ITEMS)[number];
 export type ToolbarItem = ItemName | '|' | `custom:${string}`;
@@ -37,8 +43,8 @@ export type ToolbarItem = ItemName | '|' | `custom:${string}`;
 export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', '|', 'block', 'font', 'size', '|',
   'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear', '|',
-  'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'letterSpacing', '|',
-  'bulletList', 'orderedList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', '|', 'find', 'track', 'comment', 'print', 'fullscreen',
+  'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'spacing', 'letterSpacing', '|',
+  'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', '|', 'template', 'toc', 'signature', 'variable', '|', 'find', 'track', 'comment', 'print', 'fullscreen',
 ];
 
 /** 글자를 선택하면 뜨는 메뉴 */
@@ -292,7 +298,16 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         () => uniform('text', (attrs) => attrs.letterSpacing, () => engine.getAttributes('textStyle').letterSpacing ?? ''),
       ),
     bulletList: () => button(ICONS.bulletList, t.bulletList, () => chain().toggleBulletList().run(), mark('bulletList')),
-    orderedList: () => button(ICONS.orderedList, t.orderedList, () => chain().toggleOrderedList().run(), mark('orderedList')),
+    orderedList: () => button(ICONS.orderedList, t.orderedList, () => (core.isMultilevelList() ? chain().toggleMultilevelList() : chain().toggleOrderedList()).run(), {
+      ...mark('orderedList'),
+      active: () => engine.isActive('orderedList') && !core.isMultilevelList(),
+    }),
+    multilevelList: () => button(ICONS.multilevelList, t.multilevelList, () => chain().toggleMultilevelList().run(), { active: () => core.isMultilevelList() }),
+    spacing: spacingPicker,
+    template: templatePicker,
+    toc: () => button(ICONS.toc, t.toc, () => core.insertTableOfContents()),
+    signature: signaturePicker,
+    variable: variablePicker,
     outdent: () => button(ICONS.outdent, t.outdent, () => chain().outdent().run(), { enabled: () => engine.can().outdent() }),
     indent: () => button(ICONS.indent, t.indent, () => chain().indent().run(), { enabled: () => engine.can().indent() }),
     quote: () => button(ICONS.quote, t.quote, () => chain().toggleBlockquote().run(), mark('blockquote')),
@@ -369,6 +384,13 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     imageTools,
     button(t.imageFull, t.imageFull, () => core.setImageSize('full'), { active: () => core.isImageSize('full') }),
     button(t.imageOriginal, t.imageOriginal, () => core.setImageSize('original'), { active: () => core.isImageSize('original') }),
+  );
+  const isImage = () => engine.isActive('image');
+  group(
+    imageTools,
+    button(ICONS.crop, t.crop, actions.openCrop, { enabled: isImage }),
+    button(ICONS.rotateLeft, t.rotateLeft, () => void core.rotateImage('left'), { enabled: isImage }),
+    button(ICONS.rotateRight, t.rotateRight, () => void core.rotateImage('right'), { enabled: isImage }),
   );
   // 다시 누르면 글을 흘리지 않는다.
   const wrapButton = (value: 'wrap-left' | 'wrap-right', icon: Icon, title: string) => {
@@ -627,6 +649,145 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   }
 
   /** 셀을 몇 칸으로 나눌지 정한다. */
+  function spacingPicker() {
+    return popup(ICONS.spacing, t.spacing, (panel, close) => {
+      panel.classList.add('oe-spacing');
+      const fields = document.createElement('div');
+      fields.className = 'oe-split-fields';
+      const field = (name: string) => {
+        const label = document.createElement('label');
+        const input = document.createElement('input');
+        Object.assign(input, { type: 'number', className: 'oe-number', min: '0', max: String(MAX_SPACING), step: '1', placeholder: t.defaultValue });
+        input.onkeydown = (event) => {
+          if (event.key !== 'Enter' || event.isComposing) return;
+          event.preventDefault(); // 편집기를 감싼 폼이 전송되지 않게 한다
+          apply();
+        };
+        label.append(name, input);
+        fields.append(label);
+        return input;
+      };
+      const before = field(t.spacingBefore);
+      const after = field(t.spacingAfter);
+      let shown = ['', ''];
+      const apply = () => {
+        close();
+        const read = (input: HTMLInputElement) => (input.value === '' ? null : Number(input.value));
+        // 문단마다 달라 비어 있던 칸은 건드리지 않았으면 그대로 둔다.
+        const { before: b, after: a } = core.getParagraphSpacing();
+        chain()
+          .setParagraphSpacing({
+            before: before.value === shown[0] && b === undefined ? undefined : read(before),
+            after: after.value === shown[1] && a === undefined ? undefined : read(after),
+          })
+          .run();
+      };
+      const reset = button(t.spacingDefault, t.spacingDefault, () => {
+        close();
+        chain().setParagraphSpacing({ before: null, after: null }).run();
+      });
+      panel.append(fields, actionsRow(close, apply, reset));
+      panel.addEventListener('oe-open', () => {
+        const now = core.getParagraphSpacing();
+        before.value = String(now.before ?? '');
+        after.value = String(now.after ?? '');
+        shown = [before.value, after.value];
+        before.focus();
+        before.select();
+      });
+    });
+  }
+
+  /** HTML을 작게 그린 견본. 읽거나 누를 수 없는 그림으로 다룬다. */
+  function thumbnail(html: string) {
+    const frame = document.createElement('span');
+    frame.className = 'oe-thumb';
+    frame.setAttribute('aria-hidden', 'true');
+    const page = document.createElement('div');
+    page.className = 'oe-content';
+    page.innerHTML = sanitizeHTML(html);
+    page.inert = true;
+    // 편집기는 colwidth로 열 너비를 정하지만 보통 HTML에서는 읽지 않는다.
+    for (const cell of page.querySelectorAll<HTMLElement>('[colwidth]')) {
+      cell.style.width = `${cell.getAttribute('colwidth')!.split(',').reduce((sum, width) => sum + Number(width), 0)}px`;
+      cell.style.border ||= '1px solid #bfbfbf';
+    }
+    for (const table of page.querySelectorAll('table')) table.style.borderCollapse = 'collapse';
+    frame.append(page);
+    return frame;
+  }
+
+  function templatePicker() {
+    return popup(ICONS.template, t.template, (panel, close) => {
+      panel.classList.add('oe-templates');
+      const list = document.createElement('div');
+      list.className = 'oe-template-list';
+      const hint = document.createElement('p');
+      hint.textContent = t.templateHint;
+      panel.append(list, hint);
+      let drawn = false;
+      panel.addEventListener('oe-open', () => {
+        if (drawn) return; // 견본은 처음 열 때 한 번만 그린다
+        drawn = true;
+        for (const { name, html } of actions.templates) {
+          const item = button(name, name, () => {
+            close();
+            core.insertHTML(html, 'start');
+          });
+          // 견본의 글자가 버튼의 이름으로 읽히지 않게 버튼 밖에 둔다. 견본을 눌러도 버튼이 눌린다.
+          const card = document.createElement('div');
+          card.className = 'oe-template';
+          card.append(thumbnail(html), item);
+          list.append(card);
+        }
+      });
+    });
+  }
+
+  function signaturePicker() {
+    return popup(ICONS.signature, t.signature, (panel, close) => {
+      panel.classList.add('oe-list', 'oe-signature');
+      const preview = document.createElement('div');
+      const hint = document.createElement('p');
+      hint.textContent = t.signatureNone;
+      const item = (name: string, run: () => void) => {
+        const el = button(name, name, () => {
+          close();
+          run();
+        });
+        el.classList.add('oe-list-btn');
+        return el;
+      };
+      const insert = item(t.signatureInsert, () => core.insertHTML(actions.signature.get()));
+      const save = item(t.signatureSave, () => actions.showMessage(actions.signature.set(core.getSelectionHTML()) ? t.signatureSaved : t.signatureFailed));
+      const remove = item(t.signatureRemove, () => actions.signature.set(''));
+      panel.append(preview, insert, save, remove, hint);
+      panel.addEventListener('oe-open', () => {
+        const html = actions.signature.get();
+        preview.replaceChildren(...(html ? [thumbnail(html)] : []));
+        insert.disabled = !html;
+        save.disabled = engine.state.selection.empty;
+        remove.hidden = !html;
+        hint.hidden = !!html;
+      });
+    });
+  }
+
+  function variablePicker() {
+    return popup(ICONS.variable, t.variable, (panel, close) => {
+      panel.classList.add('oe-list');
+      for (const name of actions.variables) {
+        const el = button(name, name, () => {
+          close();
+          chain().insertContent({ type: 'text', text: `{${name}}`, marks: engine.state.storedMarks?.map((m) => m.toJSON()) ?? engine.state.selection.$from.marks().map((m) => m.toJSON()) }).run();
+        });
+        el.classList.add('oe-list-btn');
+        panel.append(el);
+      }
+      panel.append(Object.assign(document.createElement('p'), { textContent: t.variableHint }));
+    });
+  }
+
   function splitPicker() {
     return popup(ICONS.split, t.split, (panel, close) => {
       panel.classList.add('oe-split');

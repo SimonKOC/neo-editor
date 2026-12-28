@@ -68,7 +68,7 @@ export function fromStorageHTML(html: string): string {
 /** 소스 보기용 줄바꿈. 블록 태그 사이에만 넣으므로 내용은 바뀌지 않는다. */
 export function formatSource(html: string): string {
   return html.replace(
-    /(<\/(?:p|h[1-6]|ul|ol|li|table|colgroup|tbody|tr|td|th|blockquote|pre)>|<(?:ul|ol|table|tbody|tr|colgroup|blockquote)(?:\s[^>]*)?>|<hr[^>]*>|<img[^>]*>|<\/iframe>|<\/video>)(?=<)/g,
+    /(<\/(?:p|h[1-6]|ul|ol|li|table|colgroup|tbody|tr|td|th|blockquote|pre|nav)>|<(?:ul|ol|table|tbody|tr|colgroup|blockquote|nav)(?:\s[^>]*)?>|<hr[^>]*>|<img[^>]*>|<\/iframe>|<\/video>)(?=<)/g,
     '$1\n',
   );
 }

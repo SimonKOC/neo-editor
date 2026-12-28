@@ -1,6 +1,6 @@
 import { replaceVideos, toHex } from '@neo-editor/email';
 import {
-  AlignmentType, BorderStyle, Document, ExternalHyperlink, HeadingLevel, HeightRule, HorizontalPositionAlign, HorizontalPositionRelativeFrom, ImageRun, LevelFormat, LineRuleType, Packer,
+  AlignmentType, Bookmark, BorderStyle, Document, ExternalHyperlink, HeadingLevel, HeightRule, HorizontalPositionAlign, HorizontalPositionRelativeFrom, ImageRun, InternalHyperlink, LevelFormat, LineRuleType, Packer,
   Paragraph, ShadingType, Table, TableCell, TableLayoutType, TableRow, TextRun, TextWrappingSide, TextWrappingType, VerticalAlign,
   VerticalPositionRelativeFrom, WidthType,
   type IParagraphOptions, type IRunOptions,
@@ -16,7 +16,7 @@ export interface ExportOptions {
 }
 
 type Block = Paragraph | Table;
-type Inline = TextRun | ExternalHyperlink;
+type Inline = TextRun | ExternalHyperlink | InternalHyperlink | Bookmark;
 type Run = { -readonly [K in keyof IRunOptions]: IRunOptions[K] };
 type Para = { -readonly [K in keyof IParagraphOptions]: IParagraphOptions[K] };
 interface Context {
@@ -28,7 +28,14 @@ interface Context {
   /** 목록 단계. 목록 밖은 -1 */
   level: number;
   run: Run;
+  /** 1.1.처럼 매기는 목록 안이면 그 번호 정의 */
+  multi?: string;
 }
+
+/** Word의 책갈피 이름에는 -를 쓸 수 없다. */
+const bookmark = (id: string) => id.replace(/[^\p{L}\p{N}_]/gu, '_').slice(0, 40);
+/** 메일이나 화면의 pt를 Word의 단위(1/20pt)로 바꾼다. */
+const twentieths = (margin: string) => (/^[\d.]+pt$/.test(margin) ? Math.round(parseFloat(margin) * 20) : undefined);
 
 const FONT = '맑은 고딕';
 const PAGE = { width: 11906, height: 16838, margin: 1134 }; // A4, 여백 20mm
@@ -107,7 +114,9 @@ class Writer {
       out.push(block);
     };
     const paragraph = async (nodes: Node[], el: HTMLElement | null, more: Para = {}, run: Run = {}) => {
-      const children = [...floats, ...(await this.inline(nodes, { ...ctx.run, ...run }))];
+      const content = await this.inline(nodes, { ...ctx.run, ...run });
+      // 목차가 가리키는 제목
+      const children = [...floats, ...(el?.id && content.length ? [new Bookmark({ id: bookmark(el.id), children: content as TextRun[] })] : content)];
       floats = [];
       add(new Paragraph({ ...this.layout(el, ctx), ...more, ...extra, children }));
       extra = {};
@@ -128,10 +137,12 @@ class Writer {
         await paragraph([...el.childNodes], el, { heading: (HEADINGS[tag] ?? HEADINGS.H4).level });
       } else if (tag === 'UL' || tag === 'OL') {
         await flush();
-        const reference = this.addList(tag === 'OL', ctx, Number(el.getAttribute('start')) || 1);
         const level = Math.min(8, ctx.level + 1);
+        const multi = tag === 'OL' && (!!ctx.multi || el.dataset.numbering === 'multi');
+        // 아래 단계의 번호가 위 단계의 번호를 이어받도록 같은 정의를 쓴다.
+        const reference = (multi && ctx.multi) || this.addList(tag === 'OL', ctx, Number(el.getAttribute('start')) || 1, multi ? level : null);
         for (const li of el.children) {
-          for (const block of await this.blocks(li, { ...ctx, level, left: ctx.left + LIST_STEP }, { numbering: { reference, level } })) add(block);
+          for (const block of await this.blocks(li, { ...ctx, level, multi: multi ? reference : undefined, left: ctx.left + LIST_STEP }, { numbering: { reference, level } })) add(block);
         }
         extra = {};
       } else if (tag === 'BLOCKQUOTE') {
@@ -159,7 +170,7 @@ class Writer {
         await flush();
         const table = await this.table(el as HTMLTableElement, ctx);
         if (table) add(table);
-      } else if (tag === 'DIV' || tag === 'SECTION') {
+      } else if (tag === 'DIV' || tag === 'SECTION' || tag === 'NAV') {
         await flush();
         for (const block of await this.blocks(el, ctx, extra)) add(block);
         extra = {};
@@ -173,33 +184,34 @@ class Writer {
   private layout(el: HTMLElement | null, ctx: Context): Para {
     const left = ctx.left + (parseFloat(el?.style.marginLeft ?? '') || 0);
     const lineHeight = el?.style.lineHeight ?? '';
-    const spacing = /^[\d.]+$/.test(lineHeight)
+    const line = /^[\d.]+$/.test(lineHeight)
       ? { line: Math.round(Number(lineHeight) * 240), lineRule: LineRuleType.AUTO }
       : /^[\d.]+%$/.test(lineHeight)
         ? { line: Math.round(parseFloat(lineHeight) * 2.4), lineRule: LineRuleType.AUTO }
         : /^[\d.]+px$/.test(lineHeight)
           ? { line: Math.round(parseFloat(lineHeight) * TWIP), lineRule: LineRuleType.AT_LEAST }
           : undefined;
+    const [before, after] = [twentieths(el?.style.marginTop ?? ''), twentieths(el?.style.marginBottom ?? '')];
     return {
       alignment: ALIGN[el?.style.textAlign ?? ''],
       indent: left ? { left: Math.round(left * TWIP) } : undefined,
-      spacing,
+      spacing: line || before !== undefined || after !== undefined ? { ...line, before, after } : undefined,
       border: ctx.quote ? { left: { style: BorderStyle.SINGLE, size: 24, space: 9, color: 'C8CDD3' } } : undefined,
     };
   }
 
-  /** 목록마다 번호가 새로 시작하도록 따로 정의한다. */
-  private addList(ordered: boolean, ctx: Context, start: number): string {
+  /** 목록마다 번호가 새로 시작하도록 따로 정의한다. base를 주면 그 단계부터 번호를 이어 1.1.처럼 매긴다. */
+  private addList(ordered: boolean, ctx: Context, start: number, base: number | null): string {
     const reference = `list-${this.lists.length + 1}`;
     this.lists.push({
       reference,
       levels: Array.from({ length: 9 }, (_, level) => ({
         level,
-        start,
+        start: base === null || level === base ? start : 1,
         format: ordered ? LevelFormat.DECIMAL : LevelFormat.BULLET,
-        text: ordered ? `%${level + 1}.` : ['•', '◦', '▪'][level % 3],
+        text: base !== null && level >= base ? `${Array.from({ length: level - base + 1 }, (_, i) => `%${base + i + 1}`).join('.')}.` : ordered ? `%${level + 1}.` : ['•', '◦', '▪'][level % 3],
         alignment: AlignmentType.LEFT,
-        style: { paragraph: { indent: { left: (ctx.left + LIST_STEP) * TWIP, hanging: 20 * TWIP } } },
+        style: { paragraph: { indent: { left: (ctx.left + LIST_STEP) * TWIP, hanging: (base === null ? 20 : 24 + 12 * Math.max(0, level - base)) * TWIP } } },
       })),
     });
     return reference;
@@ -233,6 +245,8 @@ class Writer {
       if (/^(https?:|mailto:|tel:)/i.test(href)) {
         const children = await this.inline(el.childNodes, { color: '0563C1', underline: {}, ...next });
         out.push(new ExternalHyperlink({ link: href, children: children as TextRun[] }));
+      } else if (/^#./.test(link)) {
+        out.push(new InternalHyperlink({ anchor: bookmark(link.slice(1)), children: (await this.inline(el.childNodes, next)) as TextRun[] }));
       } else out.push(...(await this.inline(el.childNodes, next)));
     }
     return out;

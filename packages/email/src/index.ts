@@ -1,10 +1,13 @@
 import { addStyle, expandBorders, parseStyle, writeStyle } from './style';
+import { replaceNumbering, replaceToc } from './structure';
 import { toPlainText } from './text';
+import { leftVariables, replaceVariables, type VariableValues } from './variables';
 import { replaceVideos } from './video';
 
 export { toEml, type EmlOptions } from './eml';
 export { parseStyle, toHex } from './style';
 export { replaceVideos } from './video';
+export { fillVariables, type VariableValues } from './variables';
 
 export interface EmailAttachment {
   cid: string;
@@ -27,6 +30,8 @@ export interface EmailOptions {
   contentWidth?: number;
   fontFamily?: string;
   fontSize?: string;
+  /** 받는 사람의 값. { 이름: '김하늘' }을 주면 본문의 {이름}을 바꾼다. */
+  variables?: VariableValues;
 }
 
 const FALLBACK_FONTS = "'Malgun Gothic','Apple SD Gothic Neo',sans-serif";
@@ -46,6 +51,13 @@ export async function toEmail(html: string, options: EmailOptions = {}): Promise
   replaceVideos(body);
   // 댓글이 받는 사람에게 넘어가지 않게 한다.
   for (const el of body.querySelectorAll('[data-comment]')) el.replaceWith(...el.childNodes);
+  replaceToc(body);
+  replaceNumbering(body);
+  if (options.variables) {
+    replaceVariables(body, options.variables);
+    const left = leftVariables(body);
+    if (left.length) warnings.push(`바꾸지 않은 자리가 있습니다: ${left.join(', ')}`);
+  }
   const text = toPlainText(body);
 
   const attachments = await embedImages(body, warnings);

@@ -56,6 +56,7 @@ my-editor/
 - 우리 에디터가 만드는 HTML을 표준으로 한다.
 - `getHTML()` 결과를 `setHTML()`로 다시 열고 저장하면 같은 HTML이 나와야 한다. 자동 테스트로 보장한다.
 - 브라우저가 합치는 연속 공백은 `&nbsp;`로, 빈 문단은 `<p><br></p>`로 저장한다.
+- 문단 간격은 pt 단위의 `margin-top`, `margin-bottom`, 다단계 번호는 `<ol data-numbering="multi">`, 목차는 `<nav data-toc>`로 저장한다. 목차의 내용과 제목의 `id`는 저장할 때마다 새로 만든다.
 - 이미지 정렬은 `data-align`, 열 너비는 `colwidth` 속성으로 저장한다.
 - 추적 중인 변경은 `<ins>`, `<del>`로, 표의 행과 셀은 `data-changes` 속성으로 저장한다.
 - 편집 엔진은 스키마에 없는 태그와 속성을 버린다. 새 기능을 넣을 때 필요한 속성을 스키마에 함께 정의한다.

@@ -35,7 +35,7 @@ const open = async (options = {}) => {
   return page;
 };
 const page = await open();
-const editor = page.locator('.oe-content');
+const editor = page.locator('.oe-area .oe-content');
 const bar = page.locator('.oe-toolbar');
 const tool = (name) => bar.getByRole('button', { name, exact: true });
 
@@ -131,6 +131,28 @@ await tool('더보기').click();
 await shot('23-more');
 await page.evaluate(() => window.editor.setToolbarCollapsed(false));
 
+// 문단 간격, 다단계 번호, 템플릿, 목차, 서명
+await start('<h2>상반기 워크숍 안내</h2><p>안녕하세요. 상반기 워크숍 일정을 알려드립니다.</p><p style="margin-top: 6pt; margin-bottom: 12pt">참석 여부는 6월 20일까지 알려 주세요.</p><p>장소는 호수 연수원입니다.</p>', 230);
+await editor.locator('p').nth(1).click();
+await tool('문단 간격').click();
+await shot('26-spacing');
+await start('<ol data-numbering="multi"><li><p>준비</p><ol data-numbering="multi"><li><p>장소 예약</p><ol data-numbering="multi"><li><p>연수원</p></li><li><p>식당</p></li></ol></li><li><p>참석 확인</p></li></ol></li><li><p>진행</p></li></ol>', 190);
+await shot('27-multilevel');
+await start('<p></p>', 420);
+await tool('템플릿').click();
+await shot('28-template');
+await start('<nav data-toc></nav><h1>워크숍 안내</h1><p>일정을 알려드립니다.</p><h2>일정</h2><p>6월 27일과 28일</p><h2>준비물</h2><p>편한 옷</p>', 400);
+await shot('29-toc');
+await start('<p>확인 부탁드립니다.</p><p></p><p><strong>김하늘</strong> 드림</p><p><span style="color: #5c6370">호수상사 영업팀</span></p>', 330);
+await page.evaluate(() => {
+  const { core } = window.editor;
+  const { doc } = core.engine.state;
+  core.engine.chain().focus().setTextSelection({ from: doc.child(0).nodeSize + doc.child(1).nodeSize + 1, to: doc.content.size - 1 }).run();
+});
+await tool('서명').click();
+await shot('30-signature');
+await page.keyboard.press('Escape');
+
 // 표
 await start('<p></p>', 300);
 await tool('표 넣기').click();
@@ -146,7 +168,7 @@ const drag = async (from, to) => {
   await page.mouse.up();
 };
 await drag(5, 7);
-await number([[['.oe-content td', 5], 0.5, 0.5], [['.oe-content td', 7], 0.5, 0.5], ['.oe-table-tools [aria-label="셀 병합"]', 0.5, 1.15]]);
+await number([[['.oe-area .oe-content td', 5], 0.5, 0.5], [['.oe-area .oe-content td', 7], 0.5, 0.5], ['.oe-table-tools [aria-label="셀 병합"]', 0.5, 1.15]]);
 await shot('06-table-merge');
 await clearNumbers();
 await cell(5).click();
@@ -176,6 +198,11 @@ const img = editor.locator('img[src]').first();
 await start(`<p>숙소 앞 호수입니다.</p><img src="${LAKE}" width="240" height="150"><p>아침에 산책하기 좋습니다.</p>`, 330);
 await img.click();
 await shot('09-image-menu');
+await start(`<p>숙소 앞 호수입니다.</p><img src="${LAKE}" width="320" height="200"><p></p>`, 330);
+await img.click();
+await page.getByRole('button', { name: '자르기' }).click();
+await shot('31-image-crop');
+await page.keyboard.press('Escape');
 await start(`<img src="${LAKE}" width="240" height="150" data-align="wrap-left"><p>${LONG.repeat(3)}</p>`, 230);
 await shot('10-image-wrap');
 await start(`<img src="${LAKE}" width="240" height="150">`, 260);
@@ -220,7 +247,7 @@ await page.evaluate(() => {
   core.engine.chain().setTextSelection({ from: at, to: at + 2 }).insertContent('25').run();
 });
 await page.evaluate(() => document.activeElement.blur());
-await shot('15-track-text', { only: '.oe-content p' });
+await shot('15-track-text', { only: '.oe-area .oe-content p' });
 await tool('변경 추적').click();
 await shot('16-track-list');
 await page.keyboard.press('Escape');

@@ -37,8 +37,17 @@
 - **선택 메뉴:** 글자를 선택하면 바로 위나 아래에 작은 메뉴가 뜹니다. 글꼴, 크기, 굵게, 색, 링크 등을 툴바까지 가지 않고 바꿀 수 있습니다. 툴바를 접어도 모두 쓸 수 있고, `Esc`를 누르면 사라집니다.
 - **글자 크기:** Word, 한글과 같은 pt 단위입니다. 다른 크기로 쓰인 글자에 커서를 두면 그 크기가 목록에 나옵니다. 크기나 글꼴, 문단 종류가 섞인 곳을 선택하면 목록이 비어 있고, 하나를 고르면 모두 그 값으로 바뀝니다.
 - **글자색:** 색을 고르면 바로 바뀝니다. 색상 코드를 직접 입력했을 때는 `Enter`나 `적용`을 누릅니다. 글자 배경색과 셀 배경은 색을 고른 뒤 `적용`을 눌러야 바뀝니다.
+- **문단 간격:** `문단 간격`에서 문단 위아래의 간격을 pt로 적고 `적용`이나 `Enter`를 누릅니다. 여러 문단을 선택하면 함께 바뀌고, 간격이 서로 다르면 칸이 비어 있습니다. `기본 간격`을 누르면 처음으로 돌아갑니다.
+- **다단계 번호:** `다단계 번호`를 누르면 `1.`, `1.1.`, `1.1.1.`처럼 번호를 매깁니다. `Tab`으로 단계를 내리고 `Shift+Tab`으로 올립니다. 이미 있는 번호 목록에서 누르면 안쪽까지 함께 바뀌고, `번호 목록`을 누르면 보통 번호로 돌아갑니다. 메일에서는 번호를 글자로 적은 문단이 됩니다.
 - **서식 복사:** 원하는 서식의 글자에 커서를 두고 `서식 복사`를 누른 뒤, 서식을 입힐 글자를 드래그하거나 누릅니다. 두 번 누르면 계속 쓸 수 있습니다.
 - **내 PC 글꼴:** 글꼴 목록의 `내 PC 글꼴 불러오기…`를 고르고 권한을 허용합니다. PC용 Chrome과 Edge에서만 보입니다. 받는 사람에게 같은 글꼴이 없으면 다른 글꼴로 보입니다.
+
+### 템플릿, 목차, 서명
+
+- **템플릿:** `템플릿`에서 견본을 보고 회의록, 주간 보고, 공지, 기안서, 업무 메일 중 하나를 고릅니다. 커서 자리에 들어가고 `Ctrl+Z`로 되돌릴 수 있습니다.
+- **목차:** `목차`를 누르면 제목(제목 1~4)을 모은 목차가 커서 자리에 들어갑니다. 제목을 고치면 목차도 바뀌고, 누르면 그 제목으로 갑니다. Word로 저장하면 제목으로 가는 링크가 되고, 메일에서는 링크 없이 글자만 남습니다. Word 파일을 열 때 Word가 만든 목차는 쪽 번호 없는 이 목차로 바뀝니다.
+- **서명:** 본문에 서명을 만들고 드래그해 선택한 뒤 `서명`에서 `선택한 내용을 서명으로 저장`을 누릅니다. 다음부터는 `서명 넣기`로 넣습니다. 따로 연결하지 않으면 이 브라우저에만 저장됩니다.
+- **받는 사람 정보:** 사이트에서 설정했을 때만 보입니다. 이름을 고르면 `{이름}`이 들어가고, 메일을 보낼 때 받는 사람마다 다른 값으로 바뀝니다. 직접 `{이름}`이라고 적어도 됩니다.
 
 ### 표
 
@@ -70,6 +79,8 @@
 - **넣기:** `이미지 넣기`로 고르거나, 붙여넣거나, 본문에 끌어다 놓습니다. PNG, JPG, GIF, WebP, BMP를 쓸 수 있습니다. 처음에는 너비 240px로 작게 들어갑니다.
 - **나란히 넣기:** 이미지를 누르고 `이미지 나란히 넣기`로 사진을 고르면 오른쪽 옆에 같은 높이로 들어갑니다. 여러 장을 한 번에 고를 수 있고, 다시 누르면 같은 줄에 이어서 들어갑니다. 테두리 없는 표에 담기므로, 사진 사이의 경계를 끌면 칸 너비가 바뀌고 표 도구의 `열 삭제`로 사진을 칸째 뺄 수 있습니다.
 - **크기와 위치:** 이미지를 누르면 뜨는 메뉴에 너비(px)를 적고 `적용`이나 `Enter`를 누르거나, `본문 너비`, `원래 크기`를 누르거나, 모서리를 끌어 크기를 바꾸고, 정렬 버튼으로 위치를 정합니다.
+- **자르기:** 이미지를 누르면 뜨는 메뉴에서 `자르기`를 누르고, 남길 영역의 점을 끌거나 영역을 끌어 옮긴 뒤 `적용`을 누릅니다. 키보드로는 화살표로 옮기고 `Shift+화살표`로 크기를 바꾸고 `Enter`로 적용합니다. `Esc`를 누르면 그만둡니다.
+- **돌리기:** 같은 메뉴의 `왼쪽으로 돌리기`나 `오른쪽으로 돌리기`를 누르면 90도씩 돌아갑니다. 자르거나 돌리면 새 이미지가 만들어지고, `Ctrl+Z`로 원래 이미지로 돌아갑니다. 움직이는 GIF는 첫 장면만 남습니다.
 - **옆으로 글 흘리기:** 이미지를 누르면 뜨는 메뉴에서 `왼쪽에 두고 글 흘리기`나 `오른쪽에 두고 글 흘리기`를 누르면 다음 글이 이미지 옆으로 올라옵니다. `한 줄 전체 차지`를 누르면 풀려서 글이 이미지 위아래에만 놓입니다. 이미지를 본문만큼 크게 하려면 `본문 너비`를 누릅니다. 여기까지만 흘리고 싶으면 `구분선`을 넣습니다. 휴대폰처럼 좁은 화면에서는 이미지가 한 줄을 차지합니다. 캡션이 있거나 나란히 넣은 이미지에는 쓸 수 없습니다.
 - **캡션:** 이미지를 선택하고 `이미지 캡션`을 누릅니다.
 
@@ -401,6 +412,9 @@ function Page() {
 | `tabs` | `true` | 아래쪽의 편집/HTML/미리보기 탭 |
 | `autosave` | 없음 | `{ key }`. 작성 중인 글을 브라우저에 임시 저장. 아래 [임시 저장](#임시-저장) 참고 |
 | `characterCount` | `false` | 아래쪽에 글자 수 표시 |
+| `templates` | `NeoEditor.defaultTemplates[language]` | `템플릿` 버튼으로 고를 양식. `[{ name: '견적서', html: '<h1>견적서</h1>' }]`. 기본 양식에 더하려면 `[...NeoEditor.defaultTemplates.ko, 내양식]`, 빈 배열이면 버튼이 보이지 않음 |
+| `signature` | 이 브라우저에 저장 | `{ html, onSave: (html) => {} }`를 주면 서버 등에 저장한 서명을 씀. 서명을 지우면 `onSave('')`. 한 브라우저를 여러 사용자가 쓰면 `{ key: userId }`로 나눔 |
+| `variables` | 없음 | 메일을 보낼 때 바꿀 자리의 이름. `['이름', '회사']`를 주면 `받는 사람 정보` 버튼이 보이고 본문의 `{이름}`을 눈에 띄게 표시. [메일 보내기](#메일-보내기) 참고 |
 | `theme` | `'light'` | `'dark'`면 어두운 화면, `'auto'`면 기기 설정을 따름 |
 | `author` | 없음 | 댓글과 변경 기록에 남길 이름 |
 | `trackChanges` | 없음 | `{ enabled: true }`면 처음부터 변경을 추적함. `author`도 주면 변경 기록에는 이 이름을 씀 |
@@ -410,7 +424,7 @@ function Page() {
 | `collaboration` | 없음 | 공동 편집 연결. 아래 [공동 편집](#공동-편집) 참고 |
 | `nonce` | 없음 | CSP를 쓰는 페이지의 스타일 nonce |
 
-도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `video` `file` `table` `symbol` `find` `track` `comment` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. `fullscreen`은 배열의 순서와 상관없이 툴바 오른쪽 위에 놓입니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
+도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `spacing` `letterSpacing` `bulletList` `orderedList` `multilevelList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `video` `file` `table` `symbol` `template` `toc` `signature` `variable` `find` `track` `comment` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. `fullscreen`은 배열의 순서와 상관없이 툴바 오른쪽 위에 놓입니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
 
 크기와 툴바 접기는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`, `data-width`, `data-min-width`, `data-max-width`, `data-toolbar-collapsible`, `data-toolbar-collapsed`, `data-theme`을 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
 
@@ -454,7 +468,12 @@ function Page() {
 | `core.setTableAlign(align)`, `core.getTableAlign()` | 표 위치. `left`, `center`, `right` |
 | `core.sortTable(direction)` | 커서가 있는 열로 행 정렬. `asc`, `desc`. 정렬할 수 없으면 `false` |
 | `core.getTableTotal(mode)`, `core.insertTableTotal(mode, label)` | 합계(`sum`)나 평균(`average`)을 얻거나 넣기. `label`은 새 행을 만들 때 첫 칸에 적을 글 |
-| `exportEmail()` | `Promise<{ html, text, attachments, warnings }>` |
+| `core.insertHTML(html, cursor)`, `core.getSelectionHTML()` | 커서 자리에 HTML 넣기, 선택한 내용의 HTML 얻기. `cursor`는 넣은 뒤 커서를 둘 곳으로 `'end'`(기본) 또는 `'start'` |
+| `core.rotateImage(direction)`, `core.cropImage({ x, y, width, height })` | 선택한 이미지를 90도 돌리기(`left`, `right`), 자르기. 영역은 이미지의 너비와 높이를 1로 본 값 |
+| `core.insertTableOfContents()` | 목차 넣기 |
+| `core.getParagraphSpacing()` | 선택한 문단의 간격 `{ before, after }`(pt). 기본 간격이면 `null`, 문단마다 다르면 `undefined` |
+| `exportEmail({ variables })` | `Promise<{ html, text, attachments, warnings }>`. `variables`는 `{ 이름: '김하늘' }`처럼 받는 사람의 값 |
+| `NeoEditor.fillVariables(html, values)` | `getHTML()`로 얻은 HTML의 `{이름}`을 값으로 바꾼 HTML |
 | `NeoEditor.toEml(mail, { subject })` | `exportEmail()` 결과를 `.eml` 문자열로 변환 |
 | `destroy()` | 편집기를 없애고 `textarea`를 원래대로 되돌림 |
 
@@ -521,6 +540,20 @@ const { html, text, attachments, warnings } = await editor.exportEmail();
 ```
 
 본문의 base64 이미지는 첨부 파일로 분리됩니다. 추적 중인 변경은 모두 적용한 상태로 나갑니다.
+
+받는 사람마다 이름 등을 바꿔 보내려면 `variables` 옵션으로 자리의 이름을 정하고, 보낼 때 값을 줍니다.
+
+```js
+const editor = NeoEditor.create('#editor', { variables: ['이름', '회사'] });
+
+for (const person of people) {
+  const mail = await editor.exportEmail({ variables: { 이름: person.name, 회사: person.company } });
+  if (mail.warnings.length) continue; // 바꾸지 않은 자리가 남았는지 확인
+  await send(person.email, mail); // 사용하는 서버로 보내는 함수
+}
+```
+
+값은 글자로만 들어가므로 HTML이 섞여 있어도 실행되지 않습니다. 링크 주소 속의 `{이름}`도 바뀝니다. 값을 주지 않은 자리는 그대로 남고 `warnings`에 나옵니다.
 
 ## 메일 서버
 

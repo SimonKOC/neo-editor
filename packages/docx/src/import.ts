@@ -57,7 +57,7 @@ interface Paragraph {
 class Reader {
   private lost: ImportResult['lost'] = {};
   private styles = new Map<string, Style>();
-  private numbering = new Map<string, Map<number, { ordered: boolean; start: number; hidden: boolean }>>();
+  private numbering = new Map<string, Map<number, { ordered: boolean; start: number; hidden: boolean; multi: boolean }>>();
   private counters = new Map<string, number[]>();
   private rels = new Map<string, { target: string; external: boolean }>();
   private document: Document;
@@ -100,10 +100,10 @@ class Reader {
     const root = this.xml('word/numbering.xml')?.documentElement;
     const abstract = new Map(kids(root, 'abstractNum').map((el) => [attr(el, 'abstractNumId'), el]));
     for (const num of kids(root, 'num')) {
-      const levels = new Map<number, { ordered: boolean; start: number; hidden: boolean }>();
+      const levels = new Map<number, { ordered: boolean; start: number; hidden: boolean; multi: boolean }>();
       const read = (el: Element) => {
         const format = val(kid(el, 'numFmt')) ?? 'decimal';
-        levels.set(Number(attr(el, 'ilvl')), { ordered: format !== 'bullet', hidden: format === 'none', start: Number(val(kid(el, 'start')) ?? 1) });
+        levels.set(Number(attr(el, 'ilvl')), { ordered: format !== 'bullet', hidden: format === 'none', start: Number(val(kid(el, 'start')) ?? 1), multi: /%\d.*%\d/.test(val(kid(el, 'lvlText')) ?? '') });
       };
       kids(abstract.get(val(kid(num, 'abstractNumId'))), 'lvl').forEach(read);
       for (const override of kids(num, 'lvlOverride')) {
@@ -131,7 +131,16 @@ class Reader {
     const closeTo = (depth: number) => {
       while (open.length > depth) out += `</li></${open.pop()!.tag}>`;
     };
+    /** 이어진 목차 줄을 목차 하나로 바꾼다. 쪽 번호가 있는 줄을 그대로 두면 제목을 고쳤을 때 어긋난다. */
+    let inToc = false;
     for (const el of flatten(parent)) {
+      const wasToc = inToc;
+      inToc = el.localName === 'p' && this.isTocLine(el);
+      if (inToc) {
+        closeTo(0);
+        if (!wasToc) out += '<nav data-toc></nav>';
+        continue;
+      }
       if (el.localName === 'tbl') {
         closeTo(0);
         out += this.table(el);
@@ -144,13 +153,14 @@ class Reader {
           continue;
         }
         const tag = level.ordered ? 'ol' : 'ul';
+        const multi = tag === 'ol' && [...this.numbering.get(list.id)!.values()].some((item) => item.multi) ? ' data-numbering="multi"' : '';
         const count = this.count(list.id, list.level, level.start);
         closeTo(list.level + 1);
         if (open.length === list.level + 1 && open.at(-1)!.tag !== tag) closeTo(list.level);
         if (open.length === list.level + 1) out += '</li><li>';
         while (open.length < list.level + 1) {
           const deepest = open.length === list.level;
-          out += `<${tag}${deepest && tag === 'ol' && count > 1 ? ` start="${count}"` : ''}><li>`;
+          out += `<${tag}${multi}${deepest && tag === 'ol' && count > 1 ? ` start="${count}"` : ''}><li>`;
           // 단계를 건너뛴 목록은 중간 단계에 빈 항목이 필요하다.
           if (!deepest) out += '<p><br></p>';
           open.push({ tag });
@@ -160,6 +170,13 @@ class Reader {
     }
     closeTo(0);
     return out;
+  }
+
+  private isTocLine(el: Element): boolean {
+    const style = this.chain(val(kid(kid(el, 'pPr'), 'pStyle'))).at(-1);
+    if (/^toc \d$/.test(style?.name ?? '')) return true;
+    const content = [...el.children].filter((x) => x.localName !== 'pPr');
+    return content.length > 0 && content.every((x) => x.localName === 'hyperlink' && /^oe_h_/.test(attr(x, 'anchor') ?? ''));
   }
 
   private count(id: string, level: number, start: number): number {
@@ -178,7 +195,7 @@ class Reader {
     // 제목 스타일은 이름이나 개요 수준으로 알 수 있다. 9는 본문이다.
     const outline = val(find('outlineLvl'));
     const named = styles.map((s) => /^heading (\d)$/.exec(s.name)?.[1] ?? (s.name === 'title' ? '1' : null)).filter(Boolean).at(-1);
-    const depth = named ? Number(named) : outline !== null && Number(outline) < 9 ? Number(outline) + 1 : 0;
+    const depth = styles.at(-1)?.name === 'toc heading' ? 0 : named ? Number(named) : outline !== null && Number(outline) < 9 ? Number(outline) + 1 : 0;
     const tag = depth ? `h${Math.min(4, depth)}` : 'p';
 
     const numPr = find('numPr');
@@ -195,6 +212,13 @@ class Reader {
       if (rule === 'auto') {
         if (line !== 240) css['line-height'] = String(Math.round(line / 2.4) / 100);
       } else css['line-height'] = `${Math.round(line / 15)}px`;
+    }
+    // 제목의 간격은 스타일마다 정해져 있으므로, 그 문단에 직접 정한 것만 옮긴다.
+    const margins = depth ? kid(own, 'spacing') : spacing;
+    for (const [side, name] of [['top', 'before'], ['bottom', 'after']]) {
+      const value = attr(margins, name);
+      if (value === null || ['1', 'true', 'on'].includes(attr(margins, `${name}Autospacing`) ?? '') || (!depth && !Number(value))) continue;
+      css[`margin-${side}`] = `${Math.round(Number(value) / 2) / 10}pt`;
     }
     const indent = find('ind');
     const left = Number(attr(indent, 'left') ?? attr(indent, 'start') ?? 0) / 15;

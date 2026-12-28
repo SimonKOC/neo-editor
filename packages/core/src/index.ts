@@ -5,7 +5,7 @@ import { applyFormat, copyFormat, type CopiedFormat } from './copy-format';
 import { Editor, type Extensions } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
 import { DOMParser as SchemaParser, DOMSerializer, Fragment, Slice, type Node } from '@tiptap/pm/model';
-import { EditorState, NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state';
+import { EditorState, NodeSelection, Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { CellSelection, isInTable, selectedRect } from '@tiptap/pm/tables';
 import { Transform } from '@tiptap/pm/transform';
 import { createExtensions } from './extensions';
@@ -21,6 +21,9 @@ import type { TableAlign } from './table-align';
 import { moveLines, sortRows, type MoveDirection, type SortDirection } from './table-order';
 import { insertTotals, readTotals, type TotalMode } from './table-total';
 import { BORDER, columnWidths, equalWidths, fitWidths, setColumnWidths, shareWidths, tableAt } from './table-width';
+import { fillToc } from './toc';
+import { editImage, type CropArea, type ImageEdit } from './image-edit';
+import { isMultilevelList, paragraphSpacing } from './paragraph';
 import { readVideo, VIDEO_WIDTH } from './video';
 import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from './uploads';
 
@@ -30,6 +33,8 @@ export { TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type Ce
 export { readVideo, type VideoSource } from './video';
 export { MIN_ROW_HEIGHT } from './row-height';
 export { MAX_SPLIT } from './split-cells';
+export { MAX_SPACING, type ParagraphSpacing } from './paragraph';
+export type { CropArea } from './image-edit';
 export type { TableAlign } from './table-align';
 export type { MoveDirection, SortDirection } from './table-order';
 export type { TotalMode } from './table-total';
@@ -45,6 +50,10 @@ export interface EditorCoreOptions {
   placeholder?: string;
   /** 빈 이미지 캡션에 보여줄 안내 문구 */
   captionPlaceholder?: string;
+  /** 제목이 없을 때 목차에 보여줄 안내 문구 */
+  tocPlaceholder?: string;
+  /** 메일을 보낼 때 바꿀 자리의 이름. 본문의 {이름}을 눈에 띄게 보여준다. */
+  variables?: string[];
   /** 댓글과 변경 기록에 남길 이름 */
   author?: string;
   /** enabled면 처음부터 변경을 추적한다. author를 주면 변경 기록에는 이 이름을 쓴다. */
@@ -91,7 +100,7 @@ const ENGINE_EVENT = { change: 'update', selection: 'transaction', focus: 'focus
 
 export class EditorError extends Error {
   constructor(
-    readonly code: 'unsupported-image' | 'upload-failed' | 'file-upload-failed',
+    readonly code: 'unsupported-image' | 'upload-failed' | 'file-upload-failed' | 'image-edit-failed',
     readonly detail: string,
   ) {
     super(`${code}: ${detail}`);
@@ -109,6 +118,8 @@ export class EditorCore {
   private pastedRtf = '';
   /** 올리는 중인 base64 이미지 */
   private readonly embedded = new Map<string, Promise<void>>();
+  /** 돌리거나 자른 이미지를 만들어 올리는 중인 개수 */
+  private editing = 0;
 
   constructor(element: HTMLElement, options: EditorCoreOptions = {}) {
     this.options = options;
@@ -118,6 +129,8 @@ export class EditorCore {
       extensions: createExtensions({
         placeholder: options.placeholder,
         captionPlaceholder: options.captionPlaceholder,
+        tocPlaceholder: options.tocPlaceholder,
+        variables: options.variables,
         author: this.trackAuthor(),
         collaboration: options.collaboration?.extensions,
       }),
@@ -178,9 +191,47 @@ export class EditorCore {
     let doc = changes === 'keep' ? state.doc : resolveDoc(state.doc, changes);
     if (isEmptyDoc(doc)) return '';
     if (comments === 'remove') doc = new Transform(doc).removeMark(0, doc.content.size, schema.marks.comment).doc;
+    return this.serialize(doc.content);
+  }
+
+  /** 선택한 내용의 HTML. 추적 중인 변경은 적용하고 댓글은 뺀다. 선택한 것이 없으면 빈 문자열 */
+  getSelectionHTML(): string {
+    const { selection, schema, doc } = this.engine.state;
+    if (selection.empty) return '';
+    const { content } = doc.slice(selection.from, selection.to);
+    // 문단 하나의 일부만 선택하면 글자만 나오므로 문단으로 감싼다.
+    const part = schema.topNodeType.create(null, content.firstChild?.isInline ? schema.nodes.paragraph.create(null, content) : content);
+    const clean = new Transform(resolveDoc(part, 'accept'));
+    clean.removeMark(0, clean.doc.content.size, schema.marks.comment);
+    return this.serialize(clean.doc.content);
+  }
+
+  /** 커서 자리에 HTML을 넣는다. 빈 문단에서는 그 문단을 대신한다. 실행 취소할 수 있다. cursor는 넣은 뒤 커서를 둘 곳이다. */
+  insertHTML(html: string, cursor: 'start' | 'end' = 'end'): void {
+    const { engine } = this;
+    const container = document.createElement('template');
+    container.innerHTML = prepare(html);
+    const { content } = SchemaParser.fromSchema(engine.schema).parse(container.content);
+    if (!engine.isEditable || !content.size) return;
+    const { $from } = engine.state.selection;
+    const start = $from.parent.content.size ? $from.pos : $from.before($from.depth || undefined);
+    engine
+      .chain()
+      .focus()
+      .insertContent(content.toJSON())
+      .command(({ tr }) => {
+        if (cursor === 'start') tr.setSelection(Selection.near(tr.doc.resolve(Math.min(start, tr.doc.content.size))));
+        closeHistory(tr.scrollIntoView());
+        return true;
+      })
+      .run();
+  }
+
+  private serialize(content: Fragment): string {
     const box = document.implementation.createHTMLDocument('').createElement('div');
-    DOMSerializer.fromSchema(schema).serializeFragment(doc.content, { document: box.ownerDocument }, box);
+    DOMSerializer.fromSchema(this.engine.schema).serializeFragment(content, { document: box.ownerDocument }, box);
     packTableChanges(box);
+    fillToc(box);
     splitLinks(box);
     return toStorageHTML(box.innerHTML);
   }
@@ -672,8 +723,80 @@ export class EditorCore {
     this.engine.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
   }
 
+  /** 선택한 이미지를 90도 돌린다. */
+  rotateImage(direction: 'left' | 'right'): Promise<void> {
+    return this.editImage({ rotate: direction });
+  }
+
+  /** 선택한 이미지를 자른다. 영역은 이미지의 너비와 높이를 1로 본 값이다. */
+  cropImage(crop: CropArea): Promise<void> {
+    const size = (value: number) => Math.min(1, Math.max(0, value));
+    const [x, y] = [size(crop.x), size(crop.y)];
+    const area = { x, y, width: Math.min(size(crop.width), 1 - x), height: Math.min(size(crop.height), 1 - y) };
+    return area.width > 0 && area.height > 0 ? this.editImage({ crop: area }) : Promise.resolve();
+  }
+
+  /** 새 이미지를 만들어 올린 뒤 원래 이미지와 바꾼다. 실행 취소하면 원래 이미지로 돌아온다. */
+  private async editImage(edit: ImageEdit): Promise<void> {
+    const { engine } = this;
+    const { selection } = engine.state;
+    if (!engine.isEditable || !(selection instanceof NodeSelection) || selection.node.type.name !== 'image') return;
+    const { src } = selection.node.attrs;
+    const shown = this.getImageWidth() ?? 0;
+    // 올리는 동안 앞에 글을 써도 같은 이미지를 찾는다.
+    let at = selection.from;
+    const follow = ({ transaction }: { transaction: Transaction }) => {
+      at = transaction.mapping.map(at);
+    };
+    engine.on('transaction', follow);
+    this.editing++;
+    try {
+      const made = await editImage(src, edit).catch(() => {
+        throw new EditorError('image-edit-failed', '');
+      });
+      const url = await this.upload(made.file);
+      const node = engine.isDestroyed ? null : engine.state.doc.nodeAt(at);
+      if (node?.type.name !== 'image' || node.attrs.src !== src) return; // 그사이 지웠거나 다른 문서를 불러왔다
+      const ratio = made.height / made.width;
+      const row = imageRowAt(engine.state.doc, at);
+      const space = row ? Infinity : this.contentWidth((engine.view.nodeDOM(at) as Element | null)?.parentElement);
+      // 돌리면 보이던 높이가 너비가 된다. 나란히 놓은 이미지는 줄이 어긋나지 않게 칸 너비를 지킨다.
+      const wanted = 'crop' in edit ? shown * edit.crop.width : row ? shown : shown / ratio;
+      const width = Math.max(MIN_IMAGE_WIDTH, Math.round(Math.min(wanted, space)));
+      const { tr } = engine.state;
+      tr.setNodeMarkup(at, null, { ...node.attrs, src: url, width, height: Math.max(1, Math.round(width * ratio)) });
+      if (row) {
+        const widths = columnWidths(row.node).map((w, i) => (i === row.index ? width + PADDING : w));
+        setColumnWidths(tr, { node: tr.doc.nodeAt(row.pos)!, pos: row.pos }, widths);
+      }
+      const now = engine.state.selection;
+      if (now instanceof NodeSelection && now.from === at) tr.setSelection(NodeSelection.create(tr.doc, at));
+      engine.view.dispatch(closeHistory(tr));
+    } catch (error) {
+      (this.options.onError ?? console.error)(error);
+    } finally {
+      this.editing--;
+      engine.off('transaction', follow);
+    }
+  }
+
+  /** 선택한 문단의 위아래 간격(pt). 기본 간격이면 null, 문단마다 다르면 undefined */
+  getParagraphSpacing(): { before?: number | null; after?: number | null } {
+    return paragraphSpacing(this.engine.state);
+  }
+
+  /** 커서가 1.1.처럼 번호를 매기는 목록 안에 있는지 */
+  isMultilevelList(): boolean {
+    return isMultilevelList(this.engine.state);
+  }
+
+  /** 제목을 모은 목차를 넣는다. 제목을 고치면 저절로 바뀐다. */
+  insertTableOfContents(): void {
+    this.engine.chain().focus().insertContent({ type: 'tableOfContents' }).run();
+  }
+
   isUploading(): boolean {
-    return hasUploads(this.engine.state) || this.embedded.size > 0;
+    return this.editing > 0 || hasUploads(this.engine.state) || this.embedded.size > 0;
   }
 
   /**

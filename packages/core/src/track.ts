@@ -397,6 +397,7 @@ export const trackExtensions = (author: string) => [Insertion, Deletion, Modific
 const BLOCK_NAMES: Record<string, (node: Node) => string> = {
   image: () => '[이미지]',
   video: () => '[동영상]',
+  tableOfContents: () => '[목차]',
   attachment: (node) => `[${node.attrs.name}]`,
 };
 

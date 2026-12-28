@@ -1,6 +1,9 @@
 import { Extension, getStyleProperty, type Extensions } from '@tiptap/core';
 import { Image } from '@tiptap/extension-image';
+import { OfficeParagraph } from './paragraph';
 import { OfficeTable } from './table-align';
+import { TableOfContents } from './toc';
+import { Variables } from './variables';
 import { Subscript } from '@tiptap/extension-subscript';
 import { Superscript } from '@tiptap/extension-superscript';
 import { TextAlign } from '@tiptap/extension-text-align';
@@ -168,12 +171,15 @@ const OfficeImage = Image.extend({
 export interface ExtensionOptions {
   placeholder?: string;
   captionPlaceholder?: string;
+  /** 제목이 없을 때 목차에 보여줄 안내 문구 */
+  tocPlaceholder?: string;
+  variables?: string[];
   author?: string;
   /** 공동 편집 확장. 있으면 실행 취소도 이 확장이 맡는다. */
   collaboration?: Extensions;
 }
 
-export function createExtensions({ placeholder = '', captionPlaceholder = '', author = '', collaboration }: ExtensionOptions = {}): Extensions {
+export function createExtensions({ placeholder = '', captionPlaceholder = '', tocPlaceholder = '', variables = [], author = '', collaboration }: ExtensionOptions = {}): Extensions {
   const extensions: Extensions = [
     StarterKit.configure({
       ...(collaboration ? { undoRedo: false } : {}),
@@ -190,6 +196,9 @@ export function createExtensions({ placeholder = '', captionPlaceholder = '', au
     BlockLineHeight,
     LetterSpacing,
     OfficeFormatting,
+    OfficeParagraph,
+    TableOfContents.configure({ empty: tocPlaceholder }),
+    Variables.configure({ names: variables }),
     EnterOverBlocks,
     Placeholder.configure({ placeholder: ({ node }) => (node.attrs.caption ? captionPlaceholder : placeholder) }),
     OfficeTable.configure({ resizable: true, cellMinWidth: 32, HTMLAttributes: { style: 'border-collapse: collapse' } }),

@@ -20,6 +20,8 @@ function blocks(parent: Element, indent: string): string[] {
       }
     } else if (tag === 'BLOCKQUOTE') {
       out.push(...blocks(el, '').map((line) => `${indent}> ${line}`));
+    } else if (tag === 'DIV' && el.children.length) {
+      out.push(...blocks(el, `${indent}   `));
     } else if (tag === 'HR') {
       out.push(`${indent}----------`);
     } else if (tag === 'IMG') {

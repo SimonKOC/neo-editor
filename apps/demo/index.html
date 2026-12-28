@@ -9,7 +9,7 @@
       body { margin: 0; background: #f1f2f5; color: #1b1f27; font-family: 'Malgun Gothic', sans-serif; }
       main { max-width: 1000px; margin: 0 auto; padding: 28px 20px; }
       header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-      h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+      header h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; letter-spacing: -0.02em; }
       #save { padding: 8px 22px; border: 0; border-radius: 8px; background: #1b1f27; color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
       #save:hover { background: #3a3f49; }
       #save:focus-visible { outline: 2px solid #2b5bd7; outline-offset: 2px; }
@@ -29,7 +29,7 @@
         <h1><img src="/logo.svg" width="32" height="32" alt="" />Neo Editor</h1>
         <button type="button" id="save">저장</button>
       </header>
-      <div id="editor" data-height="500" data-width="850"></div>
+      <div id="editor" data-height="500" data-width="1000"></div>
       <div id="result" aria-live="polite"></div>
     </main>
     <script type="module" src="/src/main.ts"></script>

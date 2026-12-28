@@ -7,9 +7,10 @@ import {
   type GetHTMLOptions,
   type SetHTMLResult,
 } from '@neo-editor/core';
-import { replaceVideos, toEmail, toEml, type EmailContent } from '@neo-editor/email';
+import { fillVariables, replaceVideos, toEmail, toEml, type EmailContent, type EmailOptions } from '@neo-editor/email';
 import { cleanOfficeHTML } from '@neo-editor/paste';
 import { DraftKeeper, type AutosaveOptions, type Draft } from './drafts';
+import { createCropper } from './crop';
 import { createFindBar } from './find';
 import { DEFAULT_FONTS, toFont, type FontOption } from './fonts';
 import { format, MESSAGES, type Language, type Messages } from './i18n';
@@ -18,18 +19,22 @@ import contentCss from './content.css?inline';
 import css from './style.css?inline';
 import { watchRelease } from './release';
 import { createSelectionBar } from './selection-bar';
+import { SignatureKeeper, type SignatureOptions } from './signature';
+import { DEFAULT_TEMPLATES, type Template } from './templates';
 import { isTouch } from './touch';
 import { createToolbar, DEFAULT_SELECTION_TOOLBAR, DEFAULT_TOOLBAR, type ToolbarItem } from './toolbar';
 
 export { toEml } from '@neo-editor/email';
 export { bindValue } from './binding';
-export type { EmailContent } from '@neo-editor/email';
+export type { SignatureOptions } from './signature';
+export type { Template } from './templates';
+export type { EmailContent, EmailOptions } from '@neo-editor/email';
 export type { CommentThread, EditorEvent, GetHTMLOptions, SetHTMLResult, TrackedChange } from '@neo-editor/core';
 export type { ToolbarItem } from './toolbar';
 export type { AutosaveOptions } from './drafts';
 export type { FontOption } from './fonts';
 
-export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 'transformPaste' | 'captionPlaceholder'> {
+export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 'transformPaste' | 'captionPlaceholder' | 'tocPlaceholder'> {
   language?: Language;
   /** 보여줄 도구와 순서. '|'는 구분선, false는 툴바 없음 */
   toolbar?: ToolbarItem[] | false;
@@ -49,6 +54,10 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   characterCount?: boolean;
   /** 작성 중인 글을 이 브라우저에 임시 저장하고, 다시 열면 복구를 제안한다. 공동 편집에서는 쓰지 않는다. */
   autosave?: AutosaveOptions;
+  /** 템플릿 버튼으로 고를 양식. 생략하면 NeoEditor.defaultTemplates, 빈 배열이면 버튼이 보이지 않는다. */
+  templates?: readonly Template[];
+  /** 서명을 서버에 저장하거나 사용자마다 따로 둔다. 생략하면 이 브라우저에 저장한다. */
+  signature?: SignatureOptions;
   /** 글꼴 목록. 생략하면 NeoEditor.defaultFonts */
   fonts?: readonly FontOption[];
   /** 글꼴 목록에서 이 PC에 설치된 글꼴을 불러올 수 있게 한다. 기본은 true. 지원하지 않는 브라우저에서는 보이지 않는다. */
@@ -89,7 +98,10 @@ export class NeoEditor {
   static readonly defaultToolbar: readonly ToolbarItem[] = DEFAULT_TOOLBAR;
   static readonly defaultSelectionToolbar: readonly ToolbarItem[] = DEFAULT_SELECTION_TOOLBAR;
   static readonly defaultFonts: readonly FontOption[] = DEFAULT_FONTS;
+  static readonly defaultTemplates = DEFAULT_TEMPLATES;
   static readonly toEml = toEml;
+  /** HTML 속의 {이름}을 받는 사람의 값으로 바꾼다. */
+  static readonly fillVariables = fillVariables;
 
   readonly core: EditorCore;
   private readonly messages: Messages;
@@ -105,6 +117,7 @@ export class NeoEditor {
   private readonly imageBar: ReturnType<typeof createSelectionBar> | null;
   private readonly commentBar: ReturnType<typeof createSelectionBar> | null;
   private readonly findBar: ReturnType<typeof createFindBar>;
+  private readonly cropper: ReturnType<typeof createCropper>;
   private readonly releaseField: () => void;
   private readonly stopWatching: () => void;
   private sourceBefore: string | null = null;
@@ -137,12 +150,14 @@ export class NeoEditor {
       height = sizeFrom(dataset.height), minHeight = sizeFrom(dataset.minHeight), maxHeight = sizeFrom(dataset.maxHeight),
       width = sizeFrom(dataset.width), minWidth = sizeFrom(dataset.minWidth), maxWidth = sizeFrom(dataset.maxWidth),
       toolbarCollapsible = flagFrom(dataset.toolbarCollapsible) ?? true, toolbarCollapsed = flagFrom(dataset.toolbarCollapsed) ?? false,
-      theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, ...rest
+      theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, templates = DEFAULT_TEMPLATES[language] ?? DEFAULT_TEMPLATES.ko, signature, ...rest
     } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
     const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], selectionToolbar, imageToolbar = toolbar !== false, ...coreOptions } = rest;
     // 올릴 곳이 없으면 파일을 첨부할 수 없다.
-    const shown: readonly ToolbarItem[] = (toolbar || []).filter((item) => item !== 'file' || options.uploadFile);
+    const shown: readonly ToolbarItem[] = (toolbar || []).filter(
+      (item) => (item !== 'file' || options.uploadFile) && (item !== 'template' || templates.length) && (item !== 'variable' || options.variables?.length),
+    );
     const selectionItems = selectionToolbar ?? DEFAULT_SELECTION_TOOLBAR.filter((item) => item === '|' || shown.includes(item));
     this.nonce = options.nonce;
     this.messages = MESSAGES[language] ?? MESSAGES.ko;
@@ -183,6 +198,7 @@ export class NeoEditor {
     this.core = new EditorCore(area, {
       ...coreOptions,
       captionPlaceholder: this.messages.captionPlaceholder,
+      tocPlaceholder: this.messages.tocEmpty,
       content: options.content ?? field?.value,
       onError: (error) => this.showError(error),
       transformPaste: (html, rtf) => {
@@ -197,6 +213,7 @@ export class NeoEditor {
     body.setAttribute('aria-multiline', 'true');
     body.setAttribute('aria-label', this.messages.editorArea);
     this.findBar = createFindBar(this.core, this.messages);
+    this.cropper = createCropper(this.core, this.root, this.messages);
     try {
       this.toolbar = createToolbar(this.core, [...shown], this.messages, {
         toggleSource: () => this.setView(this.view === 'source' ? 'edit' : 'source'),
@@ -209,6 +226,10 @@ export class NeoEditor {
         localFonts,
         offerLocalFonts: (load) => this.showNotice(this.messages.localFontsAsk, { label: this.messages.localFontsAllow, run: load }),
         showMessage: (message) => this.showNotice(message),
+        templates,
+        signature: new SignatureKeeper(signature),
+        variables: options.variables ?? [],
+        openCrop: () => this.cropper.open(),
         custom: Object.fromEntries(
           Object.entries(customTools).map(([name, tool]) => [name, { ...tool, run: () => tool.run(this) }]),
         ),
@@ -370,6 +391,7 @@ export class NeoEditor {
   setReadOnly(readOnly: boolean): void {
     if (readOnly) this.setView('edit', false);
     if (readOnly) this.findBar.close();
+    if (readOnly) this.cropper.close();
     this.core.setReadOnly(readOnly);
     this.selectionBar?.update();
     this.imageBar?.update();
@@ -379,15 +401,19 @@ export class NeoEditor {
     this.draftBar.hidden = readOnly || !this.hasDraft;
   }
 
-  /** 추적 중인 변경은 모두 적용한 상태로 바꾼다. */
-  exportEmail(): Promise<EmailContent> {
-    return toEmail(this.getHTML({ changes: 'accept', comments: 'remove' }));
+  /** 추적 중인 변경은 모두 적용한 상태로 바꾼다. variables를 주면 본문의 {이름}을 받는 사람의 값으로 바꾼다. */
+  exportEmail(options?: EmailOptions): Promise<EmailContent> {
+    return toEmail(this.getHTML({ changes: 'accept', comments: 'remove' }), options);
   }
 
   /** 인쇄용 HTML 문서. 추적 중인 변경은 모두 적용한 상태다. */
   getPrintHTML(): string {
+    return this.printPage(false);
+  }
+
+  private printPage(framed: boolean): string {
     const page = '@page{margin:15mm}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0}tr,img{break-inside:avoid}h1,h2,h3,h4{break-after:avoid}.oe-content{overflow:visible}';
-    return this.page(page);
+    return this.page(page, '', framed);
   }
 
   /** 인쇄 창을 연다. 여기서 'PDF로 저장'을 고르면 PDF가 된다. */
@@ -401,7 +427,7 @@ export class NeoEditor {
     // 본문 속 스크립트는 실행되지 않게 한다.
     frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
     const loaded = new Promise((resolve) => (frame.onload = resolve));
-    frame.srcdoc = this.getPrintHTML();
+    frame.srcdoc = this.printPage(true);
     document.body.append(frame);
     await loaded;
     const target = frame.contentWindow!;
@@ -510,7 +536,7 @@ export class NeoEditor {
     const target = event.target as Element;
     if (target !== document.body && !this.root.contains(target)) return;
     if (target.closest('.oe-toolbar') || this.root.classList.contains('oe-painting')) return;
-    if (this.root.querySelector('.oe-panel:not([hidden]), .oe-find:not([hidden]), .oe-selection-bar')) return;
+    if (this.root.querySelector('.oe-panel:not([hidden]), .oe-find:not([hidden]), .oe-selection-bar, .oe-crop')) return;
     this.setFullscreen(false);
   };
 
@@ -549,6 +575,7 @@ export class NeoEditor {
     this.sizeObserver?.disconnect();
     this.commentBar?.destroy();
     this.stopWatching();
+    this.cropper.close();
     this.toolbar.destroy();
     this.findBar.destroy();
     this.core.destroy();
@@ -583,6 +610,7 @@ export class NeoEditor {
     if (view !== this.view) {
       if (this.view === 'edit') {
         this.findBar.close();
+        this.cropper.close();
         // 탭을 바꿀 때 편집기 높이가 달라지지 않게 한다.
         this.root.style.setProperty('--oe-view-height', `${this.area.offsetHeight}px`);
       }
@@ -633,16 +661,23 @@ export class NeoEditor {
   }
 
   private getPreviewHTML(): string {
-    return this.page('body{margin:0;padding:12px 14px}', '<base target="_blank">');
+    return this.page('body{margin:0;padding:12px 14px}', '<base target="_blank">', true);
   }
 
-  private page(css: string, head = ''): string {
+  /** framed: srcdoc로 여는 문서. 이때 #으로 시작하는 주소는 바깥 페이지를 가리킨다. */
+  private page(css: string, head: string, framed: boolean): string {
     const title = document.title.replace(/[<>&]/g, '');
     const nonce = this.nonce ? ` nonce="${this.nonce.replace(/[^\w+/=-]/g, '')}"` : '';
     // 여기서는 스크립트가 막혀 재생할 수 없으므로 링크로 보여준다.
     const content = document.createElement('template');
     content.innerHTML = this.getHTML({ changes: 'accept', comments: 'remove' });
     replaceVideos(content.content);
+    if (framed) {
+      for (const link of content.content.querySelectorAll('nav[data-toc] a')) {
+        link.setAttribute('href', `about:srcdoc${link.getAttribute('href')}`);
+        link.setAttribute('target', '_self');
+      }
+    }
     return `<!DOCTYPE html><html><head><meta charset="utf-8">${head}<title>${title}</title><style${nonce}>${contentCss}${css}</style></head><body><div class="oe-content">${content.innerHTML}</div></body></html>`;
   }
 

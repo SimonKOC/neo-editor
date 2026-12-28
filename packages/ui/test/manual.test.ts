@@ -16,7 +16,7 @@ const section = (title: string) => manual.split(`\n## ${title}\n`)[1]?.split('\n
 const missing = (text: string, all: string[]) => all.filter((name) => !new RegExp(`\`${name}[\`(]`).test(text));
 
 it('매뉴얼에 모든 옵션이 있다', () => {
-  const hidden = ['onError', 'transformPaste', 'captionPlaceholder']; // UI가 직접 쓰는 옵션
+  const hidden = ['onError', 'transformPaste', 'captionPlaceholder', 'tocPlaceholder']; // UI가 직접 쓰는 옵션
   const options = [
     ...names(block(ui, 'export interface NeoEditorOptions'), /^  (\w+)\?:/gm),
     ...names(block(read('packages/core/src/index.ts'), 'export interface EditorCoreOptions'), /^  (\w+)\?:/gm),

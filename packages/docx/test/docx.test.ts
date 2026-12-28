@@ -28,6 +28,9 @@ it.each([
   ['제목, 정렬, 줄간격, 들여쓰기', '<h1>하나</h1><h2 style="text-align: center">둘</h2><h4>넷</h4><p style="text-align: right">오른쪽</p><p style="line-height: 1.8">줄간격</p><p style="margin-left: 64px">들여쓰기</p>'],
   ['공백, 줄바꿈, 빈 문단', '<p>가&nbsp; &nbsp;나<br>다</p><p><br></p><p>끝</p>'],
   ['목록', '<ul><li><p>하나</p><ol><li><p>안쪽</p></li><li><p>둘</p></li></ol></li><li><p>다음</p></li></ul><p>사이</p><ol><li><p>새 번호</p></li></ol><p>사이</p><ol start="5"><li><p>다섯</p></li></ol>'],
+  ['문단 간격', '<p style="margin-top: 6pt; margin-bottom: 12.5pt">가</p><h2 style="margin-top: 0pt; margin-bottom: 20pt">나</h2><p style="margin-bottom: 3pt; line-height: 1.8">다</p>'],
+  ['다단계 번호', '<ol data-numbering="multi" start="2"><li><p>가</p><ol data-numbering="multi"><li><p>나</p><ol data-numbering="multi"><li><p>다</p></li></ol></li><li><p>라</p></li></ol></li><li><p>마</p></li></ol><p>사이</p><ol><li><p>보통</p><ol><li><p>안쪽</p></li></ol></li></ol>'],
+  ['목차', '<nav data-toc=""></nav><h1>첫 장</h1><p>글</p><h2>안쪽</h2><p>글</p><h1>첫 장</h1>'],
   ['링크와 구분선', '<p>앞 <a href="https://example.com/?a=1&amp;b=2">링크</a> 뒤</p><hr><p>끝</p>'],
   ['병합된 표', '<table><tbody><tr><th colspan="2" colwidth="100,150"><p>제목</p></th><th colwidth="80"><p>C</p></th></tr><tr><td rowspan="2" colwidth="100" style="background-color: #ddeeff; vertical-align: middle"><p>세로</p></td><td colwidth="150" style="border-top: 2px dashed #ff0000; border-right: none; border-bottom: 1px solid #000000; border-left: 3px dotted #0000ff"><p>1</p></td><td colwidth="80"><p>2</p></td></tr><tr><td colwidth="150"><p>3</p><p>4</p></td><td colwidth="80"><p><br></p></td></tr></tbody></table><p>끝</p>'],
   ['옆으로 글이 흐르는 이미지', `<p>앞</p><img src="data:image/png;base64,${PNG}" width="120" height="60" data-align="wrap-right"><p>옆 글</p><img src="data:image/png;base64,${PNG}" width="50" height="60" data-align="wrap-left"><ul><li><p>목록</p></li></ul>`],
@@ -38,6 +41,22 @@ it.each([
 ])('%s: Word로 저장했다가 열어도 같다', async (_name, html) => {
   const source = normalize(html);
   expect(await roundTrip(source)).toBe(source);
+});
+
+it('다단계 번호와 목차의 링크를 Word의 기능으로 만든다', async () => {
+  const files = unzipSync(await bytes(await exportDocx(normalize('<nav data-toc></nav><h1>장</h1><ol data-numbering="multi"><li><p>가</p><ol><li><p>나</p></li></ol></li></ol>'))));
+  expect(strFromU8(files['word/numbering.xml'])).toContain('w:val="%1.%2."');
+  const body = strFromU8(files['word/document.xml']);
+  const anchor = /w:anchor="([^"]+)"/.exec(body)![1];
+  expect(body).toContain(`w:name="${anchor}"`);
+});
+
+it('Word가 만든 목차는 한 번만 넣고 쪽 번호 줄은 옮기지 않는다', async () => {
+  const styles = '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:styleId="10"><w:name w:val="toc 1"/></w:style><w:style w:type="paragraph" w:styleId="1"><w:name w:val="heading 1"/></w:style></w:styles>';
+  const line = (text: string) => `<w:p><w:pPr><w:pStyle w:val="10"/></w:pPr><w:r><w:t>${text}</w:t></w:r></w:p>`;
+  const { html } = await importDocx(docx(`${line('장 3')}${line('절 5')}<w:p><w:pPr><w:pStyle w:val="1"/></w:pPr><w:r><w:t>장</w:t></w:r></w:p>`, { 'word/styles.xml': styles }));
+  expect(html.match(/<nav/g)).toHaveLength(1);
+  expect(html).not.toMatch(/장 3|절 5/);
 });
 
 it('동영상과 첨부 파일은 링크로 옮긴다', async () => {

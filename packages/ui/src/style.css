@@ -104,11 +104,42 @@
 /* 이름이 보이는 버튼을 세로로 놓은 창 */
 .oe-bar .oe-panel.oe-list { padding: 6px; max-width: min(260px, calc(100vw - 16px)); }
 .oe-bar .oe-list .oe-btn.oe-list-btn { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-width: 150px; height: auto; min-height: 32px; padding: 4px 10px; font-size: 13px; text-align: left; white-space: nowrap; }
+.oe-bar .oe-list .oe-btn.oe-list-btn[hidden] { display: none; }
 .oe-list-btn[data-key]::after { content: attr(data-key); }
 .oe-list-btn > b, .oe-list-btn[data-key]::after { margin-left: auto; padding-left: 16px; overflow: hidden; text-overflow: ellipsis; }
 .oe-list-btn[data-key]::after { color: var(--oe-muted); font-size: 11px; }
 .oe-list > p { margin: 4px 0 2px; padding: 6px 10px 2px; border-top: 1px solid var(--oe-line); color: var(--oe-muted); font-size: 12px; line-height: 1.5; text-align: left; word-break: keep-all; }
 .oe-split-fields { display: flex; gap: 12px; margin-bottom: 12px; }
+/* 템플릿 견본. 본문을 작게 줄여 보여준다 */
+.oe-bar .oe-panel.oe-templates { width: min(476px, calc(100vw - 16px)); }
+.oe-template-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.oe-template { position: relative; padding: 6px 6px 2px; border-radius: 7px; }
+.oe-template:hover { background: var(--oe-hover); }
+.oe-bar .oe-template .oe-btn { width: 100%; height: auto; min-height: 28px; font-size: 12px; white-space: normal; }
+.oe-bar .oe-template .oe-btn:hover { background: none; }
+.oe-template .oe-btn::after { content: ''; position: absolute; inset: 0; border-radius: 7px; }
+.oe-templates > p { margin: 10px 6px 0; text-align: left; color: var(--oe-muted); font-size: 12px; }
+.oe-thumb { position: relative; display: block; width: 100%; height: 128px; overflow: hidden; border: 1px solid var(--oe-line); border-radius: 5px; background: #fff; }
+.oe-thumb .oe-content { position: absolute; top: 0; left: 0; width: 680px; padding: 24px 20px; color: #1f2328; text-align: left; white-space: normal; transform: scale(0.19); transform-origin: 0 0; pointer-events: none; }
+.oe-signature .oe-thumb { height: 84px; margin-bottom: 6px; }
+.oe-signature .oe-thumb .oe-content { width: 440px; padding: 14px 16px; transform: scale(0.5); }
+/* 받는 사람마다 바뀔 자리 */
+.oe-area .oe-variable { border-radius: 4px; background: var(--oe-a-soft); box-shadow: 0 0 0 1px var(--oe-a-ring); }
+.oe-area .oe-content nav[data-toc].ProseMirror-selectednode { outline: 2px solid var(--oe-a); }
+.oe-area .oe-content .oe-toc-empty { color: var(--oe-muted); }
+/* 이미지 자르기 */
+.oe-crop { position: absolute; z-index: 9; overflow: visible; }
+.oe-crop-box { position: absolute; border: 1px solid #fff; outline: 1px solid rgb(0 0 0 / 55%); cursor: move; touch-action: none; }
+.oe-crop-shade { position: absolute; inset: 0; overflow: hidden; }
+.oe-crop-shade > div { position: absolute; box-shadow: 0 0 0 9999px rgb(0 0 0 / 50%); }
+.oe-crop-box:focus-visible { outline: 2px solid var(--oe-a); }
+.oe-crop-box i { position: absolute; width: 12px; height: 12px; margin: -6px; border: 1px solid #fff; border-radius: 3px; background: var(--oe-a); }
+.oe-crop-box i::before { content: ''; position: absolute; inset: -6px; }
+.oe-crop-nw, .oe-crop-n, .oe-crop-ne { top: 0; } .oe-crop-sw, .oe-crop-s, .oe-crop-se { top: 100%; } .oe-crop-w, .oe-crop-e { top: 50%; }
+.oe-crop-nw, .oe-crop-w, .oe-crop-sw { left: 0; } .oe-crop-ne, .oe-crop-e, .oe-crop-se { left: 100%; } .oe-crop-n, .oe-crop-s { left: 50%; }
+.oe-crop-nw, .oe-crop-se { cursor: nwse-resize; } .oe-crop-ne, .oe-crop-sw { cursor: nesw-resize; } .oe-crop-n, .oe-crop-s { cursor: ns-resize; } .oe-crop-w, .oe-crop-e { cursor: ew-resize; }
+.oe-crop-bar { position: absolute; top: calc(100% + 10px); left: 50%; display: flex; gap: 6px; padding: 6px; border-radius: 9px; background: var(--oe-surface); box-shadow: var(--oe-float); transform: translateX(-50%); }
+.oe-cropping .oe-selection-bar { visibility: hidden; }
 .oe-split-fields label { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
 /* 이미지 너비와 행 높이를 적는 칸 */
 .oe-number-field { display: flex; align-items: center; gap: 4px; padding: 0 5px; font-size: 12px; white-space: nowrap; }
@@ -285,8 +316,8 @@
 .oe-more-colors:focus-within { outline: 2px solid var(--oe-a); outline-offset: -1px; }
 .oe-root .oe-more-colors input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .oe-color-actions .oe-btn:first-child:nth-last-child(3) { margin-right: auto; }
-.oe-bar .oe-number-field + .oe-primary, .oe-bar .oe-comment-new .oe-primary, .oe-bar .oe-color-actions .oe-primary { border-color: transparent; background: var(--oe-primary); color: #fff; }
-.oe-bar .oe-number-field + .oe-primary:hover, .oe-bar .oe-comment-new .oe-primary:hover, .oe-bar .oe-color-actions .oe-primary:hover { border-color: transparent; background: color-mix(in srgb, var(--oe-primary) 84%, #fff); }
+.oe-crop-bar .oe-primary, .oe-bar .oe-number-field + .oe-primary, .oe-bar .oe-comment-new .oe-primary, .oe-bar .oe-color-actions .oe-primary { border-color: transparent; background: var(--oe-primary); color: #fff; }
+.oe-crop-bar .oe-primary:hover, .oe-bar .oe-number-field + .oe-primary:hover, .oe-bar .oe-comment-new .oe-primary:hover, .oe-bar .oe-color-actions .oe-primary:hover { border-color: transparent; background: color-mix(in srgb, var(--oe-primary) 84%, #fff); }
 .oe-palette-title { margin: 12px 0 7px; color: var(--oe-muted); font-size: 12px; text-align: left; }
 .oe-palette-title:first-child { margin-top: 0; }
 .oe-bar .oe-panel .oe-btn.oe-has-panel { width: auto; }

@@ -27,6 +27,8 @@ interface TextStyle {
 interface ListItem {
   level: number;
   ordered: boolean;
+  /** 1.1.처럼 위 단계의 번호까지 적은 목록 */
+  multi: boolean;
   start: number;
   id: string;
 }
@@ -307,7 +309,7 @@ class Converter {
     // Wingdings 글머리는 'l', 'o', '§' 같은 글자로 온다. 글자 번호는 뒤에 기호가 있을 때만 번호로 본다.
     const ordered = /^\(?[a-z가-힣]{1,5}[.)]/i.test(text) || /^\(?\d+(\.\d+)*[.)]?$/.test(text) || /^[①-⑳]/.test(text);
     const last = Number(/(\d+)[.)]?$/.exec(text)?.[1]) || 1; // 1.2는 안쪽 목록의 2번
-    return { level: Number(match[2]), ordered, start: last, id: match[1] + (match[3] ?? '') };
+    return { level: Number(match[2]), ordered, multi: /^\d+\.\d/.test(text), start: last, id: match[1] + (match[3] ?? '') };
   }
 
   private addListItem(stack: { el: Element; item: ListItem }[], item: ListItem, target: Element): Element {
@@ -322,6 +324,8 @@ class Converter {
       (stack.at(-1)?.el.lastElementChild ?? target).append(list);
       stack.push({ el: list, item });
     }
+    // 첫 단계는 1.뿐이라 안쪽 번호를 보고서야 알 수 있다.
+    if (item.multi) for (const { el } of stack) if (el.tagName === 'OL') el.setAttribute('data-numbering', 'multi');
     const li = this.out.createElement('li');
     stack.at(-1)!.el.append(li);
     return li;

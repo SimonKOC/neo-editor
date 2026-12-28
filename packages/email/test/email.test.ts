@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toEmail, toEml } from '../src';
+import { fillVariables, toEmail, toEml } from '../src';
 import { expandBorders, parseStyle, toHex } from '../src/style';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
@@ -179,4 +179,34 @@ it('eml의 받는 사람이 여러 명이어도 주소를 그대로 둔다', asy
   const line = /^To: (.*)$/m.exec(toEml(await toEmail('<p>a</p>'), { subject: 'x', to }).replace(/\r\n /g, ' '))![1];
   const decoded = line.replace(/=\?UTF-8\?B\?(.+?)\?=/g, (_all, b64) => Buffer.from(b64, 'base64').toString('utf8'));
   expect(decoded).toBe('홍길동 <a@example.com>, 김, 부장 <b@example.com>, c@example.com, "Lee, J" <d@example.com>');
+});
+
+describe('메일 변수', () => {
+  it('나뉜 글자와 링크까지 받는 사람의 값으로 바꾸고, 값의 HTML은 글자로 넣는다', async () => {
+    const { html, text, warnings } = await toEmail('<p>{이<strong>름</strong>}님, {이름}님 {금액}</p><p><a href="https://a.kr/?n={이름}">보기</a> {회사}</p>', {
+      variables: { 이름: '<b>김&하늘', 금액: 3000 },
+    });
+    expect(text).toContain('<b>김&하늘님, <b>김&하늘님 3000');
+    expect(html).not.toContain('<b>김');
+    expect(html).toContain(`n=${encodeURIComponent('<b>김&하늘')}`);
+    expect(warnings).toEqual(['바꾸지 않은 자리가 있습니다: {회사}']);
+  });
+
+  it('값 속의 {이름}은 다시 바꾸지 않는다', () => {
+    expect(fillVariables('<p>{가}{나}</p>', { 가: '{나}', 나: '끝' })).toBe('<p>{나}끝</p>');
+  });
+});
+
+describe('메일의 번호와 목차', () => {
+  it('다단계 번호를 글자로 적는다', async () => {
+    const { html, text } = await toEmail('<ol data-numbering="multi" start="2"><li><p>가</p><ol data-numbering="multi"><li><p>나</p></li><li><p>다</p><p>이어서</p><ul><li><p>점</p></li></ul></li></ol></li><li><p>라</p></li></ol>');
+    expect(html).not.toContain('<ol');
+    expect(text.split('\n').map((line) => line.trim().replace(/\s+/g, ' '))).toEqual(['2. 가', '2.1. 나', '2.2. 다', '이어서', '- 점', '3. 라', '']);
+  });
+
+  it('목차는 링크 없이 글자로 두고, 문단 간격을 지킨다', async () => {
+    const { html } = await toEmail('<nav data-toc=""><p><a href="#oe-h-1">장</a></p></nav><h1 id="oe-h-1">장</h1><p style="margin-top: 6pt">글</p>');
+    expect(html).not.toMatch(/<nav|href="#/);
+    expect(html).toMatch(/margin-top:\s*6pt/);
+  });
 });

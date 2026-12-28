@@ -13,7 +13,13 @@ const ko = {
   color: '글자색', background: '글자 배경색', clear: '서식 지우기', copyFormat: '서식 복사 (두 번 누르면 계속 사용)',
   alignLeft: '왼쪽 정렬', alignCenter: '가운데 정렬', alignRight: '오른쪽 정렬', alignJustify: '양쪽 정렬',
   lineHeight: '줄간격', letterSpacing: '자간', fullscreen: '전체 화면', characters: '글자 수 {0} (공백 제외 {1})',
-  bulletList: '글머리 목록', orderedList: '번호 목록',
+  bulletList: '글머리 목록', orderedList: '번호 목록', multilevelList: '다단계 번호',
+  spacing: '문단 간격', spacingBefore: '위 (pt)', spacingAfter: '아래 (pt)', spacingDefault: '기본 간격',
+  template: '템플릿', templateHint: '빈 글에는 그대로, 쓰던 글에는 커서 자리에 들어갑니다.',
+  toc: '목차', tocEmpty: '제목을 넣으면 여기에 목차가 나옵니다.',
+  signature: '서명', signatureInsert: '서명 넣기', signatureSave: '선택한 내용을 서명으로 저장', signatureRemove: '저장한 서명 지우기', signatureNone: '저장한 서명이 없습니다. 본문에 서명을 만들고 드래그해 선택한 뒤 저장하세요.', signatureSaved: '서명을 저장했습니다.', signatureFailed: '서명을 저장하지 못했습니다. 이미지가 크면 줄여 주세요.',
+  variable: '받는 사람 정보', variableHint: '보낼 때 받는 사람마다 다른 값으로 바뀝니다.',
+  crop: '자르기', cropArea: '자를 영역 (화살표로 옮기고 Shift+화살표로 크기 조절)', rotateLeft: '왼쪽으로 돌리기', rotateRight: '오른쪽으로 돌리기',
   indent: '들여쓰기 (Ctrl+])', outdent: '내어쓰기 (Ctrl+[)',
   quote: '인용', hr: '구분선',
   link: '링크', linkUrl: '주소', linkText: '표시할 글자', linkRemove: '링크 해제', linkInvalid: '사용할 수 없는 주소입니다.', image: '이미지 넣기', imageBeside: '이미지 나란히 넣기', imageSize: '이미지 크기', imageWidthLabel: '너비', imageWidth: '이미지 너비 (px)', imageFull: '본문 너비', imageOriginal: '원래 크기', video: '동영상 넣기', videoUrl: '동영상 주소', videoHint: '유튜브, Vimeo, 네이버 TV의 주소나 공유 코드, mp4·webm 파일 주소', videoInvalid: '넣을 수 없는 주소입니다.', file: '파일 첨부', wrapNone: '한 줄 전체 차지', wrapLeft: '왼쪽에 두고 글 흘리기', wrapRight: '오른쪽에 두고 글 흘리기', caption: '이미지 캡션', captionPlaceholder: '캡션을 입력하세요',
@@ -48,6 +54,7 @@ const ko = {
   'unsupported-image': '지원하지 않는 이미지 형식입니다: {0}',
   'upload-failed': '이미지를 올리지 못했습니다: {0}',
   'file-upload-failed': '파일을 올리지 못했습니다: {0}',
+  'image-edit-failed': '이 이미지는 자르거나 돌릴 수 없습니다. 다른 사이트의 이미지면 내려받아 다시 넣어 주세요.',
 };
 
 export type Messages = typeof ko;
@@ -67,7 +74,13 @@ const en: Messages = {
   color: 'Text color', background: 'Highlight color', clear: 'Clear formatting', copyFormat: 'Copy formatting (double-click to keep using)',
   alignLeft: 'Align left', alignCenter: 'Align center', alignRight: 'Align right', alignJustify: 'Justify',
   lineHeight: 'Line spacing', letterSpacing: 'Letter spacing', fullscreen: 'Full screen', characters: '{0} characters ({1} without spaces)',
-  bulletList: 'Bulleted list', orderedList: 'Numbered list',
+  bulletList: 'Bulleted list', orderedList: 'Numbered list', multilevelList: 'Multilevel numbers',
+  spacing: 'Paragraph spacing', spacingBefore: 'Above (pt)', spacingAfter: 'Below (pt)', spacingDefault: 'Default spacing',
+  template: 'Templates', templateHint: 'Fills an empty document, or goes in at the cursor.',
+  toc: 'Table of contents', tocEmpty: 'Headings will be listed here.',
+  signature: 'Signature', signatureInsert: 'Insert signature', signatureSave: 'Save selection as signature', signatureRemove: 'Delete saved signature', signatureNone: 'No signature yet. Write one in the document, select it, then save it.', signatureSaved: 'Signature saved.', signatureFailed: 'The signature could not be saved. Try smaller images.',
+  variable: 'Recipient details', variableHint: 'Replaced with each recipient\'s own value when sent.',
+  crop: 'Crop', cropArea: 'Area to keep (arrows move, Shift+arrows resize)', rotateLeft: 'Rotate left', rotateRight: 'Rotate right',
   indent: 'Increase indent (Ctrl+])', outdent: 'Decrease indent (Ctrl+[)',
   quote: 'Quote', hr: 'Divider',
   link: 'Link', linkUrl: 'Address', linkText: 'Text to show', linkRemove: 'Remove link', linkInvalid: 'This address cannot be used.', image: 'Insert image', imageBeside: 'Place image beside', imageSize: 'Image size', imageWidthLabel: 'Width', imageWidth: 'Image width (px)', imageFull: 'Full width', imageOriginal: 'Original size', video: 'Insert video', videoUrl: 'Video address', videoHint: 'A YouTube, Vimeo or NAVER TV address or embed code, or an mp4 or webm file address', videoInvalid: 'This address cannot be used.', file: 'Attach file', wrapNone: 'On its own line', wrapLeft: 'Place left and wrap text', wrapRight: 'Place right and wrap text', caption: 'Image caption', captionPlaceholder: 'Write a caption',
@@ -102,6 +115,7 @@ const en: Messages = {
   'unsupported-image': 'Unsupported image format: {0}',
   'upload-failed': 'Could not upload the image: {0}',
   'file-upload-failed': 'Could not upload the file: {0}',
+  'image-edit-failed': 'This image cannot be cropped or rotated. If it is from another site, download it and insert it again.',
 };
 
 export type Language = 'ko' | 'en';

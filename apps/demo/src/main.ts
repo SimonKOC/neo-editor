@@ -12,6 +12,7 @@ const editor = NeoEditor.create('#editor', {
   uploadFile: '/api/files',
   autosave: { key: 'demo' },
   author: '데모 사용자',
+  variables: ['이름', '회사', '직책'],
   theme: 'auto',
   customTools: {
     openDocx: {

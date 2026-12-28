@@ -32,6 +32,14 @@ describe('Word', () => {
     expect(lists[1].children).toHaveLength(4);
   });
 
+  it('1.1.로 적힌 번호는 다단계 번호로 옮긴다', () => {
+    const multi = dom(cleanOfficeHTML(word(li(1, '1.', '가') + li(2, '1.1.', '나') + li(2, '1.2.', '다'))).html);
+    expect(multi.querySelectorAll('ol[data-numbering="multi"]')).toHaveLength(2);
+    expect(multi.querySelectorAll('ol ol > li')).toHaveLength(2);
+    const plain = dom(cleanOfficeHTML(word(li(1, '1.', '가') + li(2, '1)', '나'))).html);
+    expect(plain.querySelector('[data-numbering]')).toBeNull();
+  });
+
   it('병합된 표의 너비, 배경, 테두리를 옮긴다', () => {
     const cells = [...body.querySelectorAll('td')];
     expect(cells).toHaveLength(7);
