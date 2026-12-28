@@ -12,6 +12,11 @@
       header h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; letter-spacing: -0.02em; }
       header > div { display: flex; align-items: center; gap: 12px; font-size: 13px; }
       #design { height: 34px; margin-left: 6px; padding: 0 8px; border: 1px solid #c9ced6; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+      header input[type='color'] { width: 34px; height: 34px; margin-left: 6px; padding: 3px; border: 1px solid #c9ced6; border-radius: 8px; background: #fff; vertical-align: middle; cursor: pointer; }
+      header input[type='range'] { width: 80px; margin-left: 6px; vertical-align: middle; }
+      header label { display: inline-flex; align-items: center; white-space: nowrap; }
+      header > div { flex-wrap: wrap; justify-content: flex-end; }
+      #reset { padding: 8px 12px; border: 1px solid #c9ced6; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
       #save { padding: 8px 22px; border: 0; border-radius: 8px; background: #1b1f27; color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
       #save:hover { background: #3a3f49; }
       #save:focus-visible { outline: 2px solid #2b5bd7; outline-offset: 2px; }
@@ -43,6 +48,10 @@
             <option value="paper">페이퍼</option>
             <option value="bold">볼드</option>
           </select></label>
+          <label>툴바<input type="color" id="toolbar-color" value="#f7f8fa" /></label>
+          <label>강조<input type="color" id="accent-color" value="#2b5bd7" /></label>
+          <label>모서리<input type="range" id="radius" min="0" max="24" value="12" /></label>
+          <button type="button" id="reset">색 되돌리기</button>
           <button type="button" id="save">저장</button>
         </div>
       </header>

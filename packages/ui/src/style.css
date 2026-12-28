@@ -1,4 +1,4 @@
-/* 색은 모두 여기서 정한다. 사용하는 페이지에서는 --oe-accent만 바꾸면 된다 */
+/* 색은 모두 여기서 정한다. 사용하는 페이지에서는 --oe-accent나 colors 옵션으로 바꾼다 */
 .oe-root {
   /* 모서리의 둥근 정도. 디자인마다 다르다 */
   --oe-r: 1px;
@@ -318,7 +318,7 @@
 .oe-more-colors:focus-within { outline: 2px solid var(--oe-a); outline-offset: -1px; }
 .oe-root .oe-more-colors input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .oe-color-actions .oe-btn:first-child:nth-last-child(3) { margin-right: auto; }
-.oe-crop-bar .oe-primary, .oe-bar .oe-number-field + .oe-primary, .oe-bar .oe-comment-new .oe-primary, .oe-bar .oe-color-actions .oe-primary { border-color: transparent; background: var(--oe-primary); color: #fff; }
+.oe-crop-bar .oe-primary, .oe-bar .oe-number-field + .oe-primary, .oe-bar .oe-comment-new .oe-primary, .oe-bar .oe-color-actions .oe-primary { border-color: transparent; background: var(--oe-primary); color: var(--oe-on-accent, #fff); }
 .oe-crop-bar .oe-primary:hover, .oe-bar .oe-number-field + .oe-primary:hover, .oe-bar .oe-comment-new .oe-primary:hover, .oe-bar .oe-color-actions .oe-primary:hover { border-color: transparent; background: color-mix(in srgb, var(--oe-primary) 84%, #fff); }
 .oe-palette-title { margin: 12px 0 7px; color: var(--oe-muted); font-size: 12px; text-align: left; }
 .oe-palette-title:first-child { margin-top: 0; }
@@ -390,7 +390,7 @@
 }
 .oe-dark .oe-table-styles button { color: #1b1f27; }
 .oe-dark :is(.oe-panel, .oe-selection-bar) { background: #282c33; }
-.oe-dark .oe-tabs .oe-tab[aria-selected='true'] { background: #3a404a; }
+.oe-dark .oe-tabs:not(.oe-tint *) .oe-tab[aria-selected='true'] { background: #3a404a; }
 .oe-dark .oe-area .oe-content { color: var(--oe-ink); }
 .oe-dark .oe-area .oe-content a { color: #8ab4f8; }
 .oe-dark .oe-area .oe-content hr { border-top-color: #5a616d; }
@@ -537,8 +537,39 @@
 .oe-bold > .oe-expanded { box-shadow: var(--oe-float); }
 .oe-bold > .oe-footer { box-shadow: 0 -1px var(--oe-stroke); }
 .oe-bold .oe-bar .oe-btn:is(:hover:not(:disabled), [aria-pressed='true'], [aria-expanded='true']), .oe-bold .oe-icon-select:hover { border-color: var(--oe-stroke); }
-.oe-bold:not(.oe-dark) .oe-bar .oe-btn:is([aria-pressed='true'], [aria-expanded='true']) { background: #fff; }
+.oe-bold:not(.oe-dark) .oe-bar .oe-btn:is([aria-pressed='true'], [aria-expanded='true']):not(.oe-tint *) { background: #fff; }
 .oe-root.oe-bold .oe-tabs .oe-tab[aria-selected='true'] { box-shadow: 0 0 0 1px var(--oe-stroke); }
+/* colors 옵션으로 정한 툴바와 아래 막대. --oe-t-*는 colors.ts가 계산한다. 툴바에서 여는 창은 디자인의 색을 지키도록 버튼에만 입힌다 */
+.oe-root > .oe-tint.oe-tint { background: var(--oe-t-bar); }
+.oe-root > .oe-toolbar.oe-tint:not(.oe-expanded) { border-bottom-color: var(--oe-t-line); }
+.oe-tint > .oe-table-tools { border-top-color: var(--oe-t-line); }
+.oe-tint > .oe-row > .oe-group:not(:last-child)::after { background: var(--oe-t-line); }
+.oe-root:is(.oe-raised, .oe-aurora) > .oe-tint > .oe-row > .oe-group { --oe-hi: var(--oe-t-plate); --oe-lo: var(--oe-t-bar); --oe-shine: transparent; --oe-rim: var(--oe-t-field); --oe-plate: var(--oe-t-plate); }
+.oe-root:is(.oe-minimal, .oe-raised, .oe-aurora) > .oe-tint > .oe-row > .oe-group::after { background: none; }
+.oe-tint > .oe-row > .oe-group > :not(.oe-picker), .oe-tint > .oe-row > .oe-group > .oe-picker > .oe-btn, .oe-tint .oe-more, .oe-tint > .oe-corner, .oe-root > .oe-footer.oe-tint {
+  --oe-a: var(--oe-t-accent);
+  --oe-a-soft: var(--oe-t-soft);
+  --oe-ink: var(--oe-t-ink);
+  --oe-icon: var(--oe-t-ink);
+  --oe-muted: var(--oe-t-muted);
+  --oe-placeholder: var(--oe-t-muted);
+  --oe-arrow: var(--oe-t-muted);
+  --oe-danger: var(--oe-t-danger);
+  --oe-line: var(--oe-t-line);
+  --oe-field: var(--oe-t-field);
+  --oe-field-hover: var(--oe-t-strong);
+  --oe-grip: var(--oe-t-strong);
+  --oe-edge: var(--oe-t-field);
+  --oe-surface: var(--oe-t-plate);
+  --oe-hover: var(--oe-t-plate);
+  --oe-hi: var(--oe-t-plate);
+  --oe-lo: var(--oe-t-bar);
+  --oe-shine: transparent;
+  --oe-rim: var(--oe-t-field);
+  color: var(--oe-t-ink);
+}
+.oe-tint > .oe-row > .oe-group > * > .oe-number::placeholder { color: var(--oe-t-muted); opacity: 1; }
+.oe-root > .oe-footer.oe-tint { --oe-surface: var(--oe-t-bar); --oe-well: var(--oe-t-plate); }
 /* 휴대폰처럼 좁고 손가락으로 쓰는 화면. 툴바는 여러 줄로 모두 보여주고, 접으면 한 줄로 두고 옆으로 민다 */
 .oe-compact > .oe-toolbar:not(.oe-collapsed) { position: relative; }
 /* 묶음을 풀어 빈칸 없이 채운다 */

@@ -10,6 +10,7 @@ import {
 import { fillVariables, replaceVideos, toEmail, toEml, type EmailContent, type EmailOptions } from '@neo-editor/email';
 import { cleanOfficeHTML } from '@neo-editor/paste';
 import { DraftKeeper, type AutosaveOptions, type Draft } from './drafts';
+import { paint, type EditorColors } from './colors';
 import { createCropper } from './crop';
 import { createFindBar } from './find';
 import { DEFAULT_FONTS, toFont, type FontOption } from './fonts';
@@ -27,6 +28,7 @@ import { createToolbar, DEFAULT_SELECTION_TOOLBAR, DEFAULT_TOOLBAR, type Toolbar
 export { toEml } from '@neo-editor/email';
 export { bindValue } from './binding';
 export type { SignatureOptions } from './signature';
+export type { EditorColors } from './colors';
 export type { Template } from './templates';
 export type { EmailContent, EmailOptions } from '@neo-editor/email';
 export type { CommentThread, EditorEvent, GetHTMLOptions, SetHTMLResult, TrackedChange } from '@neo-editor/core';
@@ -48,6 +50,10 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   toolbarCollapsed?: boolean;
   /** 화면의 모양. 'modern'은 부드러운 회색, 'classic'은 각진 오피스 스타일, 'minimal'은 흰 바탕의 흑백, 'raised'는 입체, 'simple'은 상자 없이 선만, 'soft'는 강조색을 옅게 입힌 것, 'navy'는 남색 툴바, 'aurora'는 그라데이션, 'paper'는 크림색, 'bold'는 굵은 선. 태그의 data-design으로도 줄 수 있다. 기본은 'modern'. theme과 함께 쓸 수 있고, 저장되는 HTML은 바뀌지 않는다. */
   design?: Design;
+  /** 디자인의 색 중 사이트에 맞게 바꿀 것. CSS 색이면 되고 var()도 쓸 수 있다. 태그의 data-accent-color, data-toolbar-color, data-footer-color, data-border-color로도 줄 수 있다. */
+  colors?: EditorColors;
+  /** 에디터 모서리의 둥근 정도(px). 버튼과 창의 모서리도 같은 비율로 바뀐다. 태그의 data-radius로도 줄 수 있다. 기본은 디자인마다 다르다. */
+  radius?: number;
   /** 'dark'는 어두운 화면, 'auto'는 사용자의 기기 설정을 따른다. 태그의 data-theme으로도 줄 수 있다. 기본은 'light'. 저장되는 HTML은 바뀌지 않는다. */
   theme?: Theme;
   /** 아래쪽의 편집/HTML/미리보기 탭. 기본은 true */
@@ -137,6 +143,7 @@ export class NeoEditor {
   private readonly collapsible: boolean;
   private updateCount = () => {};
   private theme: Theme = 'light';
+  private colors: EditorColors = {};
   private readonly sizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.fitScreen()) : null;
   private readonly systemDark = matchMedia('(prefers-color-scheme: dark)');
   private destroyed = false;
@@ -156,6 +163,7 @@ export class NeoEditor {
       height = sizeFrom(dataset.height), minHeight = sizeFrom(dataset.minHeight), maxHeight = sizeFrom(dataset.maxHeight),
       width = sizeFrom(dataset.width), minWidth = sizeFrom(dataset.minWidth), maxWidth = sizeFrom(dataset.maxWidth),
       toolbarCollapsible = flagFrom(dataset.toolbarCollapsible) ?? true, toolbarCollapsed = flagFrom(dataset.toolbarCollapsed) ?? false,
+      colors = { accent: dataset.accentColor, toolbar: dataset.toolbarColor, footer: dataset.footerColor, border: dataset.borderColor }, radius = dataset.radius ? Number(dataset.radius) : undefined,
       design = dataset.design as Design | undefined, theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, templates = DEFAULT_TEMPLATES[language] ?? DEFAULT_TEMPLATES.ko, signature, ...rest
     } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
@@ -330,6 +338,9 @@ export class NeoEditor {
     this.releaseField = field ? this.replaceField(field) : () => {};
     if (field) field.after(this.root);
     else element.append(this.root);
+    // var()로 적은 색은 페이지에 놓인 뒤에야 값을 알 수 있다.
+    this.setColors(colors);
+    this.setRadius(radius);
     this.fitScreen();
     this.sizeObserver?.observe(this.root);
   }
@@ -465,6 +476,19 @@ export class NeoEditor {
   /** 화면의 모양을 바꾼다. 모르는 이름이면 'modern' */
   setDesign(design: Design = 'modern'): void {
     for (const name of DESIGNS) this.root.classList.toggle(`oe-${name}`, name !== 'modern' && name === design);
+    paint(this.root, this.colors);
+  }
+
+  /** 색을 바꾼다. 적지 않은 색은 디자인의 색으로 돌아간다. */
+  setColors(colors: EditorColors = {}): void {
+    this.colors = { ...colors };
+    paint(this.root, this.colors);
+  }
+
+  /** 모서리의 둥근 정도(px)를 바꾼다. null이면 디자인의 모서리로 돌아간다. */
+  setRadius(radius: number | null = null): void {
+    if (radius === null || !(radius >= 0)) this.root.style.removeProperty('--oe-r');
+    else this.root.style.setProperty('--oe-r', `${Math.min(radius, 30) / 12}px`);
   }
 
   setTheme(theme: Theme = 'light'): void {
@@ -474,6 +498,7 @@ export class NeoEditor {
 
   private readonly showTheme = () => {
     this.root.classList.toggle('oe-dark', this.theme === 'dark' || (this.theme === 'auto' && this.systemDark.matches));
+    paint(this.root, this.colors);
   };
 
   /** 높이를 바꾼다. 숫자는 px. 생략하거나 null이면 내용에 맞춰 늘어난다. */

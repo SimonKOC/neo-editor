@@ -281,13 +281,60 @@ HTML 태그에 적어도 됩니다.
 
 버튼의 크기와 자리, 기능은 모두 같습니다. 실행 중에는 `setDesign('minimal')`로 바꿉니다. 아래의 어두운 화면과 강조색은 어느 디자인에서나 함께 쓸 수 있고, 저장한 HTML은 바뀌지 않습니다.
 
-### 색 바꾸기
+### 사이트에 맞는 색과 모서리
+
+디자인을 고른 뒤 사이트의 색에 맞게 고칠 수 있습니다. 바꿀 것만 적으면 나머지는 디자인을 따릅니다.
+
+```js
+NeoEditor.create('#editor', {
+  design: 'modern',
+  colors: {
+    accent: '#0f766e',  // 아이콘의 강조, 선택 표시, 적용 버튼
+    toolbar: '#0f4c47', // 툴바의 바탕
+    border: '#0f4c47',  // 바깥 테두리와 구분선
+  },
+  radius: 4, // 모서리(px). 0이면 각짐
+});
+```
+
+![툴바 색과 모서리를 바꾼 화면](images/design/colors.png)
+
+| `colors`의 이름 | 바뀌는 곳 | HTML 태그 |
+|---|---|---|
+| `accent` | 아이콘의 강조, 선택 표시, `적용` 버튼 | `data-accent-color` |
+| `toolbar` | 툴바의 바탕 | `data-toolbar-color` |
+| `footer` | 아래 막대의 바탕 | `data-footer-color` |
+| `border` | 바깥 테두리와 구분선 | `data-border-color` |
+
+```html
+<div id="editor" data-toolbar-color="#0f4c47" data-accent-color="#0f766e" data-radius="4"></div>
+```
+
+- 툴바와 아래 막대의 글자, 아이콘, 구분선 색은 따로 정하지 않습니다. 바탕색에 맞춰 읽을 수 있는 색으로 자동으로 바뀝니다. 진한 바탕이면 글자가 흰색이 되고, 강조색도 필요한 만큼 밝아집니다.
+- 툴바에서 여는 창은 `toolbar` 색을 따르지 않고 디자인의 색으로 보입니다.
+- 색은 `#0f766e`, `teal`, `rgb(…)` 같은 CSS 색이면 됩니다. `var(--brand)`처럼 사이트에서 정한 변수도 쓸 수 있습니다. 변수의 값이 나중에 바뀌면 `setColors`를 다시 부르세요.
+- 정한 색은 어두운 화면에서도 같습니다. 어두운 화면에서 다른 색을 쓰려면 `setTheme`과 함께 `setColors`를 부르세요.
+- `radius`는 `modern`의 기본이 12입니다. `simple`은 바깥 상자가 없어 버튼과 창의 모서리만 바뀝니다.
+
+실행 중에는 `setColors`와 `setRadius`로 바꿉니다. `setColors`는 앞서 정한 색에 더하지 않고 새로 정하므로, 유지할 색도 함께 적으세요.
+
+```js
+editor.setColors({ toolbar: '#1e2f4d', footer: '#1e2f4d' });
+editor.setRadius(0);
+
+editor.setColors(); // 디자인의 색으로 되돌리기
+editor.setRadius(null);
+```
+
+데모 페이지 오른쪽 위에서 색과 모서리를 바꿔 볼 수 있습니다.
+
+### 어두운 화면과 강조색
 
 `theme` 옵션에 `'dark'`를 주면 어두운 화면으로 보이고, `'auto'`를 주면 사용자의 기기 설정을 따릅니다. 기본은 밝은 화면입니다. 실행 중에는 `setTheme('dark')`로 바꿉니다.
 
 어두운 화면은 편집할 때만 적용됩니다. 저장한 HTML과 메일은 같고, `미리보기` 탭은 늘 실제 결과대로 흰 바탕에 보여줍니다. 어두운 글자색은 읽을 수 있게 밝혀 보여주지만, 바탕색을 정한 셀과 형광펜은 원래 색 그대로 보입니다. 검은색으로 정한 표 테두리는 어두운 화면에서 잘 보이지 않습니다.
 
-사용하는 페이지의 CSS에서 `--oe-accent`를 정하면 아이콘, 선택 표시, `적용` 버튼이 그 색으로 바뀝니다. 버튼의 글자가 흰색이므로 진한 색을 고르세요.
+강조색만 바꾼다면 `colors` 대신 CSS로도 됩니다. 사용하는 페이지의 CSS에서 `--oe-accent`를 정하면 아이콘, 선택 표시, `적용` 버튼이 그 색으로 바뀝니다. 이 방법에서는 버튼의 글자가 늘 흰색이므로 진한 색을 고르세요. 둘 다 정하면 `colors`가 우선합니다.
 
 ```css
 :root { --oe-accent: #0f766e; }
@@ -485,6 +532,8 @@ function Page() {
 | `signature` | 이 브라우저에 저장 | `{ html, onSave: (html) => {} }`를 주면 서버 등에 저장한 서명을 씀. 서명을 지우면 `onSave('')`. 한 브라우저를 여러 사용자가 쓰면 `{ key: userId }`로 나눔 |
 | `variables` | 없음 | 메일을 보낼 때 바꿀 자리의 이름. `['이름', '회사']`를 주면 `받는 사람 정보` 버튼이 보이고 본문의 `{이름}`을 눈에 띄게 표시. [메일 보내기](#메일-보내기) 참고 |
 | `design` | `'modern'` | 화면의 모양. `'modern'`, `'classic'`, `'minimal'`, `'raised'`, `'simple'`, `'soft'`, `'navy'`, `'aurora'`, `'paper'`, `'bold'`. [디자인 고르기](#디자인-고르기) 참고 |
+| `colors` | 디자인의 색 | 사이트에 맞춘 색. `{ accent, toolbar, footer, border }` 중 바꿀 것만 적음. [사이트에 맞는 색과 모서리](#사이트에-맞는-색과-모서리) 참고 |
+| `radius` | 디자인의 모서리 | 에디터 모서리의 둥근 정도(px, 0~30). 버튼과 창의 모서리도 같은 비율로 바뀜 |
 | `theme` | `'light'` | `'dark'`면 어두운 화면, `'auto'`면 기기 설정을 따름 |
 | `author` | 없음 | 댓글과 변경 기록에 남길 이름 |
 | `trackChanges` | 없음 | `{ enabled: true }`면 처음부터 변경을 추적함. `author`도 주면 변경 기록에는 이 이름을 씀 |
@@ -498,7 +547,7 @@ function Page() {
 
 툴바의 줄 수는 너비에 따라 달라집니다. 모든 도구를 켠 상태에서 너비가 987px 이상이면 기본 도구 2줄과 표 도구 1줄, 모두 3줄입니다. 글꼴이나 화면 언어에 따라 조금 달라질 수 있습니다. 더 좁은 자리에서는 `toolbar`로 도구를 줄이거나 `toolbarCollapsed`로 접어 두세요.
 
-크기와 툴바 접기는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`, `data-width`, `data-min-width`, `data-max-width`, `data-toolbar-collapsible`, `data-toolbar-collapsed`, `data-design`, `data-theme`을 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
+크기와 툴바 접기는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`, `data-width`, `data-min-width`, `data-max-width`, `data-toolbar-collapsible`, `data-toolbar-collapsed`, `data-design`, `data-theme`, `data-accent-color`, `data-toolbar-color`, `data-footer-color`, `data-border-color`, `data-radius`를 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
 
 ```html
 <div id="editor" data-height="500" data-width="800"></div>
@@ -520,6 +569,8 @@ function Page() {
 | `setHTML(html)` | 문서 불러오기. 실행 취소 기록은 새로 시작. 정리된 항목을 `{ removed }`로 반환 |
 | `setHeight(height)`, `getHeight()` | 높이 바꾸기(숫자는 px, `null`이면 내용에 맞춤), 지금 높이(px) 얻기 |
 | `setDesign(design)` | 화면의 모양 바꾸기. 이름 목록은 `NeoEditor.designs` |
+| `setColors(colors)` | 색 바꾸기. 적지 않은 색은 디자인의 색으로 돌아가며, `setColors()`는 모두 되돌림 |
+| `setRadius(radius)` | 모서리의 둥근 정도(px) 바꾸기. `null`이면 디자인의 모서리로 되돌림 |
 | `setTheme(theme)` | 밝은 화면 `'light'`, 어두운 화면 `'dark'`, 기기 설정대로 `'auto'` |
 | `setWidth(width)`, `getWidth()` | 너비 바꾸기(숫자는 px, `null`이면 놓인 자리를 채움), 지금 너비(px) 얻기 |
 | `setToolbarCollapsed(true)`, `isToolbarCollapsed()` | 툴바를 맨 윗줄만 남기고 접기/펴기, 접혀 있는지 확인 |

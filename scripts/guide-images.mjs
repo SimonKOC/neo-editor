@@ -286,6 +286,18 @@ for (const design of ['modern', 'classic', 'minimal', 'raised', 'simple', 'soft'
   await shot(`../design/${design}`);
 }
 
+// 색 직접 지정
+await page.evaluate(() => {
+  window.editor.setDesign('modern');
+  window.editor.setColors({ accent: '#0f766e', toolbar: '#0f4c47', border: '#0f4c47' });
+  window.editor.setRadius(4);
+});
+await shot('../design/colors');
+await page.evaluate(() => {
+  window.editor.setColors();
+  window.editor.setRadius();
+});
+
 // 휴대폰
 const phone = await open({ viewport: { width: 380, height: 700 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 await phone.evaluate((html) => { window.editor.setHeight(280); window.editor.setHTML(html); }, `<h2>상반기 워크숍 안내</h2><p>${LONG}</p><p></p>`);
