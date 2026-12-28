@@ -81,7 +81,7 @@ const clearNumbers = () => page.evaluate(() => document.querySelectorAll('.guide
 // 화면 구성
 await start(`<h2>상반기 워크숍 안내</h2><p>안녕하세요. 상반기 워크숍 일정을 알려드립니다.</p><p></p>${TABLE}<p></p>`, 330);
 await editor.locator('td').nth(5).click();
-await number([['.oe-toolbar > .oe-row', 0.93, 0.7], ['.oe-table-tools', 0.93, 0.5], ['.oe-content', 0.85, 0.4], ['.oe-tabs', 1.08, 0.5], ['.oe-resize-y', 0.57, 0.5], ['.oe-resize-left', 0.5, -0.45], ['.oe-count', -0.06, 0.5], ['.oe-fold', -0.35, 0.5]]);
+await number([['.oe-toolbar > .oe-row', 0.85, 0.7], ['.oe-table-tools', 0.93, 0.5], ['.oe-content', 0.85, 0.4], ['.oe-tabs', 1.08, 0.5], ['.oe-resize-y', 0.57, 0.5], ['.oe-resize-left', 0.5, -0.45], ['.oe-count', -0.06, 0.5], ['.oe-corner > .oe-btn', 0.5, 1.4], ['.oe-fold', 0.5, 1.4]]);
 await shot('01-overview');
 await clearNumbers();
 
@@ -123,6 +123,14 @@ await editor.locator('strong').dblclick();
 await tool('글자색').click();
 await shot('04-color');
 
+// 접은 툴바의 더보기
+await start('<h2>상반기 워크숍 안내</h2><p>안녕하세요. 상반기 워크숍 일정을 알려드립니다.</p><p>참석 여부는 6월 20일까지 알려 주세요.</p><p>장소는 호수 연수원입니다.</p>', 230);
+await page.evaluate(() => window.editor.setToolbarCollapsed(true));
+await editor.locator('p').first().click();
+await tool('더보기').click();
+await shot('23-more');
+await page.evaluate(() => window.editor.setToolbarCollapsed(false));
+
 // 표
 await start('<p></p>', 300);
 await tool('표 넣기').click();
@@ -141,6 +149,10 @@ await drag(5, 7);
 await number([[['.oe-content td', 5], 0.5, 0.5], [['.oe-content td', 7], 0.5, 0.5], ['.oe-table-tools [aria-label="셀 병합"]', 0.5, 1.15]]);
 await shot('06-table-merge');
 await clearNumbers();
+await cell(5).click();
+await tool('셀 분할').click();
+await shot('22-table-split');
+await page.keyboard.press('Escape');
 await cell(5).click();
 await tool('표 스타일').click();
 await shot('07-table-style');

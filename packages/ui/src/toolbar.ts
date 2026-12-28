@@ -1,4 +1,4 @@
-import { MIN_ROW_HEIGHT, TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CopiedFormat, type EditorCore, type TableStyle } from '@neo-editor/core';
+import { MAX_SPLIT, MIN_ROW_HEIGHT, TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CopiedFormat, type EditorCore, type TableStyle } from '@neo-editor/core';
 import { commentField, createThreads } from './comments';
 import { createBorderPen, type PenMode } from './border-pen';
 import { canReadLocalFonts, findFont, firstFamily, isLocalFontsAllowed, readLocalFonts, type Font } from './fonts';
@@ -324,23 +324,30 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
 
   let sourceButton: HTMLElement | undefined;
   const viewTools = new Set<HTMLElement>();
-  function fill(parent: HTMLElement, list: ToolbarItem[], added?: (item: ToolbarItem, el: HTMLElement) => void) {
+  /** added가 true를 돌려준 도구는 줄에 넣지 않는다. */
+  function fill(parent: HTMLElement, list: ToolbarItem[], added?: (item: ToolbarItem, el: HTMLElement) => boolean) {
     let current: HTMLElement[] = [];
     for (const item of [...list, '|' as const]) {
       if (item !== '|') {
         const tool = item.startsWith('custom:') ? actions.custom[item.slice(7)] : null;
         const el = tool ? customButton(tool) : builders[item as ItemName]();
-        added?.(item, el);
-        current.push(el);
+        if (!added?.(item, el)) current.push(el);
       } else if (current.length) {
         group(parent, ...current);
         current = [];
       }
     }
   }
+  // 전체 화면 버튼은 창 너비가 바뀌거나 툴바를 접어도 찾기 쉽게 오른쪽 위 구석에 둔다. 다른 도구가 없으면 줄에 넣는다.
+  const corner = document.createElement('div');
+  corner.className = 'oe-corner';
+  const pinFullscreen = items.some((item) => item !== '|' && item !== 'fullscreen');
   fill(main, items, (item, el) => {
     if (item === 'source') sourceButton = el;
     if (item === 'source' || item === 'fullscreen' || item === 'print') viewTools.add(el);
+    if (item !== 'fullscreen' || !pinFullscreen) return false;
+    corner.append(el);
+    return true;
   });
   const selectionTools = row();
   fill(selectionTools, selectionItems);
@@ -391,7 +398,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   group(
     tableRow,
     button(ICONS.merge, t.merge, () => chain().mergeCells().run(), { enabled: () => engine.can().mergeCells() }),
-    button(ICONS.split, t.split, () => chain().splitCell().run(), { enabled: () => engine.can().splitCell() }),
+    splitPicker(),
     button(ICONS.headerRow, t.headerRow, () => chain().toggleHeaderRow().run()),
     tableStylePicker(),
     colorPicker(ICONS.cellColor, t.cellColor, {
@@ -602,6 +609,43 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         list.append(el);
       });
       panel.append(list);
+    });
+  }
+
+  /** 셀을 몇 칸으로 나눌지 정한다. */
+  function splitPicker() {
+    return popup(ICONS.split, t.split, (panel, close) => {
+      panel.classList.add('oe-split');
+      const fields = document.createElement('div');
+      fields.className = 'oe-split-fields';
+      const field = (name: string) => {
+        const label = document.createElement('label');
+        const input = document.createElement('input');
+        Object.assign(input, { type: 'number', className: 'oe-number', min: '1', max: String(MAX_SPLIT) });
+        input.onkeydown = (event) => {
+          if (event.key !== 'Enter' || event.isComposing) return;
+          event.preventDefault(); // 편집기를 감싼 폼이 전송되지 않게 한다
+          apply();
+        };
+        label.append(name, input);
+        fields.append(label);
+        return input;
+      };
+      const columns = field(t.splitColumns);
+      const rows = field(t.splitRows);
+      const read = (input: HTMLInputElement) => Math.min(MAX_SPLIT, Math.max(1, Math.round(Number(input.value)) || 1));
+      const apply = () => {
+        close();
+        core.splitCells(read(rows), read(columns));
+      };
+      panel.append(fields, actionsRow(close, apply));
+      panel.addEventListener('oe-open', () => {
+        const size = core.getSplitSize();
+        columns.value = String(size?.columns ?? 2);
+        rows.value = String(size?.rows ?? 1);
+        columns.focus();
+        columns.select();
+      });
     });
   }
 
@@ -1205,8 +1249,63 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   const fold = collapsible ? button(ICONS.fold, t.toolbarFold, () => setCollapsed(!collapsed)) : null;
   if (fold) {
     fold.classList.add('oe-fold');
-    element.append(fold);
+    corner.append(fold);
   }
+  // 접기 버튼이 있으면 더보기 자리도 늘 비워 두어, 접고 펼 때 맨 윗줄이 달라지지 않게 한다.
+  element.style.setProperty('--oe-corner', String(corner.childElementCount));
+  element.style.setProperty('--oe-reserve', String(corner.childElementCount + (fold ? 1 : 0)));
+  if (corner.childElementCount) element.append(corner);
+
+  // 접었을 때 보이는 마지막 도구 뒤에 놓인다. 누르면 나머지 도구가 본문을 밀지 않고 그 위에 뜬다.
+  let expanded = false;
+  let foldedHeight = 0;
+  let barWidth = 0;
+  const more = button(ICONS.more, t.toolbarMore, () => setExpanded(!expanded));
+  more.classList.add('oe-more');
+  more.setAttribute('aria-expanded', 'false');
+  more.hidden = true;
+  (tableRow.parentElement ? tableRow : main).after(more);
+  function setExpanded(value: boolean) {
+    if (value === expanded) return;
+    closers.forEach((close) => close());
+    if (value) foldedHeight = element.offsetHeight;
+    expanded = value;
+    more.setAttribute('aria-expanded', String(value));
+    element.classList.toggle('oe-expanded', value);
+    element.classList.toggle('oe-collapsed', collapsed && !value);
+    tableRow.hidden = collapsed && !value;
+    foldLines();
+    keepStop();
+  }
+  const onOutside = (event: Event) => {
+    if (expanded && !element.contains(event.target as Node)) setExpanded(false);
+  };
+  // 본문을 누르거나 쓰기 시작하거나, 찾기 막대처럼 다른 곳으로 옮겨 가면 닫는다.
+  const onOutsideFocus = (event: FocusEvent) => {
+    if (!engine.view.dom.contains(event.target as Node)) onOutside(event);
+  };
+  const onMoreKey = (event: KeyboardEvent) => {
+    if (!expanded || event.defaultPrevented) return;
+    // 도구에서 연 창이 있으면 그 창부터 닫는다.
+    if (event.key === 'Escape' && element.querySelector('.oe-panel:not([hidden])')) return;
+    if (!element.contains(event.target as Node)) {
+      if (event.key === 'Escape') event.preventDefault(); // 전체 화면까지 끝내지 않는다
+      return setExpanded(false);
+    }
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    setExpanded(false);
+    more.focus();
+  };
+  document.addEventListener('mousedown', onOutside);
+  document.addEventListener('focusin', onOutsideFocus);
+  document.addEventListener('keydown', onMoreKey, true);
+  cleanups.push(() => {
+    document.removeEventListener('mousedown', onOutside);
+    document.removeEventListener('focusin', onOutsideFocus);
+    document.removeEventListener('keydown', onMoreKey, true);
+  });
 
   // 행을 숨기면 본문이 움직여 표 드래그를 방해하므로, 자리는 유지하고 비활성으로만 바꾼다.
   const refresh = () => {
@@ -1247,7 +1346,13 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   /** 접으면 맨 윗줄만 남긴다. 줄바꿈은 너비에 따라 달라지므로, 자리는 그대로 두고 둘째 줄부터 보이지 않게 한다. */
   function foldLines() {
     const groups = [...main.children] as HTMLElement[];
-    for (const el of groups) el.classList.toggle('oe-folded', collapsed && el.offsetTop > groups[0].offsetTop);
+    const isFolded = (el: HTMLElement) => el.offsetTop > groups[0].offsetTop;
+    for (const el of groups) el.classList.toggle('oe-folded', collapsed && !expanded && isFolded(el));
+    const last = groups.filter((el) => !isFolded(el)).at(-1);
+    more.hidden = !collapsed || !(tableRow.parentElement || groups.some(isFolded));
+    if (last && !expanded) more.style.left = `${last.offsetLeft + last.offsetWidth}px`;
+    // 커진 만큼 아래 여백을 줄여 본문이 움직이지 않게 한다.
+    element.style.marginBottom = expanded ? `${foldedHeight - element.offsetHeight}px` : '';
     // 줄 끝에 놓인 묶음은 구분선을 그리지 않는다.
     for (const el of element.querySelectorAll<HTMLElement>('.oe-row > .oe-group')) {
       const next = el.nextElementSibling as HTMLElement | null;
@@ -1255,13 +1360,17 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     }
   }
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    if (element.offsetWidth !== barWidth) setExpanded(false); // 접었을 때의 자리가 달라진다
+    barWidth = element.offsetWidth;
     foldLines();
     if (collapsed) keepStop();
   }) : null;
   observer?.observe(main);
+  observer?.observe(tableRow);
   cleanups.push(() => observer?.disconnect());
   function setCollapsed(value: boolean) {
     if (value === collapsed) return;
+    setExpanded(false);
     const focused = element.contains(document.activeElement) ? document.activeElement : null;
     collapsed = value;
     closers.forEach((close) => close());
@@ -1303,6 +1412,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     setView(view: 'edit' | 'source' | 'preview') {
       sourceButton?.setAttribute('aria-pressed', String(view === 'source'));
       if (view !== 'edit') pen.set(null);
+      setExpanded(false);
       for (const el of element.querySelectorAll<HTMLElement>('.oe-row > .oe-group > *')) el.inert = view !== 'edit' && !viewTools.has(el);
       keepStop();
     },

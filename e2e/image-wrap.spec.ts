@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openDemo } from './demo';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const wrap = (page: Page, side: string) => page.locator('.oe-selection-bar').getByRole('button', { name: `${side}에 두고 글 흘리기` });
@@ -14,7 +15,7 @@ const textLeft = (page: Page) => text(page).evaluate((el) => {
 });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await openDemo(page);
   await page.evaluate((src) => (window as any).editor.setHTML(`<img src="${src}" width="200" height="120"><p>${'이미지 옆으로 흐르는 글입니다. '.repeat(20)}</p>`), PNG);
   await image(page).click();
 });

@@ -87,15 +87,113 @@ test('접어도 맨 윗줄의 도구와 창을 쓸 수 있고, 화살표는 보�
   await page.keyboard.press('End');
   await expect(unfold(page)).toBeFocused();
   await page.keyboard.press('ArrowLeft');
+  await expect(bar(page).getByRole('button', { name: '전체 화면', exact: true })).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(bar(page).getByRole('button', { name: '더보기' })).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
   expect(await page.evaluate(() => document.activeElement!.checkVisibility({ visibilityProperty: true }))).toBe(true);
   expect(await page.evaluate(() => !!document.activeElement!.closest('.oe-row'))).toBe(true);
 });
 
-test('접기 버튼이 도구와 겹치지 않는다', async ({ page }) => {
+test('접으면 더보기가 마지막 도구 뒤에 나오고, 누르면 나머지 도구가 본문 위에 뜬다', async ({ page }) => {
+  await create(page, { height: 300, content: '<p>hello</p>' });
+  const more = bar(page).getByRole('button', { name: '더보기' });
+  await expect(more).toBeHidden();
+  await fold(page).click();
+  await expect(more).toBeVisible();
+  // 맨 윗줄에서 보이는 마지막 도구의 바로 오른쪽이다.
+  const gap = async () => {
+    const right = await bar(page).evaluate((el) => Math.max(...[...el.querySelectorAll('.oe-row:first-child > .oe-group:not(.oe-folded)')].map((g) => g.getBoundingClientRect().right)));
+    return (await more.boundingBox())!.x - right;
+  };
+  expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
+  expect((await more.locator('svg').boundingBox())!.width).toBe(20);
+  const top = () => page.locator('.oe-area').evaluate((el) => el.getBoundingClientRect().top);
+  const before = await top();
+  await page.locator('.oe-content p').dblclick();
+  await more.click();
+  await expect(symbol(page)).toBeVisible();
+  await expect(mergeCells(page)).toBeVisible();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  expect(await top()).toBe(before);
+  expect(await call(page, 'isToolbarCollapsed')).toBe(true);
+  await shot(page, 'more');
+  const { violations } = await new AxeBuilder({ page }).include('.oe-toolbar').analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  // 고른 글자가 그대로여서 이어서 쓸 수 있고, 안쪽 창은 Esc로 먼저 닫힌다.
+  await bar(page).getByRole('button', { name: '글머리 목록' }).click();
+  await expect(page.locator('.oe-content li')).toHaveText('hello');
+  await bar(page).getByRole('button', { name: '특수문자', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(bar(page).locator('.oe-panel:not([hidden])')).toHaveCount(0);
+  await expect(symbol(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(symbol(page)).toBeHidden();
+  await expect(page.locator('.oe-content')).toBeFocused(); // 커서는 본문에 그대로 있다
+  // 본문을 누르거나, 글을 쓰거나, 찾기를 열거나, 창 너비가 바뀌면 닫힌다.
+  const reopen = async () => {
+    await more.click();
+    await expect(symbol(page)).toBeVisible();
+  };
+  await reopen();
+  await page.mouse.click(400, 500);
+  await expect(symbol(page)).toBeHidden();
+  await page.locator('.oe-content p').click();
+  await reopen();
+  await page.keyboard.type('a');
+  await expect(symbol(page)).toBeHidden();
+  await expect(page.locator('.oe-content')).toContainText('a');
+  await reopen();
+  await bar(page).getByRole('button', { name: /찾기/ }).click();
+  await expect(symbol(page)).toBeHidden();
+  await expect(page.locator('.oe-find')).toBeVisible();
+  await reopen();
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect(symbol(page)).toBeHidden();
+  await expect.poll(gap).toBeLessThanOrEqual(1);
+  expect(await top()).toBeGreaterThanOrEqual(await bar(page).evaluate((el) => el.getBoundingClientRect().bottom));
+  // 펼치면 사라지고, 도구가 한 줄뿐이면 나오지 않는다.
+  await reopen();
+  await unfold(page).click();
+  await expect(more).toBeHidden();
+  await expect(symbol(page)).toBeVisible();
+  await create(page, { toolbar: ['bold', 'italic'], toolbarCollapsed: true });
+  await expect(more).toBeHidden();
+});
+
+test('전체 화면 버튼은 접기 버튼 바로 왼쪽에 있고, 접어도 HTML 화면에서도 쓸 수 있다', async ({ page }) => {
+  const full = bar(page).getByRole('button', { name: '전체 화면', exact: true });
+  const beside = async (other: ReturnType<typeof fold>) => {
+    const [a, b] = [(await full.boundingBox())!, (await other.boundingBox())!];
+    expect(a.y).toBe(b.y);
+    expect(b.x - a.x - a.width).toBe(2);
+  };
+  for (const width of [1280, 420]) {
+    await page.setViewportSize({ width, height: 900 });
+    await beside(fold(page));
+    await shot(page, `corner-${width}`);
+  }
+  await fold(page).click();
+  await beside(unfold(page));
+  await call(page, 'setView', 'source');
+  await full.click();
+  expect(await call(page, 'isFullscreen')).toBe(true);
+  await full.click();
+  expect(await call(page, 'isFullscreen')).toBe(false);
+  // 접기 버튼을 끄면 그 자리에 오고, 도구가 이것뿐이면 줄에 들어간다. 빼면 없다.
+  await create(page, { toolbarCollapsible: false });
+  expect(await bar(page).locator('.oe-corner > *').count()).toBe(1);
+  await create(page, { toolbar: ['fullscreen'], toolbarCollapsible: false });
+  await expect(bar(page).locator('.oe-row').getByRole('button', { name: '전체 화면' })).toBeVisible();
+  await create(page, { toolbar: ['bold'], toolbarCollapsible: false });
+  await expect(bar(page).locator('.oe-corner')).toHaveCount(0);
+});
+
+test('오른쪽 위 버튼이 도구와 겹치지 않는다', async ({ page }) => {
   for (const width of [1280, 800, 420]) {
     await page.setViewportSize({ width, height: 900 });
     const overlaps = await bar(page).evaluate((el) => {
-      const a = el.querySelector('.oe-fold')!.getBoundingClientRect();
+      const a = el.querySelector('.oe-corner')!.getBoundingClientRect();
       return [...el.querySelectorAll('.oe-row > .oe-group > *')].filter((tool) => {
         const b = tool.getBoundingClientRect();
         return b.left < a.right && a.left < b.right && b.top < a.bottom && a.top < b.bottom;

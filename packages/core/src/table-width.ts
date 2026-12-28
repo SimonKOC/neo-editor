@@ -28,14 +28,20 @@ export function columnWidths(table: Node): number[] {
 export const equalWidths = (available: number, cols: number) =>
   new Array<number>(cols).fill(Math.max(MIN, Math.floor((available - BORDER) / cols)));
 
-/** 너비가 없는 열에는 평균을 주고, 넘치면 비율대로 줄인다. */
+/** 너비가 없는 열에는 평균을 주고, 넘치면 비율대로 줄인다. 더 줄일 수 없는 열이 있으면 나머지 열이 그만큼 더 줄어든다. */
 export function fitWidths(widths: number[], available: number): number[] {
   const known = widths.filter(Boolean);
   if (!known.length) return widths;
   const average = known.reduce((a, b) => a + b, 0) / known.length;
   const all = widths.map((w) => w || average);
-  const scale = Math.min(1, (available - BORDER) / all.reduce((a, b) => a + b, 0));
-  return all.map((w) => Math.max(MIN, Math.floor(w * scale)));
+  const narrow = new Set<number>();
+  for (;;) {
+    const total = all.reduce((sum, w, i) => sum + (narrow.has(i) ? 0 : w), 0);
+    const scale = Math.min(1, (available - BORDER - narrow.size * MIN) / total);
+    const more = all.flatMap((w, i) => (!narrow.has(i) && w * scale < MIN ? [i] : []));
+    if (!more.length) return all.map((w, i) => (narrow.has(i) ? MIN : Math.floor(w * scale)));
+    more.forEach((i) => narrow.add(i));
+  }
 }
 
 export function setColumnWidths(tr: Transaction, table: { node: Node; pos: number }, widths: number[]): void {

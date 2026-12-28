@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { openDemo } from './demo';
 
 const bar = (page: Page) => page.getByRole('group', { name: '이미지 크기' });
 const size = (page: Page, name: string) => bar(page).getByRole('button', { name, exact: true });
@@ -27,7 +28,7 @@ const recreate = (page: Page, options: Record<string, unknown>) =>
   }, options);
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await openDemo(page);
   await page.locator('.oe-content').click();
 });
 

@@ -2,6 +2,9 @@ import { exportDocx, importDocx } from '@neo-editor/docx';
 import { NeoEditor, toEml } from '@neo-editor/ui';
 
 const LOST = { images: '그림', shapes: '도형', notes: '각주', equations: '수식' };
+/** 문서 앞에 W를 붙인 아이콘. 화살표는 열기는 위, 저장은 아래 */
+const wordIcon = (arrow: string) =>
+  `<svg viewBox="0 0 20 20"><path d="M6.5 4.5v-1a1 1 0 0 1 1-1h6l4 4v3M13.5 2.5v4h4"/><rect x="1.5" y="6.5" width="11" height="10" rx="1.5" fill="#2b5fb8" stroke="none"/><path stroke="#fff" stroke-width="1.3" d="m3.8 9 1.6 5L7 9.6 8.6 14l1.6-5"/><path class="oe-i-accent" stroke-width="1.2" d="${arrow}"/></svg>`;
 const editor = NeoEditor.create('#editor', {
   toolbar: [...NeoEditor.defaultToolbar, '|', 'custom:openDocx', 'custom:saveDocx'],
   characterCount: true,
@@ -13,7 +16,7 @@ const editor = NeoEditor.create('#editor', {
   customTools: {
     openDocx: {
       label: 'Word 열기',
-      icon: '<svg viewBox="0 0 20 20"><path d="M8.5 17.5h-4a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1h7l4 4v2M11.5 2.5v4h4M6.5 9.5h4M6.5 12.5h2"/><path class="oe-i-accent" stroke-width="1.2" d="M13.5 17.5v-7M10.5 13.5l3-3 3 3"/></svg>',
+      icon: wordIcon('M16 17.5v-6M13.9 13.6l2.1-2.1 2.1 2.1'),
       run: () => {
         const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.docx' });
         input.onchange = async () => {
@@ -32,7 +35,7 @@ const editor = NeoEditor.create('#editor', {
     },
     saveDocx: {
       label: 'Word 저장',
-      icon: '<svg viewBox="0 0 20 20"><path d="M8.5 17.5h-4a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1h7l4 4v2M11.5 2.5v4h4M6.5 9.5h4M6.5 12.5h2"/><path class="oe-i-accent" stroke-width="1.2" d="M13.5 10.5v7M10.5 14.5l3 3 3-3"/></svg>',
+      icon: wordIcon('M16 11.5v6M13.9 15.4l2.1 2.1 2.1-2.1'),
       run: async () => save(await exportDocx(editor.getHTML({ changes: 'accept' })), 'neo-editor.docx'),
     },
   },

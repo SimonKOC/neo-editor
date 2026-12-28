@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openDemo } from './demo';
 
 /** 표마다 스크롤이 없고 오른쪽 테두리까지 담는 영역 안에 있는지 */
 const overflow = (page: Page) =>
@@ -17,7 +18,7 @@ const insert = async (page: Page, rows: number, cols: number) => {
 
 /** 높이를 고정하면 본문 안에, 아니면 페이지에 스크롤이 생긴다. 스크롤바 자리만큼 본문 너비가 다르다. */
 const open = async (page: Page, height: number | null = null) => {
-  await page.goto('/');
+  await openDemo(page);
   await page.evaluate((value) => (window as any).editor.setHeight(value), height);
 };
 

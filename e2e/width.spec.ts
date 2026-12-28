@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { openDemo } from './demo';
 
 /** 너비가 800px인 자리에 편집기를 다시 만든다. */
 const create = (page: Page, options: Record<string, unknown>, data: Record<string, string> = {}) =>
@@ -32,7 +33,7 @@ async function drag(page: Page, dx: number, grip = handle(page)) {
   await page.mouse.up();
 }
 
-test.beforeEach(({ page }) => page.goto('/'));
+test.beforeEach(({ page }) => openDemo(page));
 
 test('데모에서 너비를 줄이고 늘린다', async ({ page }) => {
   expect(await width(page)).toBe(1000);

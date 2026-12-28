@@ -3,6 +3,7 @@ import { splitLinks } from './attachment';
 import { addComment, changeComment, commentsAt, listComments, type CommentThread } from './comments';
 import { applyFormat, copyFormat, type CopiedFormat } from './copy-format';
 import { Editor, type Extensions } from '@tiptap/core';
+import { closeHistory } from '@tiptap/pm/history';
 import { DOMParser as SchemaParser, DOMSerializer, Fragment, Slice, type Node } from '@tiptap/pm/model';
 import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { Transform } from '@tiptap/pm/transform';
@@ -14,6 +15,7 @@ import { searchStatus, type SearchStatus } from './search';
 import { changeMarks, isSuggestChangesEnabled, listChanges, packTableChanges, resolveChanges, resolveDoc, suggestChangesKey, type TrackedChange } from './track';
 import { imageRowAt, PADDING, placeBeside, type ImageAttrs } from './image-row';
 import { rowHeight } from './row-height';
+import { splitCells, splitSize } from './split-cells';
 import { BORDER, columnWidths, equalWidths, fitWidths, setColumnWidths, tableAt } from './table-width';
 import { readVideo, VIDEO_WIDTH } from './video';
 import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from './uploads';
@@ -23,6 +25,7 @@ export { sanitizeHTML } from './sanitize';
 export { TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CellEdge, type TableStyle } from './cells';
 export { readVideo, type VideoSource } from './video';
 export { MIN_ROW_HEIGHT } from './row-height';
+export { MAX_SPLIT } from './split-cells';
 export type { CommentItem, CommentThread } from './comments';
 export type { CopiedFormat } from './copy-format';
 export type { SearchStatus } from './search';
@@ -353,6 +356,26 @@ export class EditorCore {
         return true;
       })
       .run();
+  }
+
+  /** 셀을 나눌 때 처음 보여줄 칸 수. 병합된 셀이면 병합하기 전의 칸 수이고, 표 밖이면 null */
+  getSplitSize(): { rows: number; columns: number } | null {
+    return splitSize(this.engine.state);
+  }
+
+  /** 선택한 셀(없으면 커서가 있는 셀)을 rows행 columns열로 나눈다. 본문 안에 있던 표는 계속 본문 안에 있게 한다. */
+  splitCells(rows: number, columns: number): boolean {
+    const { state, view } = this.engine;
+    const tr = state.tr;
+    const table = tableAt(state.selection.$from);
+    if (!table || !this.engine.isEditable || !splitCells(state, tr, rows, columns)) return false;
+    const space = this.tableSpace(table.pos);
+    const total = (node: typeof table.node) => columnWidths(node).reduce((a, b) => a + b, 0);
+    const changed = { ...table, node: tr.doc.nodeAt(table.pos)! };
+    if (!this.isTracking() && total(table.node) <= space && total(changed.node) > space) setColumnWidths(tr, changed, fitWidths(columnWidths(changed.node), space));
+    if (tr.docChanged) view.dispatch(closeHistory(tr)); // 바로 앞의 편집과 따로 취소되게 한다
+    view.focus();
+    return true;
   }
 
   /** 선택한 곳의 서식을 읽는다. applyFormat()으로 다른 곳에 입힌다. */

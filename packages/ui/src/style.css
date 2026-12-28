@@ -59,8 +59,9 @@
 .oe-bar .oe-btn { display: inline-flex; align-items: center; justify-content: center; }
 .oe-bar .oe-btn:has(> .oe-icon) { width: 30px; min-width: 30px; height: 30px; padding: 0; transition: background-color 0.12s; }
 .oe-bar .oe-btn.oe-has-panel, .oe-bar .oe-btn.oe-icon-select { width: 38px; }
-.oe-toolbar:has(> .oe-fold) > .oe-row:first-child { padding-right: 42px; }
-.oe-bar .oe-btn.oe-fold { position: absolute; top: 5px; right: 6px; }
+/* 오른쪽 위 구석의 전체 화면과 접기 버튼. --oe-corner는 버튼 수, --oe-reserve는 더보기까지 비울 자리 수 */
+.oe-toolbar:has(> .oe-corner) > .oe-row:first-child { padding-right: calc(var(--oe-reserve) * 32px + 10px); }
+.oe-corner { position: absolute; top: 5px; right: 6px; display: flex; gap: 2px; }
 /* 접으면 맨 윗줄만 남는다. 둘째 줄부터는 자리만 차지하고 보이지 않는다 */
 .oe-collapsed > .oe-row:first-child { max-height: 40px; align-content: flex-start; }
 .oe-folded { visibility: hidden; }
@@ -94,6 +95,14 @@
 .oe-selection-bar > .oe-row > .oe-group > .oe-select.oe-font { width: 82px; }
 .oe-selection-bar > .oe-row > .oe-group > .oe-picker { display: flex; }
 .oe-selection-bar > .oe-row > .oe-group > .oe-picker > .oe-panel { top: 28px; }
+/* 접었을 때의 더보기 버튼과, 눌러서 본문 위에 띄운 도구 */
+.oe-bar .oe-btn.oe-more { position: absolute; top: 5px; }
+.oe-bar .oe-btn.oe-more[hidden] { display: none; }
+.oe-expanded { border-bottom-color: transparent; border-radius: 11px; box-shadow: var(--oe-float); }
+.oe-expanded ~ .oe-selection-bar { visibility: hidden; }
+/* 셀 분할 창 */
+.oe-split-fields { display: flex; gap: 12px; margin-bottom: 12px; }
+.oe-split-fields label { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
 /* 이미지 너비와 행 높이를 적는 칸 */
 .oe-number-field { display: flex; align-items: center; gap: 4px; padding: 0 5px; font-size: 12px; white-space: nowrap; }
 .oe-root .oe-number { box-sizing: border-box; width: 60px; height: 24px; margin: 0; padding: 0 2px 0 6px; border: 1px solid var(--oe-field); border-radius: 6px; background: var(--oe-surface); color: inherit; font: inherit; }
@@ -369,8 +378,15 @@
 .oe-compact > .oe-collapsed > .oe-row, .oe-compact > .oe-selection-bar > .oe-row { flex-wrap: nowrap; max-height: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .oe-compact .oe-row::-webkit-scrollbar { display: none; }
 .oe-compact > :is(.oe-collapsed, .oe-selection-bar) > .oe-row > .oe-group { flex: none; max-width: none; flex-wrap: nowrap; }
-.oe-compact > .oe-collapsed:has(> .oe-fold) > .oe-row:first-child { margin-right: 44px; padding-right: 0; }
-.oe-compact .oe-bar .oe-btn.oe-fold { width: 36px; height: 36px; }
+/* 오른쪽 위 버튼 자리는 첫 줄에서만 비운다 */
+.oe-compact > .oe-toolbar:not(.oe-collapsed):has(> .oe-corner) > .oe-row:first-child { display: block; padding-right: 5px; }
+.oe-compact > .oe-toolbar:not(.oe-collapsed):has(> .oe-corner) > .oe-row:first-child::before { content: ''; float: right; width: calc(var(--oe-corner) * 38px); height: 36px; }
+.oe-compact > .oe-toolbar:not(.oe-collapsed) > .oe-row:first-child > .oe-group > * { margin: 0 2px 2px 0; vertical-align: top; }
+.oe-compact > .oe-toolbar:not(.oe-collapsed) > .oe-row:first-child > .oe-group > div { display: inline-flex; }
+.oe-compact > .oe-collapsed:has(> .oe-corner) > .oe-row:first-child { margin-right: calc(var(--oe-reserve) * 38px + 6px); padding-right: 0; }
+.oe-compact .oe-bar .oe-btn.oe-more { left: auto !important; right: calc(var(--oe-corner) * 38px + 6px); width: 36px; height: 36px; }
+.oe-compact > .oe-expanded:has(> .oe-corner) > .oe-row:first-child::before { width: calc(var(--oe-reserve) * 38px) !important; }
+.oe-compact .oe-corner > .oe-btn { width: 36px; height: 36px; }
 .oe-compact .oe-toolbar .oe-folded { visibility: visible; }
 .oe-compact .oe-table-tools.oe-inactive, .oe-compact .oe-resize-x { display: none; }
 .oe-compact .oe-table-tools[hidden]:not(.oe-inactive) { display: flex; }

@@ -1,6 +1,6 @@
 const ko = {
   resize: '높이 조절 (두 번 누르면 원래대로)', resizeLeft: '왼쪽으로 너비 조절 (두 번 누르면 원래대로)', resizeWidth: '너비 조절 (두 번 누르면 원래대로)',
-  toolbarFold: '도구 접기', toolbarUnfold: '도구 펼치기',
+  toolbarFold: '도구 접기', toolbarUnfold: '도구 펼치기', toolbarMore: '더보기',
   selectionToolbar: '선택한 글자 서식',
   toolbar: '편집 도구', editorArea: '본문 편집', htmlSource: 'HTML 소스', close: '닫기',
   undo: '실행 취소 (Ctrl+Z)', redo: '다시 실행 (Ctrl+Y)',
@@ -21,7 +21,7 @@ const ko = {
   source: 'HTML 소스 보기', tabs: '보기 전환', tabEdit: '편집', tabPreview: '미리보기',
   rowBefore: '위에 행', rowAfter: '아래에 행', rowDelete: '행 삭제',
   colBefore: '왼쪽에 열', colAfter: '오른쪽에 열', colDelete: '열 삭제',
-  merge: '셀 병합', split: '셀 분할', headerRow: '제목 행', tableStyle: '표 스타일', tableStyleNames: '기본,검은 선,굵은 바깥선,가로선,파랑 가로선,파랑,초록,주황,보라,회색,진한 파랑,진한 초록,진한 주황,진한 보라,검정,파랑 줄무늬,초록 줄무늬,주황 줄무늬,보라 줄무늬,줄무늬,첫 열,파랑 첫 열,합계 행,파랑 합계 행,첫 열과 합계',
+  merge: '셀 병합', split: '셀 분할', splitColumns: '열 수', splitRows: '행 수', headerRow: '제목 행', tableStyle: '표 스타일', tableStyleNames: '기본,검은 선,굵은 바깥선,가로선,파랑 가로선,파랑,초록,주황,보라,회색,진한 파랑,진한 초록,진한 주황,진한 보라,검정,파랑 줄무늬,초록 줄무늬,주황 줄무늬,보라 줄무늬,줄무늬,첫 열,파랑 첫 열,합계 행,파랑 합계 행,첫 열과 합계',
   draftFound: '{0}에 임시 저장한 글이 있습니다.', draftRestore: '복구', draftDiscard: '삭제', draftSaved: '임시 저장됨 {0}', draftFailed: '임시 저장하지 못했습니다',
   rowHeight: '행 높이 (px)', rowHeightLabel: '행 높이', auto: '자동',
   cellColor: '셀 배경', recommended: '추천 색', recommendedNames: '하늘,청록,민트,연두,노랑,살구,분홍,장미,보라,회색', textColorNames: '검정,회색,빨강,주황,갈색,초록,청록,파랑,남색,보라', highlightNames: '노랑,주황,분홍,장미,보라,하늘,청록,민트,연두,회색', defaultColor: '기본 색', allColors: '전체 색', noColor: '색 없음', moreColors: '다른 색', colorCode: '색상 코드', colorApply: '적용', cancel: '취소', tableDelete: '표 삭제',
@@ -49,7 +49,7 @@ export type Messages = typeof ko;
 
 const en: Messages = {
   resize: 'Resize height (double-click to reset)', resizeLeft: 'Resize width from the left (double-click to reset)', resizeWidth: 'Resize width (double-click to reset)',
-  toolbarFold: 'Hide tools', toolbarUnfold: 'Show tools',
+  toolbarFold: 'Hide tools', toolbarUnfold: 'Show tools', toolbarMore: 'More tools',
   selectionToolbar: 'Format selected text',
   toolbar: 'Editing tools', editorArea: 'Document body', htmlSource: 'HTML code', close: 'Close',
   undo: 'Undo (Ctrl+Z)', redo: 'Redo (Ctrl+Y)',
@@ -70,7 +70,7 @@ const en: Messages = {
   source: 'View HTML source', tabs: 'Views', tabEdit: 'Edit', tabPreview: 'Preview',
   rowBefore: 'Row above', rowAfter: 'Row below', rowDelete: 'Delete row',
   colBefore: 'Column left', colAfter: 'Column right', colDelete: 'Delete column',
-  merge: 'Merge cells', split: 'Split cell', headerRow: 'Header row', tableStyle: 'Table style', tableStyleNames: 'Plain,Black grid,Thick outline,Lines,Blue lines,Blue,Green,Orange,Purple,Gray,Dark blue,Dark green,Dark orange,Dark purple,Black,Blue bands,Green bands,Orange bands,Purple bands,Striped,First column,Blue column,Total row,Blue total,Column + total',
+  merge: 'Merge cells', split: 'Split cell', splitColumns: 'Columns', splitRows: 'Rows', headerRow: 'Header row', tableStyle: 'Table style', tableStyleNames: 'Plain,Black grid,Thick outline,Lines,Blue lines,Blue,Green,Orange,Purple,Gray,Dark blue,Dark green,Dark orange,Dark purple,Black,Blue bands,Green bands,Orange bands,Purple bands,Striped,First column,Blue column,Total row,Blue total,Column + total',
   draftFound: 'There is a draft saved on {0}.', draftRestore: 'Restore', draftDiscard: 'Delete', draftSaved: 'Draft saved {0}', draftFailed: 'The draft could not be saved',
   rowHeight: 'Row height (px)', rowHeightLabel: 'Row height', auto: 'Auto',
   cellColor: 'Cell color', recommended: 'Recommended', recommendedNames: 'Sky,Teal,Mint,Lime,Yellow,Apricot,Pink,Rose,Purple,Gray', textColorNames: 'Black,Gray,Red,Orange,Brown,Green,Teal,Blue,Navy,Purple', highlightNames: 'Yellow,Orange,Pink,Rose,Purple,Sky,Teal,Mint,Lime,Gray', defaultColor: 'Default color', allColors: 'All colors', noColor: 'No color', moreColors: 'More colors', colorCode: 'Color code', colorApply: 'Apply', cancel: 'Cancel', tableDelete: 'Delete table',

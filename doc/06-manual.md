@@ -16,9 +16,13 @@
 - **본문:** 글을 쓰는 흰색 영역입니다. 회색인 위쪽 툴바와 아래쪽 막대에는 글을 쓸 수 없습니다.
 - **아래쪽 막대:** `편집`, `HTML`, `미리보기` 탭이 있습니다. 설정에 따라 글자 수와 임시 저장 시각도 나옵니다.
 
+### 전체 화면
+
+툴바 맨 오른쪽 위, 접기 버튼 옆의 `전체 화면`을 누르면 에디터가 창 전체로 커집니다. 다시 누르거나 `Esc`를 누르면 돌아옵니다. 툴바를 접거나 창 너비가 바뀌어도 같은 자리에 있습니다.
+
 ### 툴바 접기
 
-툴바 오른쪽 위의 `∧`를 누르면 맨 윗줄만 남고, 둘째 줄부터와 표 도구는 접힙니다. 같은 자리의 `∨`를 누르면 다시 펼쳐집니다. 창 너비에 따라 맨 윗줄에 들어가는 도구가 달라집니다. 접은 동안에도 단축키는 그대로 쓸 수 있습니다.
+툴바 오른쪽 위의 `∧`를 누르면 맨 윗줄만 남고, 둘째 줄부터와 표 도구는 접힙니다. 같은 자리의 `∨`를 누르면 다시 펼쳐집니다. 접은 줄의 마지막 도구 뒤에 있는 `더보기`(⋯)를 누르면 나머지 도구가 본문을 밀지 않고 그 위에 뜹니다. 본문을 누르거나 글을 쓰거나 `Esc`를 누르면 닫힙니다. 창 너비에 따라 맨 윗줄에 들어가는 도구가 달라집니다. 접은 동안에도 단축키는 그대로 쓸 수 있습니다.
 
 ### 크기 조절
 
@@ -39,7 +43,8 @@
 ### 표
 
 - **넣기:** `표 넣기`를 누르고 크기를 고릅니다.
-- **병합:** 셀을 드래그해 선택하고 `셀 병합`을 누릅니다. 나눌 때는 `셀 분할`입니다.
+- **병합:** 셀을 드래그해 선택하고 `셀 병합`을 누릅니다.
+- **분할:** 셀에 커서를 두고 `셀 분할`을 누른 뒤 열 수와 행 수를 적고 `적용`이나 `Enter`를 누릅니다. 20칸까지 나눌 수 있고, 내용은 첫 칸에 남습니다. 여러 셀을 선택하면 셀마다 나눕니다. 병합된 셀에는 병합하기 전의 칸 수가 들어 있어 그대로 적용하면 되돌아갑니다. 나눈 셀의 위아래나 양옆 셀은 크기가 바뀌지 않으며, HTML에서는 `colspan`이나 `rowspan`이 늘어납니다.
 - **열 너비:** 열 경계를 끕니다.
 - **행 높이:** 행 아래의 선을 끌거나, 표 도구의 `행 높이`에 px를 적고 `Enter`를 누릅니다. 셀을 드래그해 여러 행을 선택하고 적으면 모두 바뀝니다. 선을 두 번 누르거나 칸을 비우면 내용에 맞춰집니다. 내용이 더 크면 적은 값보다 높아집니다.
 - **제목 행:** 표 안에 커서를 두고 `제목 행`을 누르면 첫 줄이 항목 이름을 적는 줄이 되고 글자가 굵어집니다. 다시 누르면 보통 행으로 돌아갑니다. Word로 저장하면 표가 여러 쪽으로 넘어갈 때 쪽마다 첫 줄이 반복됩니다. 배경색은 `표 스타일`이나 `셀 배경`으로 따로 넣습니다.
@@ -394,7 +399,7 @@ function Page() {
 | `collaboration` | 없음 | 공동 편집 연결. 아래 [공동 편집](#공동-편집) 참고 |
 | `nonce` | 없음 | CSP를 쓰는 페이지의 스타일 nonce |
 
-도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `video` `file` `table` `symbol` `find` `track` `comment` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
+도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `letterSpacing` `bulletList` `orderedList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `video` `file` `table` `symbol` `find` `track` `comment` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. `fullscreen`은 배열의 순서와 상관없이 툴바 오른쪽 위에 놓입니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
 
 크기와 툴바 접기는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`, `data-width`, `data-min-width`, `data-max-width`, `data-toolbar-collapsible`, `data-toolbar-collapsed`, `data-theme`을 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
 
@@ -432,6 +437,7 @@ function Page() {
 | `clearDraft(savedHTML)` | 서버에 저장한 뒤 임시 저장한 글 지우기 |
 | `core.getChanges()`, `core.acceptChange(id)`, `core.rejectChange(id)`, `core.setTracking(true)` | 변경 추적. `id`를 생략하면 모든 변경에 적용 |
 | `core.getComments()`, `core.addComment(text)`, `core.replyComment(id, text)`, `core.resolveComment(id)`, `core.deleteComment(id)` | 댓글. `addComment`는 선택한 글자에 달고 `id`를 돌려줌 |
+| `core.splitCells(rows, columns)` | 선택한 셀이나 커서가 있는 셀을 나눔. 표 밖이면 `false` |
 | `exportEmail()` | `Promise<{ html, text, attachments, warnings }>` |
 | `NeoEditor.toEml(mail, { subject })` | `exportEmail()` 결과를 `.eml` 문자열로 변환 |
 | `destroy()` | 편집기를 없애고 `textarea`를 원래대로 되돌림 |

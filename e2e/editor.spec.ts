@@ -70,6 +70,8 @@ test('셀을 드래그해 병합하고 다시 분할한다', async ({ page }) =>
   await expect(page.locator('.oe-content td')).toHaveCount(6);
   expect(await getHTML(page)).toContain('colspan="2" rowspan="2"');
   await page.getByRole('button', { name: '셀 분할' }).click();
+  // 병합하기 전의 칸 수가 들어 있다.
+  await page.locator('.oe-split').getByRole('button', { name: '적용' }).click();
   await expect(page.locator('.oe-content td')).toHaveCount(9);
 });
 

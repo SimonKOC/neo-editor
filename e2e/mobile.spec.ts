@@ -34,9 +34,14 @@ test('도구가 모두 보이고, 접으면 한 줄을 옆으로 밀며, 창은 
   await bar(page).getByRole('button', { name: '도구 접기' }).tap();
   await shot(page, 'mobile-folded');
   expect((await bar(page).boundingBox())!.height).toBeLessThanOrEqual(50);
+  await bar(page).getByRole('button', { name: '더보기' }).tap();
+  await expect(bar(page).getByRole('button', { name: '특수문자', exact: true })).toBeInViewport();
+  await shot(page, 'mobile-more');
+  await bar(page).getByRole('button', { name: '더보기' }).tap();
+  expect((await bar(page).boundingBox())!.height).toBeLessThanOrEqual(50);
   const row = bar(page).locator('.oe-row').first();
   const box = (await row.boundingBox())!;
-  await swipe(page, { x: 300, y: box.y + 20 }, { x: 60, y: box.y + 20 });
+  await swipe(page, { x: 200, y: box.y + 20 }, { x: 10, y: box.y + 20 });
   await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
   await panels(page);
   const { violations } = await new AxeBuilder({ page }).include('.oe-root').exclude('.oe-content').analyze();
