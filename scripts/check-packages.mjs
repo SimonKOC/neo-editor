@@ -1,6 +1,6 @@
 /** 배포할 때와 똑같이 묶은 파일을 임시 프로젝트에 설치해, 타입 검사, 번들, 서버에서의 import를 확인한다. */
 import { execFileSync, execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,6 +51,9 @@ export const mail = createMailServer({ transport: 'smtp://localhost', from: 'a@e
   // Next.js, Nuxt처럼 서버에서 먼저 읽어도 오류가 나지 않아야 한다.
   execFileSync(process.execPath, ['--input-type=module', '-e', names.map((n) => `await import('@neo-editor/${n}');`).join('')], { cwd: dir, stdio: 'pipe' });
   console.log('서버에서 import 통과');
+  sh('npx neo-editor-ocr public/ocr');
+  if (!existsSync(join(dir, 'public/ocr/worker.min.js'))) throw new Error('OCR 파일을 복사하지 못했습니다');
+  console.log('OCR 파일 복사 통과');
 } catch (error) {
   console.error(error.stdout || '', error.stderr || error.message);
   process.exitCode = 1;

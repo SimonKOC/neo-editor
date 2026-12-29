@@ -88,13 +88,61 @@ test('취소하거나 열 수 없는 파일을 고르면 다시 고를 수 있�
   await expect(page.locator('.oe-ocr [role="alert"]')).toHaveText('글자를 읽지 못했습니다. 열 수 없는 파일입니다.');
   await choose(page, pdf('깨진.pdf', Buffer.from('not a pdf')));
   await expect(page.locator('.oe-ocr [role="alert"]')).toHaveText('글자를 읽지 못했습니다. 열 수 없는 파일입니다.');
+  await page.getByRole('button', { name: '파일 선택' }).focus();
   await choose(page, png('그림.png', image));
-  await page.locator('.oe-ocr').getByRole('button', { name: '취소' }).click();
+  await expect(page.locator('.oe-ocr').getByRole('button', { name: '취소' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.locator('.oe-ocr progress')).toBeHidden();
   await expect(page.locator('.oe-ocr [role="alert"]')).toBeHidden();
   await expect(page.getByRole('button', { name: '파일 선택' })).toBeEnabled();
-  // 엔진 파일이 없으면 이유를 알린다
+  await expect(page.getByRole('button', { name: '파일 선택' })).toBeFocused(); // 키보드로 이어서 쓸 수 있다
+  // 언어 데이터가 없으면 멈추지 않고 이유를 알린다
+  await page.route('**/ocr/kor.traineddata.gz', (route) => route.fulfill({ status: 404 }));
+  await choose(page, png('그림.png', image));
+  await expect(page.locator('.oe-ocr [role="alert"]')).toContainText('필요한 파일을 불러오지 못했습니다');
+  // 엔진 파일이 없을 때도 같다
   await page.route('**/ocr/worker.min.js', (route) => route.fulfill({ status: 404 }));
   await choose(page, png('그림.png', image));
   await expect(page.locator('.oe-ocr [role="alert"]')).toContainText('필요한 파일을 불러오지 못했습니다');
+});
+
+test('세로로 긴 화면 캡처도 읽는다', async ({ page }) => {
+  test.setTimeout(60_000);
+  await openDemo(page);
+  const other = await page.context().newPage();
+  await other.setViewportSize({ width: 420, height: 800 });
+  await other.setContent(`<body style="margin:16px;background:#fff;font:16px/1.6 'Malgun Gothic'">${Array.from({ length: 120 }, (_, i) => `<p>${i + 1}번 주문의 배송이 시작되었습니다.</p>`).join('')}`);
+  const image = await other.screenshot({ fullPage: true });
+  await other.close();
+  await open(page);
+  await choose(page, png('캡처.png', image));
+  await expect(text(page)).toHaveValue(/./, { timeout: 50_000 });
+  const lines = (await text(page).inputValue()).match(/배송이 시작되었습니다/g) ?? [];
+  expect(lines.length).toBeGreaterThan(110);
+});
+
+test('HEAD 요청을 받지 않는 서버에서도 되고, 여러 파일 중 하나가 깨져도 나머지를 읽는다', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.route('**/ocr/**', (route) => (route.request().method() === 'HEAD' ? route.fulfill({ status: 405 }) : route.continue()));
+  await openDemo(page);
+  const image = await picture(page, '마지막 파일입니다');
+  await open(page);
+  await choose(page, png('깨진.png', Buffer.from('x')), png('마지막.png', image));
+  await expect(text(page)).toHaveValue(/마지막 파일입니다/, { timeout: 45_000 });
+  await expect(page.locator('.oe-ocr [role="alert"]')).toContainText('깨진.png');
+});
+
+test('글자가 조금 찍힌 스캔 PDF도 본문을 읽고, 취소하면 PDF 일꾼을 없앤다', async ({ page }) => {
+  test.setTimeout(60_000);
+  await openDemo(page);
+  const image = await picture(page, '스캔한 계약서의 본문입니다.<br>계약 기간은 2027년 말까지입니다.<br>금액은 매월 말일에 지급합니다.<br>기타 사항은 협의하여 정합니다.');
+  const file = pdf('스캔.pdf', await print(page, `<p style="font-size:12px">문서번호 2026-1234 출력자 홍길동 출력일시 2026-12-29</p><img style="width:100%" src="data:image/png;base64,${image.toString('base64')}">`));
+  await open(page);
+  await choose(page, file);
+  await expect.poll(() => page.workers().length).toBe(2); // PDF와 OCR
+  await page.locator('.oe-ocr').getByRole('button', { name: '취소' }).click();
+  await expect.poll(() => page.workers().length).toBe(0);
+  await choose(page, file);
+  await expect(text(page)).toHaveValue(/계약 기간은 2027년/, { timeout: 45_000 });
+  await expect.poll(() => page.workers().length).toBe(0);
 });

@@ -1,7 +1,7 @@
 import { eraseLines } from './lines';
 import { readPdf } from './pdf';
 import type { PSM } from 'tesseract.js';
-import { cleanText, OcrError } from './text';
+import { checkFile, checkScript, cleanText, OcrError } from './text';
 
 export { OcrError } from './text';
 
@@ -52,10 +52,12 @@ const PSM_BLOCK = '6' as PSM;
 function createEngine(base: string, languages: string[]) {
   let report: (ratio: number) => void = () => {};
   let isClosed = false;
+  let end: (error: Error) => void = () => {};
+  /** 일꾼을 없애면 읽던 일이 끝나지 않고 남으므로, 닫을 때 함께 끝낸다. */
+  const ended = new Promise<never>((_resolve, reject) => (end = reject));
+  ended.catch(() => {});
   const start = async () => {
-    // 파일이 없으면 일꾼이 아무 말 없이 멈추므로 먼저 확인한다.
-    const response = await fetch(`${base}worker.min.js`, { method: 'HEAD' }).catch(() => null);
-    if (!response?.ok || !/javascript/.test(response.headers.get('content-type') ?? '')) throw new OcrError('ocr-no-files');
+    await Promise.all([checkScript(`${base}worker.min.js`), ...languages.map((language) => checkFile(`${base}${language}.traineddata.gz`))]);
     const { createWorker, OEM } = await import('tesseract.js');
     const worker = await createWorker(languages, OEM.LSTM_ONLY, {
       workerPath: `${base}worker.min.js`,
@@ -63,7 +65,7 @@ function createEngine(base: string, languages: string[]) {
       langPath: base,
       workerBlobURL: false,
       logger: ({ status, progress }) => status === 'recognizing text' && report(progress),
-      errorHandler: () => {}, // 실패는 약속(promise)으로도 전해진다
+      errorHandler: () => end(new OcrError('ocr-no-files')), // 언어 데이터를 읽지 못하면 약속(promise)은 끝나지 않고 여기로만 온다
     }).catch(() => {
       throw new OcrError('ocr-no-files');
     });
@@ -72,7 +74,7 @@ function createEngine(base: string, languages: string[]) {
   };
   let worker: ReturnType<typeof start> | undefined;
   const read: Read = async (image, onProgress) => {
-    const { recognize, setParameters } = await (worker ??= start());
+    const { recognize, setParameters } = await Promise.race([(worker ??= start()), ended]);
     const canvas = prepare(image);
     // 배치를 자동으로 나누면 단이 나뉜 글을 순서대로 읽지만 글을 통째로 놓칠 때가 있고, 한 덩어리로 보면 그 반대다.
     // 둘 다 읽어, 한 덩어리로 봤을 때 뚜렷하게 더 잘 읽었으면 그것을 쓴다. 확실하지 않은 글자는 잡음으로 보고 점수를 깎는다.
@@ -80,7 +82,7 @@ function createEngine(base: string, languages: string[]) {
     for (const [i, mode] of [PSM_AUTO, PSM_BLOCK].entries()) {
       report = (ratio) => onProgress((i + ratio) / 2);
       await setParameters({ tessedit_pageseg_mode: mode });
-      const { text, blocks } = (await recognize(canvas, {}, { text: true, blocks: true })).data;
+      const { text, blocks } = (await Promise.race([recognize(canvas, {}, { text: true, blocks: true }), ended])).data;
       const words = (blocks ?? []).flatMap((block) => block.paragraphs.flatMap((paragraph) => paragraph.lines.flatMap((line) => line.words)));
       attempts.push({ text, score: words.reduce((sum, word) => sum + (word.text.length * (word.confidence - 60)) / 40, 0) });
     }
@@ -89,6 +91,7 @@ function createEngine(base: string, languages: string[]) {
   };
   const close = () => {
     isClosed = true;
+    end(new DOMException('closed', 'AbortError'));
     worker?.then((made) => made.terminate(), () => {});
   };
   return { read, close };
@@ -97,7 +100,8 @@ function createEngine(base: string, languages: string[]) {
 /** 글자가 작으면 잘 읽지 못하므로 키우고, 너무 크면 느리므로 줄인다. 투명한 바탕은 흰색으로 채우고 표의 선은 지운다. */
 function prepare(image: ImageBitmap | HTMLCanvasElement): HTMLCanvasElement {
   const long = Math.max(image.width, image.height);
-  const scale = long < 2000 ? Math.min(3, 2000 / long) : Math.min(1, 4000 / long);
+  // 세로로 긴 화면 캡처는 긴 변에 맞춰 줄이면 글자를 읽을 수 없으므로 넓이로 정한다.
+  const scale = long < 2000 ? Math.min(3, 2000 / long) : Math.min(1, Math.sqrt(16_000_000 / (image.width * image.height)), 16_000 / long);
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(image.width * scale));
   canvas.height = Math.max(1, Math.round(image.height * scale));

@@ -136,3 +136,16 @@ test('댓글을 달고 읽는다', async ({ page }) => {
   await expect(page.locator('.oe-comment-card')).toContainText('확인해 주세요');
   await shot(page, 'mobile-comment');
 });
+
+test('손가락이 선에서 조금 벗어나도 새로 나누지 않고 그 선을 긋는다', async ({ page }) => {
+  await setHTML(page, '<table><tbody><tr><td colwidth="140"><p>1</p></td><td colwidth="140"><p>2</p></td></tr></tbody></table><p></p>');
+  await editor(page).locator('td').first().tap();
+  await bar(page).getByRole('button', { name: '테두리', exact: true }).tap();
+  await page.getByRole('button', { name: '선 그리기' }).tap();
+  const cell = (await editor(page).locator('td').first().boundingBox())!;
+  const x = cell.x + cell.width - 13;
+  const before = await getHTML(page);
+  await swipe(page, { x, y: cell.y + 9 }, { x, y: cell.y + cell.height - 9 });
+  await expect.poll(() => getHTML(page)).not.toBe(before);
+  await expect(editor(page).locator('td')).toHaveText(['1', '2']);
+});

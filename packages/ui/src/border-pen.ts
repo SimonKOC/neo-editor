@@ -55,8 +55,17 @@ export function createBorderPen(core: EditorCore, line: BorderLine, onChange: ()
   let last = { x: 0, y: 0 };
   let row: boolean | undefined;
   let handled = false;
-  /** 셀 안에 새로 긋는 선. moved는 누르기만 한 것이 아니라 끌었는지 */
-  let fresh: { cell: HTMLElement; from: { x: number; y: number }; moved: boolean; plan: TableLine | null } | null = null;
+  /** 셀 안에 새로 긋는 선. from과 to는 끄는 동안 화면이 밀려도 어긋나지 않게 셀의 왼쪽 위에서 잰다. moved는 누르기만 한 것이 아니라 끌었는지 */
+  let fresh: { cell: HTMLElement; from: { x: number; y: number }; to: { x: number; y: number }; moved: boolean; plan: TableLine | null } | null = null;
+  const inside = (cell: HTMLElement, { x, y }: { x: number; y: number }) => {
+    const box = cell.getBoundingClientRect();
+    return { x: x - box.left, y: y - box.top };
+  };
+  const onScreen = (cell: HTMLElement, { x, y }: { x: number; y: number }) => {
+    const box = cell.getBoundingClientRect();
+    return { x: x + box.left, y: y + box.top };
+  };
+  const planFresh = ({ cell, from, to }: NonNullable<typeof fresh>) => core.planTableLine(view.posAtDOM(cell, 0) - 1, onScreen(cell, from), onScreen(cell, to));
 
   const root = () => dom.closest<HTMLElement>('.oe-root');
   const isOn = () => mode !== null && core.engine.isEditable;
@@ -113,7 +122,7 @@ export function createBorderPen(core: EditorCore, line: BorderLine, onChange: ()
     handled = true;
     stroke = [];
     last = { x: event.clientX, y: event.clientY };
-    fresh = mode === 'draw' ? { cell, from: last, moved: false, plan: null } : null;
+    fresh = mode === 'draw' ? { cell, from: inside(cell, last), to: inside(cell, last), moved: false, plan: null } : null;
     add(edge);
     show(stroke);
   };
@@ -127,7 +136,9 @@ export function createBorderPen(core: EditorCore, line: BorderLine, onChange: ()
     if (!stroke) return;
     event.preventDefault();
     if (fresh) {
-      const { cell, from } = fresh;
+      const { cell } = fresh;
+      if (!dom.contains(cell)) return; // 함께 편집하는 사람이 지웠다
+      const from = onScreen(cell, fresh.from);
       const [dx, dy] = [Math.abs(event.clientX - from.x), Math.abs(event.clientY - from.y)];
       if (!fresh.moved) {
         if (Math.max(dx, dy) < 6) return;
@@ -140,9 +151,8 @@ export function createBorderPen(core: EditorCore, line: BorderLine, onChange: ()
         } else fresh.moved = true;
       }
       if (fresh) {
-        if (!dom.contains(cell)) return; // 함께 편집하는 사람이 지웠다
-        last = { x: event.clientX, y: event.clientY };
-        fresh.plan = core.planTableLine(view.posAtDOM(cell, 0) - 1, from, last);
+        fresh.to = inside(cell, { x: event.clientX, y: event.clientY });
+        fresh.plan = planFresh(fresh);
         return showPlan(fresh.plan);
       }
     }
@@ -163,11 +173,12 @@ export function createBorderPen(core: EditorCore, line: BorderLine, onChange: ()
       if (!isOn() || !dom.contains(drawn.cell)) return;
       if (!drawn.moved) {
         // 셀 안을 누르기만 하면 평소처럼 커서를 옮긴다.
-        const at = view.posAtCoords({ left: drawn.from.x, top: drawn.from.y });
+        const { x, y } = onScreen(drawn.cell, drawn.from);
+        const at = view.posAtCoords({ left: x, top: y });
         if (at) core.engine.chain().focus().setTextSelection(at.pos).run();
       } else if (drawn.plan) {
         // 끄는 동안 문서가 바뀌었을 수 있으므로 자리를 다시 찾는다.
-        const plan = core.planTableLine(view.posAtDOM(drawn.cell, 0) - 1, drawn.from, last);
+        const plan = planFresh(drawn);
         if (plan) core.drawTableLine(plan, line);
       }
       return;

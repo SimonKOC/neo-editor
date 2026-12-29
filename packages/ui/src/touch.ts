@@ -3,9 +3,11 @@ export const isTouch = () => typeof matchMedia === 'function' && matchMedia('(po
 
 /** 손가락은 마우스만큼 정확하지 않으므로 누른 곳의 양옆도 찾아본다. */
 const PROBES = [0, -6, 6, -11, 11];
+/** 선 그리기는 가로선도 찾는다. 낮은 행의 가운데가 선으로 잡히지 않게 위아래는 조금만 본다. */
+const PEN_PROBES = [...PROBES.map((dx) => [dx, 0]), [0, -6], [0, 6]];
 
-const fire = (type: string, target: EventTarget, x: number, y: number) =>
-  target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, buttons: type === 'mouseup' ? 0 : 1 }));
+const fire = (type: string, target: EventTarget, x: number, y: number, buttons = type === 'mouseup' ? 0 : 1) =>
+  target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, buttons }));
 
 /**
  * 표의 세로선 끌기와 선 그리기는 마우스 이벤트로 만들어져 있어, 손가락으로 끄는 동작을 마우스로 바꿔 전한다.
@@ -22,12 +24,24 @@ export function createTouchDrag(dom: HTMLElement): () => void {
   };
 
   function grab({ x, y }: { x: number; y: number }): boolean {
+    // 선 그리기는 셀 안 어디서나 시작할 수 있으므로, 가까운 선을 먼저 찾고 없을 때만 누른 곳에서 시작한다.
+    if (pen()) {
+      const isEdge = ([dx, dy]: number[]) => {
+        const target = at(x + dx, y + dy);
+        return !!target?.closest('td, th') && !fire('mousemove', target, x + dx, y + dy, 0); // 누르지 않고 지나가면 가까운 선이 있을 때만 받는다
+      };
+      const [dx, dy] = PEN_PROBES.find(isEdge) ?? [0, 0];
+      const target = at(x + dx, y + dy);
+      if (!target || fire('mousedown', target, x + dx, y + dy)) return false;
+      shift = { x: dx, y: dy };
+      return true;
+    }
     for (const dx of PROBES) {
       const target = at(x + dx, y);
       if (!target?.closest('td, th')) continue;
       // 마우스를 올리면 열 너비를 바꿀 선이 정해진다.
       fire('mousemove', target, x + dx, y);
-      if (!pen() && !dom.classList.contains('resize-cursor')) continue;
+      if (!dom.classList.contains('resize-cursor')) continue;
       if (fire('mousedown', target, x + dx, y)) continue; // 받은 곳이 없으면 취소되지 않는다
       shift = { x: dx, y: 0 };
       return true;
@@ -53,10 +67,10 @@ export function createTouchDrag(dom: HTMLElement): () => void {
     }
     if (!shift) return;
     event.preventDefault();
-    fire('mousemove', at(x + shift.x, y) ?? document, x + shift.x, y);
+    fire('mousemove', at(x + shift.x, y + shift.y) ?? document, x + shift.x, y + shift.y);
   };
   function finish(x: number, y: number) {
-    if (shift) fire('mouseup', dom, x + shift.x, y);
+    if (shift) fire('mouseup', dom, x + shift.x, y + shift.y);
     shift = null;
   }
   const onEnd = (event: TouchEvent) => {

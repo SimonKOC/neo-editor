@@ -3,7 +3,7 @@
  * 글자의 획은 선보다 짧거나 두꺼우므로 남는다. 기준이 짧으면 큰 글자의 ㅡ와 ㅣ가 지워진다. data는 RGBA이며 그 자리에서 바꾼다.
  */
 export function eraseLines(data: Uint8ClampedArray, width: number, height: number): void {
-  const minimum = Math.max(60, Math.round(Math.max(width, height) / 12));
+  const minimum = Math.max(60, Math.min(300, Math.round(Math.max(width, height) / 12)));
   const light = (i: number) => data[i * 4] * 0.3 + data[i * 4 + 1] * 0.59 + data[i * 4 + 2] * 0.11;
   const dark = new Uint8Array(width * height);
   // 옅은 회색 선도 찾도록 양옆이나 위아래로 조금 떨어진 곳보다 어두운지를 본다.

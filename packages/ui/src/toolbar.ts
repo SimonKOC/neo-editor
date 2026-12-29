@@ -766,6 +766,16 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       const store = actions.userTemplates;
       if (!store) return;
       let items: Template[] = [];
+      /** 목록을 바꾸거나 다시 읽을 때마다 늘린다. 늦게 온 지난 목록이 새 목록을 덮지 않게 한다. */
+      let revision = 0;
+      const reload = () => {
+        const current = ++revision;
+        store.load().then((loaded) => {
+          if (current !== revision || JSON.stringify(loaded) === JSON.stringify(items)) return;
+          items = loaded;
+          draw();
+        }, (error) => current === revision && failed(error));
+      };
 
       const heading = (text: string) => Object.assign(document.createElement('div'), { className: 'oe-template-title', textContent: text });
       const mine = document.createElement('div');
@@ -806,6 +816,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         try {
           await store.add(template);
           items = [template, ...items];
+          reload(); // 목록이 오기 전에 추가했으면 나머지도 보이게 한다
           input.value = '';
           draw();
           scroll.scrollTop = 0;
@@ -842,6 +853,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
             return failed(error);
           }
           items = items.filter((item) => item.name !== name);
+          reload();
           draw();
           (input.disabled ? panel.querySelector<HTMLElement>('.oe-template .oe-btn') : input)?.focus();
         });
@@ -871,12 +883,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         input.placeholder = input.disabled ? t.templateEmpty : t.templateName;
         fail('');
         draw(); // 새 목록이 올 때까지 지난번 목록을 보여준다
-        store.load().then((loaded) => {
-          // 삭제할지 묻는 중이면 그대로 둔다
-          if (JSON.stringify(loaded) === JSON.stringify(items)) return;
-          items = loaded;
-          draw();
-        }, failed);
+        reload();
       });
     });
   }
@@ -956,10 +963,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       status.setAttribute('role', 'status');
       const bar = document.createElement('progress');
       bar.setAttribute('aria-label', t.ocr);
-      const stop = button(t.cancel, t.cancel, () => {
-        work?.abort();
-        choose.focus();
-      });
+      const stop = button(t.cancel, t.cancel, () => work?.abort());
       const progress = make('div', 'oe-ocr-progress');
       progress.append(status, bar, stop);
       const check = make('p', 'oe-hint');
@@ -978,9 +982,12 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         error.hidden = !message;
       };
       const setBusy = (busy: boolean) => {
+        // 누른 버튼이 사라지면 포커스를 잃고, 다음 키에서 창이 닫힌다.
+        const isInside = panel.contains(document.activeElement);
         choose.disabled = text.readOnly = busy;
         progress.hidden = !busy;
         check.hidden = busy;
+        if (isInside && !panel.hidden) (busy ? stop : choose).focus();
       };
       const setText = (value: string) => {
         text.value = value;
@@ -1022,8 +1029,9 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         setText('');
         showFiles(files);
         setBusy(true);
-        try {
-          for (const [i, file] of files.entries()) {
+        const problems: string[] = [];
+        for (const [i, file] of files.entries()) {
+          try {
             const show = (ratio?: number) => {
               if (signal.aborted) return;
               const count = files.length > 1 ? ` (${i + 1}/${files.length})` : '';
@@ -1036,20 +1044,21 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
             const { text: part } = await actions.ocr!(file, { signal, onProgress: show });
             signal.throwIfAborted();
             if (part.trim()) found.push(part.trim());
-          }
-        } catch (reason) {
-          if (!signal.aborted) {
+          } catch (reason) {
+            if (signal.aborted) break;
             const { code, message = String(reason) } = (reason ?? {}) as { code?: string; message?: string };
-            fail(format(t.ocrFailed, code && code in t ? t[code as keyof Messages] : message));
+            const problem = format(t.ocrFailed, code && code in t ? t[code as keyof Messages] : message);
+            problems.push(files.length > 1 ? `${file.name}: ${problem}` : problem);
           }
         }
         if (work !== current) return; // 편집기가 없어졌다
         work = null;
         setBusy(false);
         if (signal.aborted) return;
-        // 여러 파일 중 하나가 실패해도 그때까지 읽은 것은 보여준다.
+        // 여러 파일 중 일부가 실패해도 나머지는 보여준다.
+        fail(problems.join('\n'));
         if (found.length) setText(found.join('\n\n'));
-        else if (error.hidden) fail(t.ocrNothing);
+        else if (!problems.length) fail(t.ocrNothing);
         if (panel.hidden) actions.showMessage(found.length ? t.ocrDone : error.textContent!);
       };
       input.onchange = () => {

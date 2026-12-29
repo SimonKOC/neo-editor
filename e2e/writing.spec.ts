@@ -360,3 +360,32 @@ test('나란히 놓은 이미지는 칸 너비를 지키며 돌리고, 돌리는
   expect((await cells()).map((w, i) => Math.abs(w - before[i]) <= 1)).toEqual([true, true]);
   await expect(body(page).locator('p').first()).toHaveText('먼저 쓴 글 앞');
 });
+
+test('템플릿 목록이 늦게 와도 그사이 추가한 템플릿이 사라지지 않는다', async ({ page }) => {
+  await page.evaluate(() => {
+    const host = document.body.appendChild(document.createElement('div'));
+    host.id = 'slow';
+    let items = [{ name: '전부터', html: '<p>1</p>' }];
+    let wait = 800;
+    (window as any).editor.constructor.create(host, {
+      content: '<p>새 글</p>',
+      userTemplates: {
+        load: () => {
+          const found = [...items];
+          const delay = wait;
+          wait = 50;
+          return new Promise((resolve) => setTimeout(() => resolve(found), delay));
+        },
+        add: async (item: any) => void (items = [item, ...items]),
+        remove: async () => {},
+      },
+    });
+  });
+  const slow = page.locator('#slow');
+  await slow.getByRole('button', { name: '템플릿', exact: true }).click();
+  await slow.getByLabel('템플릿 이름').fill('방금');
+  await slow.getByRole('button', { name: '템플릿 추가' }).click();
+  await expect(slow.locator('.oe-template-mine .oe-template')).toHaveCount(2);
+  await page.waitForTimeout(900);
+  await expect(slow.locator('.oe-template-mine .oe-template')).toHaveCount(2);
+});

@@ -13,6 +13,25 @@ export class OcrError extends Error {
   }
 }
 
+/** 파일이 없으면 일꾼이 아무 말 없이 멈추므로 먼저 확인한다. HEAD를 받지 않는 서버도 있어 GET으로 묻고 내용은 받지 않는다. */
+export async function checkFile(url: string): Promise<string> {
+  const response = await fetch(url).catch(() => null);
+  await response?.body?.cancel().catch(() => {});
+  const type = response?.headers.get('content-type') ?? '';
+  // 없는 주소에 첫 페이지를 돌려주는 사이트도 있다.
+  if (!response?.ok || /text\/html/.test(type)) throw new OcrError('ocr-no-files');
+  return type;
+}
+export async function checkScript(url: string): Promise<void> {
+  if (!/javascript/.test(await checkFile(url))) throw new OcrError('ocr-no-files');
+}
+
+const countLetters = (text: string) => text.replace(/\s/g, '').length;
+/** 스캔한 쪽에 찍힌 문서번호 같은 짧은 글인지. 이때는 그림에서도 읽어 본다. */
+export const isShort = (text: string) => countLetters(text) < 200;
+/** 그림에서 뚜렷하게 더 많이 읽었으면 그것을 쓴다. */
+export const pickText = (text: string, read: string) => (!isUsable(text) || countLetters(read) > countLetters(text) * 1.5 ? read || text : text);
+
 /** 줄 끝의 공백과 거듭된 빈 줄을 정리한다. */
 export const cleanText = (text: string) =>
   text

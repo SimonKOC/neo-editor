@@ -139,3 +139,17 @@ test('셀 안을 끌면 그 자리에 새 선이 생기며 셀이 나뉜다', as
   await page.keyboard.type('!');
   await expect(cell(page, 9)).toHaveText('자!');
 });
+
+test('끄는 동안 화면이 밀려도 보이던 자리에 긋는다', async ({ page }) => {
+  await tool(page, '테두리').click();
+  await tool(page, '선 그리기').click();
+  const box = (await cell(page, 0).boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y + box.height - 4, { steps: 4 });
+  // 다른 사람이 표 위에 글을 넣은 것처럼 표가 아래로 밀린다
+  await page.locator('.oe-content').evaluate((el) => ((el as HTMLElement).style.paddingTop = '60px'));
+  await page.mouse.up();
+  const rows = await page.locator('.oe-content tr').evaluateAll((all) => all.map((el) => (el as HTMLTableRowElement).cells.length));
+  expect(rows).toEqual([4, 3, 3]);
+});

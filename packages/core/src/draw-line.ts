@@ -120,7 +120,9 @@ export function drawTableLine(tr: Transaction, { tablePos, axis, index, split, c
   const insert = (pos: number, node: Node) => inserts.set(pos, [...(inserts.get(pos) ?? []), node]);
   /** 새 행에 들어갈 칸 */
   const below: Node[] = [];
-  for (const pos of new Set(map.map)) {
+  // 새 칸은 왼쪽부터 넣어야 한다. 위에서 시작한 병합된 셀이 오른쪽에 있으면 문서 순서와 다르다.
+  const ordered = [...new Set(map.map)].sort((a, b) => map.findCell(a).left - map.findCell(b).left);
+  for (const pos of ordered) {
     const cell = table.nodeAt(pos)!;
     const { left, right, top, bottom } = map.findCell(pos);
     const [first, last] = isColumn ? [moved(left), moved(right)] : [moved(top), moved(bottom)];
