@@ -42,9 +42,10 @@
 - **서식 복사:** 원하는 서식의 글자에 커서를 두고 `서식 복사`를 누른 뒤, 서식을 입힐 글자를 드래그하거나 누릅니다. 두 번 누르면 계속 쓸 수 있습니다.
 - **내 PC 글꼴:** 글꼴 목록의 `내 PC 글꼴 불러오기…`를 고르고 권한을 허용합니다. PC용 Chrome과 Edge에서만 보입니다. 받는 사람에게 같은 글꼴이 없으면 다른 글꼴로 보입니다.
 
-### 템플릿, 목차, 서명
+### 템플릿, 레이아웃, 목차, 서명
 
 - **템플릿:** `템플릿`에서 견본을 보고 회의록, 주간 보고, 공지, 기안서, 업무 메일 중 하나를 고릅니다. 커서 자리에 들어가고 `Ctrl+Z`로 되돌릴 수 있습니다.
+- **레이아웃:** `레이아웃`에서 견본을 보고 2단, 3단, 제목과 2단, 왼쪽 메뉴, 오른쪽 메뉴, 머리글과 바닥글, 카드 3개, 카드 4개, 이미지와 글, 4단, 양쪽 메뉴, 이미지 카드, 비교, 숫자 강조, 단계 안내 중 하나를 고릅니다. 커서가 있는 문단이나 표 아래에(빈 문단이면 그 자리에) 본문 너비에 맞춰 들어갑니다. 테두리 없는 표이므로 표 도구로 열 너비와 배경을 바꾸고, 메일과 Word에서도 나란히 보입니다. 테두리 없는 칸은 표에 마우스를 올리면 점선으로 보이며, 점선은 저장되지 않습니다.
 - **목차:** `목차`를 누르면 제목(제목 1~4)을 모은 목차가 커서 자리에 들어갑니다. 제목을 고치면 목차도 바뀌고, 누르면 그 제목으로 갑니다. Word로 저장하면 제목으로 가는 링크가 되고, 메일에서는 링크 없이 글자만 남습니다. Word 파일을 열 때 Word가 만든 목차는 쪽 번호 없는 이 목차로 바뀝니다.
 - **서명:** 본문에 서명을 만들고 드래그해 선택한 뒤 `서명`에서 `선택한 내용을 서명으로 저장`을 누릅니다. 다음부터는 `서명 넣기`로 넣습니다. 따로 연결하지 않으면 이 브라우저에만 저장됩니다.
 - **받는 사람 정보:** 사이트에서 설정했을 때만 보입니다. 이름을 고르면 `{이름}`이 들어가고, 메일을 보낼 때 받는 사람마다 다른 값으로 바뀝니다. 직접 `{이름}`이라고 적어도 됩니다.
@@ -529,6 +530,7 @@ function Page() {
 | `autosave` | 없음 | `{ key }`. 작성 중인 글을 브라우저에 임시 저장. 아래 [임시 저장](#임시-저장) 참고 |
 | `characterCount` | `false` | 아래쪽에 글자 수 표시 |
 | `templates` | `NeoEditor.defaultTemplates[language]` | `템플릿` 버튼으로 고를 양식. `[{ name: '견적서', html: '<h1>견적서</h1>' }]`. 기본 양식에 더하려면 `[...NeoEditor.defaultTemplates.ko, 내양식]`, 빈 배열이면 버튼이 보이지 않음 |
+| `layouts` | `NeoEditor.defaultLayouts[language]` | `레이아웃` 버튼으로 고를 단 나누기. `templates`와 같은 `[{ name, html }]`. 표로 만들고 모든 셀에 `colwidth`를 적으면 그 비율로 본문 너비에 맞춤. 빈 배열이면 버튼이 보이지 않음 |
 | `signature` | 이 브라우저에 저장 | `{ html, onSave: (html) => {} }`를 주면 서버 등에 저장한 서명을 씀. 서명을 지우면 `onSave('')`. 한 브라우저를 여러 사용자가 쓰면 `{ key: userId }`로 나눔 |
 | `variables` | 없음 | 메일을 보낼 때 바꿀 자리의 이름. `['이름', '회사']`를 주면 `받는 사람 정보` 버튼이 보이고 본문의 `{이름}`을 눈에 띄게 표시. [메일 보내기](#메일-보내기) 참고 |
 | `design` | `'modern'` | 화면의 모양. `'modern'`, `'classic'`, `'minimal'`, `'raised'`, `'simple'`, `'soft'`, `'navy'`, `'aurora'`, `'paper'`, `'bold'`. [디자인 고르기](#디자인-고르기) 참고 |
@@ -543,9 +545,9 @@ function Page() {
 | `collaboration` | 없음 | 공동 편집 연결. 아래 [공동 편집](#공동-편집) 참고 |
 | `nonce` | 없음 | CSP를 쓰는 페이지의 스타일 nonce |
 
-도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `spacing` `letterSpacing` `bulletList` `orderedList` `multilevelList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `video` `file` `table` `symbol` `template` `toc` `signature` `variable` `find` `track` `comment` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. `fullscreen`은 배열의 순서와 상관없이 툴바 오른쪽 위에 놓입니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
+도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `spacing` `letterSpacing` `bulletList` `orderedList` `multilevelList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `video` `file` `table` `symbol` `template` `layout` `toc` `signature` `variable` `find` `track` `comment` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. `fullscreen`은 배열의 순서와 상관없이 툴바 오른쪽 위에 놓입니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
 
-툴바의 줄 수는 너비에 따라 달라집니다. 모든 도구를 켠 상태에서 너비가 987px 이상이면 기본 도구 2줄과 표 도구 1줄, 모두 3줄입니다. 글꼴이나 화면 언어에 따라 조금 달라질 수 있습니다. 더 좁은 자리에서는 `toolbar`로 도구를 줄이거나 `toolbarCollapsed`로 접어 두세요.
+툴바의 줄 수는 너비에 따라 달라집니다. 모든 도구를 켠 상태에서 너비가 989px 이상이면 기본 도구 2줄과 표 도구 1줄, 모두 3줄입니다. 글꼴이나 화면 언어에 따라 조금 달라질 수 있습니다. 더 좁은 자리에서는 `toolbar`로 도구를 줄이거나 `toolbarCollapsed`로 접어 두세요.
 
 크기와 툴바 접기는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`, `data-width`, `data-min-width`, `data-max-width`, `data-toolbar-collapsible`, `data-toolbar-collapsed`, `data-design`, `data-theme`, `data-accent-color`, `data-toolbar-color`, `data-footer-color`, `data-border-color`, `data-radius`를 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
 

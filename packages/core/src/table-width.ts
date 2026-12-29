@@ -1,6 +1,6 @@
-import type { Node, ResolvedPos } from '@tiptap/pm/model';
-import type { Transaction } from '@tiptap/pm/state';
+import type { Fragment, Node, ResolvedPos, Schema } from '@tiptap/pm/model';
 import { TableMap } from '@tiptap/pm/tables';
+import { Transform } from '@tiptap/pm/transform';
 
 export const MIN = 32;
 /** 겹쳐진 테두리는 양쪽으로 반씩 나가므로 표는 열 너비의 합보다 1px 넓다. */
@@ -51,7 +51,19 @@ export function shareWidths(widths: number[], from: number, to: number): number[
   return widths.map((w, i) => (i < from || i >= to ? w : Math.floor(total / count) + (i - from < total % count ? 1 : 0)));
 }
 
-export function setColumnWidths(tr: Transaction, table: { node: Node; pos: number }, widths: number[]): void {
+/** 바깥쪽 표의 열을 비율대로 늘리거나 줄여 available에 꽉 차게 한다. */
+export function stretchTables(content: Fragment, available: number, schema: Schema): Fragment {
+  const tr = new Transform(schema.topNodeType.create(null, content));
+  tr.doc.forEach((node, pos) => {
+    const widths = node.type.name === 'table' ? columnWidths(node) : [];
+    const total = widths.reduce((a, b) => a + b, 0);
+    if (!total || widths.includes(0)) return;
+    setColumnWidths(tr, { node, pos }, fitWidths(widths.map((w) => (w * (available - BORDER)) / total), available));
+  });
+  return tr.doc.content;
+}
+
+export function setColumnWidths(tr: Transform, table: { node: Node; pos: number }, widths: number[]): void {
   const map = TableMap.get(table.node);
   for (const pos of new Set(map.map)) {
     const cell = table.node.nodeAt(pos)!;

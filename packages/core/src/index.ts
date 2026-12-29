@@ -20,7 +20,7 @@ import { splitCells, splitSize } from './split-cells';
 import type { TableAlign } from './table-align';
 import { moveLines, sortRows, type MoveDirection, type SortDirection } from './table-order';
 import { insertTotals, readTotals, type TotalMode } from './table-total';
-import { BORDER, columnWidths, equalWidths, fitWidths, setColumnWidths, shareWidths, tableAt } from './table-width';
+import { BORDER, columnWidths, equalWidths, fitWidths, setColumnWidths, shareWidths, stretchTables, tableAt } from './table-width';
 import { fillToc } from './toc';
 import { editImage, type CropArea, type ImageEdit } from './image-edit';
 import { isMultilevelList, paragraphSpacing } from './paragraph';
@@ -225,6 +225,29 @@ export class EditorCore {
         return true;
       })
       .run();
+  }
+
+  /**
+   * 단을 나눈 표를 본문 너비에 맞춰 넣는다. 커서가 있는 문단, 목록, 표를 나누지 않고 그 아래에 넣으며, 빈 문단이면 그 자리에 넣는다.
+   * 이어서 넣어도 표 안에 표가 생기지 않는다.
+   */
+  insertLayout(html: string): void {
+    const { state, view, schema, isEditable } = this.engine;
+    const container = document.createElement('template');
+    container.innerHTML = prepare(html);
+    const { content } = SchemaParser.fromSchema(schema).parse(container.content);
+    if (!isEditable || !content.size) return;
+    const { $from, $to } = state.selection;
+    let to = $to.depth ? $to.after(1) : $to.pos;
+    // 표끼리 붙으면 사이에 글을 쓸 수 없으므로, 표 아래의 빈 문단은 남기고 그다음에 넣는다.
+    const next = state.doc.nodeAt(to);
+    if (state.doc.resolve(to).nodeBefore?.type.name === 'table' && next?.type.name === 'paragraph' && !next.content.size) to += next.nodeSize;
+    const isBlank = $from.depth === 1 && $from.sameParent($to) && $from.parent.type.name === 'paragraph' && !$from.parent.content.size;
+    const from = isBlank ? $from.before(1) : to;
+    const tr = state.tr.replaceWith(from, to, stretchTables(content, this.contentWidth(), schema));
+    tr.setSelection(Selection.near(tr.doc.resolve(from)));
+    view.dispatch(closeHistory(tr.scrollIntoView()));
+    view.focus();
   }
 
   private serialize(content: Fragment): string {

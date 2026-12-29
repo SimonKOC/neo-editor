@@ -55,6 +55,52 @@ test('템플릿을 견본을 보고 골라 넣고, 실행 취소한다', async (
   expect(await page.evaluate(() => (window as any).editor.isEmpty())).toBe(true);
 });
 
+test('레이아웃을 모두 본문 너비에 맞춰 넣고, 저장했다 열어도 같다', async ({ page }) => {
+  await set(page, '');
+  await tool(page, '레이아웃').click();
+  const cards = page.locator('.oe-layouts:not([hidden]) .oe-template');
+  await expect(cards).toHaveCount(15);
+  await shot(page, 'layout');
+  await axe(page, '.oe-layouts');
+  await page.keyboard.press('Escape');
+  for (let i = 0; i < 15; i++) {
+    await set(page, '');
+    await tool(page, '레이아웃').click();
+    await cards.nth(i).click();
+    await expect(cards.nth(i)).toBeHidden();
+    const gaps = await body(page).evaluate((el) => {
+      const { paddingLeft, paddingRight } = getComputedStyle(el);
+      const width = el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+      return [...el.querySelectorAll('table')].map((table) => width - table.getBoundingClientRect().width);
+    });
+    expect(gaps.length).toBeGreaterThan(0);
+    for (const gap of gaps) {
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(8);
+    }
+    await shot(page, `layout-${i + 1}`);
+    const saved = await html(page);
+    await set(page, saved);
+    expect(await html(page)).toBe(saved);
+  }
+  // 테두리 없는 칸은 마우스를 올렸을 때만 자리가 보인다
+  await set(page, '');
+  await tool(page, '레이아웃').click();
+  await tool(page, '2단').click();
+  const cell = body(page).locator('td').first();
+  const outline = () => cell.evaluate((el) => getComputedStyle(el).outlineStyle);
+  await page.mouse.move(0, 0);
+  expect(await outline()).toBe('none');
+  await cell.hover();
+  expect(await outline()).toBe('dashed');
+  // 표 안에서 또 넣으면 표 아래에 들어간다
+  await cell.click();
+  await tool(page, '레이아웃').click();
+  await tool(page, '3단').click();
+  await expect(body(page).locator('table')).toHaveCount(2);
+  await expect(body(page).locator('td table')).toHaveCount(0);
+});
+
 test('이미지를 돌리고, 실행 취소하면 돌아온다', async ({ page }) => {
   await picture(page);
   await image(page).click();

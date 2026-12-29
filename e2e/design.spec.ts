@@ -30,7 +30,7 @@ for (const design of ['classic', 'minimal', 'raised', 'simple', 'soft', 'navy', 
       };
       await check('.oe-toolbar', '툴바');
       await check('.oe-footer', '아래 막대');
-      for (const name of ['글자색', '링크', '테두리', '템플릿', '댓글', '표 넣기']) {
+      for (const name of ['글자색', '링크', '테두리', '템플릿', '레이아웃', '댓글', '표 넣기']) {
         await page.locator('.oe-toolbar').getByRole('button', { name, exact: true }).click();
         await check('.oe-toolbar .oe-panel:not([hidden])', name);
         await shot(page, `design-${design}-${theme}-${name}`);

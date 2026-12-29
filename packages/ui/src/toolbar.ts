@@ -22,6 +22,7 @@ interface Actions {
   offerLocalFonts: (load: () => void) => void;
   showMessage: (message: string) => void;
   templates: readonly Template[];
+  layouts: readonly Template[];
   signature: SignatureKeeper;
   variables: readonly string[];
   openCrop: () => void;
@@ -35,7 +36,7 @@ const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 const ITEMS = [
   'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'spacing', 'letterSpacing', 'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent',
-  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', 'template', 'toc', 'signature', 'variable', 'find', 'track', 'comment', 'print', 'fullscreen', 'source',
+  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', 'template', 'layout', 'toc', 'signature', 'variable', 'find', 'track', 'comment', 'print', 'fullscreen', 'source',
 ] as const;
 type ItemName = (typeof ITEMS)[number];
 export type ToolbarItem = ItemName | '|' | `custom:${string}`;
@@ -44,7 +45,7 @@ export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', '|', 'block', 'font', 'size', '|',
   'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear', '|',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'spacing', 'letterSpacing', '|',
-  'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', '|', 'template', 'toc', 'signature', 'variable', '|', 'find', 'track', 'comment', 'print', 'fullscreen',
+  'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', '|', 'template', 'layout', 'toc', 'signature', 'variable', '|', 'find', 'track', 'comment', 'print', 'fullscreen',
 ];
 
 /** 글자를 선택하면 뜨는 메뉴 */
@@ -304,7 +305,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     }),
     multilevelList: () => button(ICONS.multilevelList, t.multilevelList, () => chain().toggleMultilevelList().run(), { active: () => core.isMultilevelList() }),
     spacing: spacingPicker,
-    template: templatePicker,
+    template: () => samplePicker(ICONS.template, t.template, t.templateHint, actions.templates, (html) => core.insertHTML(html, 'start')),
+    layout: () => samplePicker(ICONS.layout, t.layout, t.layoutHint, actions.layouts, (html) => core.insertLayout(html), 'oe-layouts'),
     toc: () => button(ICONS.toc, t.toc, () => core.insertTableOfContents()),
     signature: signaturePicker,
     variable: variablePicker,
@@ -710,29 +712,30 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     // 편집기는 colwidth로 열 너비를 정하지만 보통 HTML에서는 읽지 않는다.
     for (const cell of page.querySelectorAll<HTMLElement>('[colwidth]')) {
       cell.style.width = `${cell.getAttribute('colwidth')!.split(',').reduce((sum, width) => sum + Number(width), 0)}px`;
-      cell.style.border ||= '1px solid #bfbfbf';
+      if (!/border/.test(cell.getAttribute('style') ?? '')) cell.style.border = '1px solid #bfbfbf';
     }
     for (const table of page.querySelectorAll('table')) table.style.borderCollapse = 'collapse';
     frame.append(page);
     return frame;
   }
 
-  function templatePicker() {
-    return popup(ICONS.template, t.template, (panel, close) => {
-      panel.classList.add('oe-templates');
+  /** 견본을 보고 골라 본문에 넣는 창 */
+  function samplePicker(icon: Icon, title: string, note: string, samples: readonly Template[], insert: (html: string) => void, ...classNames: string[]) {
+    return popup(icon, title, (panel, close) => {
+      panel.classList.add('oe-templates', ...classNames);
       const list = document.createElement('div');
       list.className = 'oe-template-list';
       const hint = document.createElement('p');
-      hint.textContent = t.templateHint;
+      hint.textContent = note;
       panel.append(list, hint);
       let drawn = false;
       panel.addEventListener('oe-open', () => {
         if (drawn) return; // 견본은 처음 열 때 한 번만 그린다
         drawn = true;
-        for (const { name, html } of actions.templates) {
+        for (const { name, html } of samples) {
           const item = button(name, name, () => {
             close();
-            core.insertHTML(html, 'start');
+            insert(html);
           });
           // 견본의 글자가 버튼의 이름으로 읽히지 않게 버튼 밖에 둔다. 견본을 눌러도 버튼이 눌린다.
           const card = document.createElement('div');

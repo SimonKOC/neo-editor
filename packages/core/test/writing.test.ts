@@ -167,3 +167,46 @@ it('메일 변수를 표시하되 저장하는 글에는 남기지 않는다', (
   expect([...editor.engine.view.dom.querySelectorAll('.oe-variable')].map((el) => el.textContent).join('')).toBe('{이름}');
   expect(editor.getHTML()).toBe('<p>{이<strong>름</strong>}님 {없음}</p>');
 });
+
+describe('레이아웃', () => {
+  const cell = (width: number, text = '') => `<td colwidth="${width}" style="border: none"><p>${text}</p></td>`;
+  const layout = `<table><tbody><tr>${cell(300, '가')}${cell(40)}${cell(300, '나')}</tr></tbody></table><p></p>`;
+  const tags = (editor: EditorCore) => [...parse(editor.getHTML()).children].map((el) => el.tagName);
+
+  it('빈 문단이면 그 자리에, 쓰던 문단이면 아래에 넣고 첫 칸에 커서를 둔다', () => {
+    const editor = open('<p></p>');
+    editor.insertLayout(layout);
+    expect(tags(editor)).toEqual(['TABLE', 'P']);
+    expect(editor.engine.state.selection.$from.parent.textContent).toBe('가');
+    editor.engine.commands.undo();
+    expect(editor.isEmpty()).toBe(true);
+
+    const written = open('<p>앞문장</p><p>뒤</p>');
+    written.engine.commands.setTextSelection(2);
+    written.insertLayout(layout);
+    expect(tags(written)).toEqual(['P', 'TABLE', 'P', 'P']);
+    expect(parse(written.getHTML()).firstElementChild!.textContent).toBe('앞문장');
+  });
+
+  it('이어서 넣어도 표나 목록 안에 들어가지 않고, 비율대로 본문 너비에 맞춘다', () => {
+    const editor = open('<ul><li><p>항목</p></li></ul>');
+    editor.insertLayout(layout);
+    editor.insertLayout(layout);
+    expect(tags(editor)).toEqual(['UL', 'TABLE', 'P', 'TABLE', 'P']);
+    expect(parse(editor.getHTML()).querySelector('td table, li table')).toBeNull();
+    const widths = [...parse(editor.getHTML()).querySelectorAll('tr:first-child > td')].slice(0, 3).map((td) => Number(td.getAttribute('colwidth')));
+    expect(widths[0]).toBe(widths[2]);
+    expect(widths.reduce((a, b) => a + b)).toBeGreaterThan(630);
+    expect(widths.reduce((a, b) => a + b)).toBeLessThan(640);
+  });
+
+  it('추적 중에도 넣고 취소할 수 있다', () => {
+    checkTracked('<p>글</p>', (editor) => editor.insertLayout(layout));
+  });
+
+  it('읽기 전용이면 넣지 않는다', () => {
+    const editor = open('<p>글</p>', false, { readOnly: true });
+    editor.insertLayout(layout);
+    expect(tags(editor)).toEqual(['P']);
+  });
+});
