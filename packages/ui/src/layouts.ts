@@ -21,6 +21,13 @@ interface Words {
   good: string;
   bad: string;
   figure: string;
+  date: string;
+  person: string;
+  role: string;
+  plan: string;
+  price: string;
+  question: string;
+  notice: string;
 }
 
 /**
@@ -49,6 +56,11 @@ function build(w: Words): Template[] {
   const step = (n: number) => row(cell([56], p(`<strong><span style="font-size: 20pt">${n}</span></strong>`, 'center'), DARK), gap(), cell([552], article));
   const spacer = (...widths: number[]) => row(...widths.map((width) => cell([width], p())));
 
+  const event = () => row(cell([128], p(`<strong>${w.date}</strong>`), `${LIGHT}; border-right: 3px solid #1e4f9c`), gap(), cell([480], article));
+  const plan = () => cell([192], p(`<strong><span style="font-size: 20pt; color: #1e4f9c">${w.price}</span></strong>`, 'center') + p() + list, CARD);
+  const wide = [192, GAP, 192, GAP, 192];
+  const ask = () => row(cell([640], p(`<strong>Q. ${w.question}</strong>`), LIGHT)) + row(cell([640], p(`A. ${w.text}`)));
+
   const layouts = [
     table(row(cell([304], article), gap(), cell([304], article))),
     table(row(cell([192], article), gap(), cell([192], article), gap(), cell([192], article))),
@@ -71,6 +83,15 @@ function build(w: Words): Template[] {
     table(row(picture(192), gap(), picture(192), gap(), picture(192)), row(cell([192], article), gap(), cell([192], article), gap(), cell([192], article))),
     table(row(cardHead(304, w.good, '#dcf3ea'), gap(), cardHead(304, w.bad, '#fdebd9')), row(card(304, list), gap(), card(304, list))),
     table(row(figure(), gap(), figure(), gap(), figure())),
+    table(
+      row(cell(wide, p() + p() + p() + p(w.image, 'center') + p() + p() + p(), `${NONE}; background-color: #e3e8ef; vertical-align: middle`)),
+      row(cell([192], article), gap(), cell([192], article), gap(), cell([192], article)),
+    ),
+    table(event(), spacer(128, GAP, 480), event(), spacer(128, GAP, 480), event()),
+    table(row(picture(160), gap(), cell([448], head('h2', w.person) + p(`<span style="color: #1e4f9c">${w.role}</span>`) + p() + p(w.text), `${NONE}; vertical-align: middle`))),
+    table(row(cardHead(192, w.plan), gap(), cardHead(192, w.plan), gap(), cardHead(192, w.plan)), row(plan(), gap(), plan(), gap(), plan())),
+    table(ask() + ask() + ask()),
+    table(row(cell([640], head('h3', w.notice) + p(w.text), `${NONE}; border-left: 2px solid #b45309; background-color: #fdf0e2`))),
     table(step(1), spacer(56, GAP, 552), step(2), spacer(56, GAP, 552), step(3)),
   ];
   // 바로 아래에 이어서 쓸 수 있게 빈 문단을 둔다.
@@ -79,15 +100,15 @@ function build(w: Words): Template[] {
 
 export const DEFAULT_LAYOUTS: Record<Language, readonly Template[]> = {
   ko: build({
-    names: ['2단', '3단', '제목과 2단', '왼쪽 메뉴', '오른쪽 메뉴', '머리글과 바닥글', '카드 3개', '카드 4개', '이미지와 글', '4단', '양쪽 메뉴', '이미지 카드', '비교', '숫자 강조', '단계 안내'],
+    names: ['2단', '3단', '제목과 2단', '왼쪽 메뉴', '오른쪽 메뉴', '머리글과 바닥글', '카드 3개', '카드 4개', '이미지와 글', '4단', '양쪽 메뉴', '이미지 카드', '비교', '숫자 강조', '큰 이미지와 3단', '일정', '프로필', '요금제', '질문과 답', '강조 상자', '단계 안내'],
     title: '제목을 적으세요', subtitle: '한 줄 설명을 적으세요.', heading: '소제목', text: '이곳에 내용을 적으세요. 글이 길어지면 칸도 함께 늘어납니다.',
     menu: '메뉴', items: ['항목 1', '항목 2', '항목 3'], image: '이미지를 넣으세요', footer: '회사 이름 | 주소 | 연락처',
-    good: '장점', bad: '단점', figure: '00%',
+    good: '장점', bad: '단점', figure: '00%', date: '0월 0일', person: '이름', role: '직책 | 부서', plan: '상품 이름', price: '00,000원', question: '질문을 적으세요', notice: '꼭 확인하세요',
   }),
   en: build({
-    names: ['Two columns', 'Three columns', 'Title and two columns', 'Left sidebar', 'Right sidebar', 'Header and footer', 'Three cards', 'Four cards', 'Images and text', 'Four columns', 'Two sidebars', 'Image cards', 'Comparison', 'Key figures', 'Steps'],
+    names: ['Two columns', 'Three columns', 'Title and two columns', 'Left sidebar', 'Right sidebar', 'Header and footer', 'Three cards', 'Four cards', 'Images and text', 'Four columns', 'Two sidebars', 'Image cards', 'Comparison', 'Key figures', 'Large image and three columns', 'Schedule', 'Profile', 'Pricing', 'Questions and answers', 'Callout', 'Steps'],
     title: 'Write a title', subtitle: 'Add a one-line description.', heading: 'Heading', text: 'Write your text here. The box grows as you add more.',
     menu: 'Menu', items: ['Item 1', 'Item 2', 'Item 3'], image: 'Insert an image', footer: 'Company | Address | Contact',
-    good: 'Pros', bad: 'Cons', figure: '00%',
+    good: 'Pros', bad: 'Cons', figure: '00%', date: 'Month 00', person: 'Name', role: 'Job title | Team', plan: 'Plan name', price: '$00', question: 'Write a question', notice: 'Please note',
   }),
 };

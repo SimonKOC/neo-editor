@@ -11,8 +11,8 @@ const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html
 const shape = (html: string) =>
   [...parse(html).querySelectorAll('table')].map((table) => [...table.rows].map((row) => [...row.cells].map((cell) => `${cell.colSpan}:${cell.textContent!.replace(/\s/g, '')}`)));
 
-it('언어마다 이름이 다른 레이아웃이 열다섯 개다', () => {
-  for (const layouts of Object.values(DEFAULT_LAYOUTS)) expect(new Set(layouts.map(({ name }) => name)).size).toBe(15);
+it('언어마다 이름이 다른 레이아웃이 스물한 개다', () => {
+  for (const layouts of Object.values(DEFAULT_LAYOUTS)) expect(new Set(layouts.map(({ name }) => name)).size).toBe(21);
 });
 
 describe.each(DEFAULT_LAYOUTS.ko.map(({ name, html }) => ({ name, html })))('$name', ({ html }) => {

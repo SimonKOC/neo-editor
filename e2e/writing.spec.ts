@@ -59,11 +59,11 @@ test('레이아웃을 모두 본문 너비에 맞춰 넣고, 저장했다 열어
   await set(page, '');
   await tool(page, '레이아웃').click();
   const cards = page.locator('.oe-layouts:not([hidden]) .oe-template');
-  await expect(cards).toHaveCount(15);
+  await expect(cards).toHaveCount(21);
   await shot(page, 'layout');
   await axe(page, '.oe-layouts');
   await page.keyboard.press('Escape');
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 21; i++) {
     await set(page, '');
     await tool(page, '레이아웃').click();
     await cards.nth(i).click();
