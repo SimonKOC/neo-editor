@@ -1,0 +1,30 @@
+{
+  "name": "@neo-editor/ocr",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@neo-editor/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./files": { "types": "./files.d.mts", "default": "./files.mjs" }
+  },
+  "bin": {
+    "neo-editor-ocr": "./files.mjs"
+  },
+  "files": [
+    "dist",
+    "files.mjs",
+    "files.d.mts"
+  ],
+  "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/kor": "^1.0.0",
+    "pdfjs-dist": "^6.5.438",
+    "tesseract.js": "^7.0.0",
+    "tesseract.js-core": "^7.0.0"
+  }
+}

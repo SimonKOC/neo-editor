@@ -4,6 +4,7 @@ import { createBorderPen, type PenMode } from './border-pen';
 import { canReadLocalFonts, findFont, firstFamily, isLocalFontsAllowed, readLocalFonts, type Font } from './fonts';
 import { format, type Messages } from './i18n';
 import { drawIcon, ICONS, type Icon } from './icons';
+import { textToHTML, type OcrReader } from './ocr';
 import { createRowResize } from './row-resize';
 import type { SignatureKeeper } from './signature';
 import type { Template } from './templates';
@@ -29,6 +30,8 @@ interface Actions {
   signature: SignatureKeeper;
   variables: readonly string[];
   openCrop: () => void;
+  /** null이면 글자 읽기를 쓸 수 없다. */
+  ocr: OcrReader | null;
   custom: Record<string, { label: string; title?: string; icon?: string; run: () => void }>;
 }
 
@@ -39,7 +42,7 @@ const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 const ITEMS = [
   'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'spacing', 'letterSpacing', 'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent',
-  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', 'template', 'layout', 'toc', 'signature', 'variable', 'find', 'track', 'comment', 'print', 'fullscreen', 'source',
+  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', 'template', 'layout', 'toc', 'signature', 'variable', 'ocr', 'find', 'track', 'comment', 'print', 'fullscreen', 'source',
 ] as const;
 type ItemName = (typeof ITEMS)[number];
 export type ToolbarItem = ItemName | '|' | `custom:${string}`;
@@ -48,7 +51,7 @@ export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', '|', 'block', 'font', 'size', '|',
   'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear', '|',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'spacing', 'letterSpacing', '|',
-  'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', '|', 'template', 'layout', 'toc', 'signature', 'variable', '|', 'find', 'track', 'comment', 'print', 'fullscreen',
+  'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', '|', 'template', 'layout', 'toc', 'signature', 'variable', 'ocr', '|', 'find', 'track', 'comment', 'print', 'fullscreen',
 ];
 
 /** 글자를 선택하면 뜨는 메뉴 */
@@ -319,6 +322,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     toc: () => button(ICONS.toc, t.toc, () => core.insertTableOfContents()),
     signature: signaturePicker,
     variable: variablePicker,
+    ocr: ocrPicker,
     outdent: () => button(ICONS.outdent, t.outdent, () => chain().outdent().run(), { enabled: () => engine.can().outdent() }),
     indent: () => button(ICONS.indent, t.indent, () => chain().indent().run(), { enabled: () => engine.can().indent() }),
     quote: () => button(ICONS.quote, t.quote, () => chain().toggleBlockquote().run(), mark('blockquote')),
@@ -918,6 +922,156 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         panel.append(el);
       }
       panel.append(Object.assign(document.createElement('p'), { textContent: t.variableHint }));
+    });
+  }
+
+  /** 왼쪽의 원본과 비교하며, 이미지나 PDF에서 읽은 글을 고쳐 본문에 넣는다. 창을 닫아도 계속 읽는다. */
+  function ocrPicker() {
+    return popup(ICONS.ocr, t.ocr, (panel, close) => {
+      panel.classList.add('oe-ocr');
+      let work: AbortController | null = null;
+      let addresses: string[] = [];
+      const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+      const pane = (title: string, content: HTMLElement, ...tools: HTMLElement[]) => {
+        const el = make('div', 'oe-ocr-pane');
+        const head = make('div', 'oe-ocr-title');
+        head.append(make('span', '', title), ...tools);
+        el.append(head, content);
+        return el;
+      };
+
+      const input = document.createElement('input');
+      Object.assign(input, { type: 'file', multiple: true, hidden: true, accept: 'image/png,image/jpeg,image/gif,image/webp,image/bmp,application/pdf,.pdf' });
+      const choose = button(t.ocrChoose, t.ocrChoose, () => input.click());
+      const preview = make('div', 'oe-ocr-preview');
+      const text = document.createElement('textarea');
+      text.spellcheck = false;
+      text.setAttribute('aria-label', t.ocrResult);
+      const panes = make('div', 'oe-ocr-panes');
+      panes.append(pane(t.ocrOriginal, preview, choose, input), pane(t.ocrResult, text));
+
+      const error = make('p', 'oe-link-error');
+      error.setAttribute('role', 'alert');
+      const status = make('span', '');
+      status.setAttribute('role', 'status');
+      const bar = document.createElement('progress');
+      bar.setAttribute('aria-label', t.ocr);
+      const stop = button(t.cancel, t.cancel, () => {
+        work?.abort();
+        choose.focus();
+      });
+      const progress = make('div', 'oe-ocr-progress');
+      progress.append(status, bar, stop);
+      const check = make('p', 'oe-hint');
+      const insert = button(t.ocrInsert, t.ocrInsert, () => {
+        close();
+        core.insertHTML(textToHTML(text.value));
+      });
+      insert.classList.add('oe-primary');
+      const foot = make('div', 'oe-ocr-foot');
+      const state = make('div', '');
+      state.append(check, progress);
+      foot.append(state, insert);
+
+      const fail = (message: string) => {
+        error.textContent = message;
+        error.hidden = !message;
+      };
+      const setBusy = (busy: boolean) => {
+        choose.disabled = text.readOnly = busy;
+        progress.hidden = !busy;
+        check.hidden = busy;
+      };
+      const setText = (value: string) => {
+        text.value = value;
+        text.disabled = !value;
+        insert.disabled = !value.trim();
+        check.textContent = value ? t.ocrCheck : '';
+      };
+      text.oninput = () => (insert.disabled = !text.value.trim());
+
+      const release = () => {
+        addresses.forEach((address) => URL.revokeObjectURL(address));
+        addresses = [];
+      };
+      const showFiles = (files: File[]) => {
+        release();
+        preview.replaceChildren(...files.map((file) => {
+          const address = URL.createObjectURL(file);
+          addresses.push(address);
+          if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+            return Object.assign(document.createElement('iframe'), { src: `${address}#toolbar=0&navpanes=0&view=FitH`, title: file.name });
+          }
+          const zoom = button('', t.ocrZoom, () => {
+            const isLarge = zoom.getAttribute('aria-pressed') !== 'true';
+            zoom.setAttribute('aria-pressed', String(isLarge));
+            zoom.title = isLarge ? t.ocrFit : t.ocrZoom;
+          });
+          zoom.setAttribute('aria-pressed', 'false');
+          zoom.replaceChildren(Object.assign(document.createElement('img'), { src: address, alt: file.name }));
+          return zoom;
+        }));
+        preview.scrollTop = 0;
+      };
+
+      const read = async (files: File[]) => {
+        const current = (work = new AbortController());
+        const { signal } = current;
+        const found: string[] = [];
+        fail('');
+        setText('');
+        showFiles(files);
+        setBusy(true);
+        try {
+          for (const [i, file] of files.entries()) {
+            const show = (ratio?: number) => {
+              if (signal.aborted) return;
+              const count = files.length > 1 ? ` (${i + 1}/${files.length})` : '';
+              status.textContent = format(t.ocrReading, file.name) + count;
+              // 얼마나 남았는지 모르면 움직이는 막대로 보여준다.
+              if (ratio === undefined) bar.removeAttribute('value');
+              else bar.value = (i + ratio) / files.length;
+            };
+            show();
+            const { text: part } = await actions.ocr!(file, { signal, onProgress: show });
+            signal.throwIfAborted();
+            if (part.trim()) found.push(part.trim());
+          }
+        } catch (reason) {
+          if (!signal.aborted) {
+            const { code, message = String(reason) } = (reason ?? {}) as { code?: string; message?: string };
+            fail(format(t.ocrFailed, code && code in t ? t[code as keyof Messages] : message));
+          }
+        }
+        if (work !== current) return; // 편집기가 없어졌다
+        work = null;
+        setBusy(false);
+        if (signal.aborted) return;
+        // 여러 파일 중 하나가 실패해도 그때까지 읽은 것은 보여준다.
+        if (found.length) setText(found.join('\n\n'));
+        else if (error.hidden) fail(t.ocrNothing);
+        if (panel.hidden) actions.showMessage(found.length ? t.ocrDone : error.textContent!);
+      };
+      input.onchange = () => {
+        const files = [...(input.files ?? [])];
+        input.value = '';
+        if (files.length) void read(files);
+      };
+      cleanups.push(() => {
+        const current = work;
+        work = null;
+        current?.abort();
+        release();
+      });
+      preview.append(make('p', 'oe-hint', t.ocrHint));
+      fail('');
+      setText('');
+      setBusy(false);
+      panel.append(panes, error, foot);
+      // 편집기보다 넓어지지 않게 한다. 좁은 화면에서는 화면 너비를 따른다.
+      panel.addEventListener('oe-open', () => {
+        panel.style.maxWidth = panel.closest('.oe-compact') ? '' : `${panel.closest('.oe-root')!.clientWidth - 12}px`;
+      });
     });
   }
 

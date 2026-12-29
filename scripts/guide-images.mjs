@@ -44,7 +44,7 @@ async function start(html, height = 300) {
   await page.evaluate(([value, h]) => {
     window.editor.setView('edit');
     window.editor.setHeight(h);
-    window.editor.setWidth(960);
+    window.editor.setWidth(940);
     window.editor.setHTML(value);
   }, [html, height]);
 }
@@ -148,6 +148,17 @@ await tool('템플릿 추가').click();
 await page.locator('.oe-notice button').last().click(); // 알림을 닫으면 창도 닫힌다
 await tool('템플릿').click();
 await shot('33-template-mine');
+await start('<p></p>', 560);
+{
+  const paper = await browser.newPage({ viewport: { width: 700, height: 300 } });
+  await paper.setContent('<body style="margin:32px;background:#fff;font:26px/1.7 \'Malgun Gothic\'">회의 결과를 알려 드립니다.<br>다음 회의는 12월 29일입니다.<br>장소는 본사 회의실입니다.');
+  const buffer = await paper.screenshot();
+  await paper.close();
+  await tool('글자 읽기 (OCR)').click();
+  await page.locator('.oe-ocr input[type="file"]').setInputFiles({ name: '회의.png', mimeType: 'image/png', buffer });
+  await page.waitForFunction(() => document.querySelector('.oe-ocr textarea').value, null, { timeout: 60_000 });
+  await shot('35-ocr');
+}
 await start('<p></p>', 480);
 await tool('레이아웃').click();
 await shot('32-layout');

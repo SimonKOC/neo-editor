@@ -1,4 +1,5 @@
 import { exportDocx, importDocx } from '@neo-editor/docx';
+import { createOcr } from '@neo-editor/ocr';
 import { NeoEditor, toEml, type Design, type EditorColors } from '@neo-editor/ui';
 
 const LOST = { images: '그림', shapes: '도형', notes: '각주', equations: '수식' };
@@ -10,6 +11,7 @@ const editor = NeoEditor.create('#editor', {
   characterCount: true,
   uploadImage: '/api/images', // vite.config.ts가 받아 서버 폴더에 저장한다
   uploadFile: '/api/files',
+  ocr: createOcr({ files: '/ocr' }), // vite.config.ts가 패키지의 파일을 보여준다
   autosave: { key: 'demo' },
   author: '데모 사용자',
   variables: ['이름', '회사', '직책'],

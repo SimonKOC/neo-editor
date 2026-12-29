@@ -3,7 +3,7 @@
 그림으로 된 글쓰기 안내는 [사용 설명서](07-user-guide.md)에 있습니다. 기능별 세부 동작은 [화면 사용법](#화면-사용법)을, 페이지에 에디터를 넣는 개발자는 [페이지에 넣기](#페이지에-넣기)부터 보면 됩니다.
 
 - **글쓰기:** [화면 사용법](#화면-사용법) · [단축키](#단축키)
-- **적용:** [페이지에 넣기](#페이지에-넣기) · [본문 저장하고 불러오기](#본문-저장하고-불러오기) · [이미지 업로드](#이미지-업로드) · [파일 첨부](#파일-첨부) · [Vue](#vue) · [React](#react)
+- **적용:** [페이지에 넣기](#페이지에-넣기) · [본문 저장하고 불러오기](#본문-저장하고-불러오기) · [이미지 업로드](#이미지-업로드) · [파일 첨부](#파일-첨부) · [글자 읽기 연결](#글자-읽기-연결) · [Vue](#vue) · [React](#react)
 - **설정:** [옵션](#옵션) · [메서드](#메서드) · [임시 저장](#임시-저장)
 - **연동:** [Word 파일](#word-파일) · [공동 편집](#공동-편집) · [메일 보내기](#메일-보내기) · [메일 서버](#메일-서버)
 - [자주 겪는 문제](#자주-겪는-문제)
@@ -96,6 +96,18 @@
 ### 파일 첨부하기
 
 `파일 첨부`로 고르거나 본문에 끌어다 놓으면 이름과 크기가 적힌 링크가 들어갑니다. 글을 보는 사람이 누르면 파일을 내려받습니다. 지울 때는 글자처럼 `Backspace`를 누릅니다. 페이지에 파일을 저장할 서버가 연결되어 있을 때만 버튼이 보입니다. 메일에는 파일이 아니라 내려받는 링크가 들어갑니다.
+
+### 글자 읽기 (OCR)
+
+이미지나 PDF 속의 글자를 고칠 수 있는 글로 바꿉니다. 사이트에서 연결했을 때만 버튼이 보입니다.
+
+1. `글자 읽기 (OCR)`를 누르고 `파일 선택`에서 PNG, JPG, GIF, WebP, BMP, PDF 파일을 고릅니다. 여러 개를 고르면 이어서 읽습니다.
+2. 왼쪽의 `원본`과 오른쪽의 `읽은 글`을 비교하며 틀린 글자를 고칩니다. 원본 이미지를 누르면 실제 크기로 커지고, 다시 누르면 돌아옵니다.
+3. `본문에 넣기`를 누르면 커서 자리에 한 줄이 한 문단으로 들어갑니다.
+
+창은 편집기 너비에 맞춰 최대 1100px까지 커집니다. 편집기가 좁거나 휴대폰이면 원본이 위, 읽은 글이 아래에 놓입니다.
+
+읽는 동안 창을 닫고 글을 써도 되고, 끝나면 알려 줍니다. `취소`를 누르면 그만둡니다. 글씨체, 크기, 표 모양은 옮기지 않고 글자만 가져옵니다.
 
 ### Word, Excel, 한글에서 붙여넣기
 
@@ -429,6 +441,49 @@ NeoEditor.create('#editor', { uploadImage: '/api/images', uploadFile: '/api/file
 - **권한:** 글을 볼 수 있는 사람만 받아야 하는 파일이라면 내려받는 주소에서도 로그인을 확인하세요.
 - **메일:** 용량 때문에 메일에 넣지 않고 링크로 보냅니다. 받는 사람이 열 수 있는 주소여야 합니다.
 
+## 글자 읽기 연결
+
+`ocr` 옵션을 주면 이미지와 PDF에서 글자를 읽는 버튼이 보입니다. 브라우저 안에서 읽거나 서버에 맡길 수 있습니다.
+
+### 브라우저에서 읽기
+
+`@neo-editor/ocr`는 한국어와 영어를 읽습니다. 파일을 밖으로 보내지 않고, 인터넷이 없는 사내망에서도 됩니다.
+
+먼저 엔진과 언어 데이터를 사이트의 공개 폴더에 복사합니다. 모두 약 20MB이며, 그중 브라우저가 쓰는 것만 처음 한 번 내려받습니다.
+
+```powershell
+npx neo-editor-ocr public/ocr
+```
+
+```js
+import { createOcr } from '@neo-editor/ocr';
+
+NeoEditor.create('#editor', { ocr: createOcr({ files: '/ocr' }) }); // 복사한 폴더의 주소
+```
+
+- **파일 형식:** 서버가 `.js`와 `.mjs`를 `text/javascript`로 보내야 합니다. 폴더는 에디터가 있는 페이지와 같은 도메인에 두세요.
+- **PDF:** 글이 들어 있는 쪽은 그 글을 그대로 꺼내고, 스캔한 쪽만 글자를 읽습니다. 암호가 걸린 PDF는 읽을 수 없습니다.
+- **정확도:** 화면이나 문서를 또렷하게 찍은 이미지에 맞습니다. 비슷한 글자나 숫자를 틀릴 수 있으므로 금액과 번호는 꼭 확인해야 합니다. 손글씨는 거의 읽지 못하고, 몇 줄뿐인 2단 글은 좌우가 섞일 수 있습니다.
+- **다른 언어:** `languages: ['kor', 'eng', 'jpn']`처럼 주고, 그 언어의 `jpn.traineddata.gz`를 같은 폴더에 넣습니다.
+- **CSP:** `script-src`에 `'self' 'wasm-unsafe-eval'`, `worker-src`에 `'self'`, 원본을 보여주는 `img-src`와 `frame-src`에 `blob:`이 필요합니다.
+- **에디터 없이 쓰기:** `const { text } = await createOcr({ files: '/ocr' })(file);`
+
+### 서버에서 읽기
+
+사내 OCR이나 클라우드 OCR을 쓰거나, `<script>`로만 에디터를 넣은 페이지라면 서버 주소를 적습니다.
+
+```js
+NeoEditor.create('#editor', { ocr: '/api/ocr' }); // 주소는 예시
+```
+
+| | 내용 |
+|---|---|
+| 요청 | `POST`, `multipart/form-data`. 파일은 `file` 칸에 하나씩 |
+| 성공 응답 | `{ "text": "읽은 글" }`. 줄은 `\n`으로 나눔 |
+| 실패 응답 | 400 이상의 상태와 `{ "message": "이유" }`. 이유가 창에 표시됨 |
+
+로그인과 파일 크기는 서버에서 확인하세요. 클라우드의 비밀 키는 페이지에 적지 말고 서버에 두세요. 요청 형식이 다르면 주소 대신 `async (file, { onProgress, signal }) => ({ text })` 함수를 줍니다. `onProgress(0.5)`로 진행 정도를 알리고, 사용자가 취소하면 `signal`이 중단됩니다.
+
 ## 템플릿 저장
 
 사용자가 추가한 템플릿은 기본으로 이 브라우저에 저장됩니다. 서버나 DB에 저장하려면 `userTemplates`에 서버 주소를 적습니다.
@@ -570,6 +625,7 @@ function Page() {
 | `readOnly` | `false` | 읽기 전용 |
 | `uploadImage` | 없음 | 이미지를 받을 서버 주소(`'/api/images'`) 또는 `async (file) => ({ url })`. 없으면 base64로 문서에 넣음. [이미지 업로드](#이미지-업로드) 참고 |
 | `uploadFile` | 없음 | 첨부 파일을 받을 서버 주소(`'/api/files'`) 또는 `async (file) => ({ url })`. 없으면 `파일 첨부` 버튼이 보이지 않음. [파일 첨부](#파일-첨부) 참고 |
+| `ocr` | 없음 | 이미지와 PDF에서 글자를 읽을 방법. `createOcr({ files })`, 서버 주소(`'/api/ocr'`), 또는 `async (file, { onProgress, signal }) => ({ text })`. 없으면 `글자 읽기` 버튼이 보이지 않음. [글자 읽기 연결](#글자-읽기-연결) 참고 |
 | `tabs` | `true` | 아래쪽의 편집/HTML/미리보기 탭 |
 | `autosave` | 없음 | `{ key }`. 작성 중인 글을 브라우저에 임시 저장. 아래 [임시 저장](#임시-저장) 참고 |
 | `characterCount` | `false` | 아래쪽에 글자 수 표시 |
@@ -590,9 +646,9 @@ function Page() {
 | `collaboration` | 없음 | 공동 편집 연결. 아래 [공동 편집](#공동-편집) 참고 |
 | `nonce` | 없음 | CSP를 쓰는 페이지의 스타일 nonce |
 
-도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `spacing` `letterSpacing` `bulletList` `orderedList` `multilevelList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `video` `file` `table` `symbol` `template` `layout` `toc` `signature` `variable` `find` `track` `comment` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. `fullscreen`은 배열의 순서와 상관없이 툴바 오른쪽 위에 놓입니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
+도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `spacing` `letterSpacing` `bulletList` `orderedList` `multilevelList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `video` `file` `table` `symbol` `template` `layout` `toc` `signature` `variable` `ocr` `find` `track` `comment` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. `fullscreen`은 배열의 순서와 상관없이 툴바 오른쪽 위에 놓입니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
 
-툴바의 줄 수는 너비에 따라 달라집니다. 모든 도구를 켠 상태에서 너비가 989px 이상이면 기본 도구 2줄과 표 도구 1줄, 모두 3줄입니다. 글꼴이나 화면 언어에 따라 조금 달라질 수 있습니다. 더 좁은 자리에서는 `toolbar`로 도구를 줄이거나 `toolbarCollapsed`로 접어 두세요.
+툴바의 줄 수는 너비에 따라 달라집니다. 모든 도구를 켠 상태에서 너비가 960px 이상이면 기본 도구 2줄과 표 도구 1줄, 모두 3줄입니다. 글꼴이나 화면 언어에 따라 조금 달라질 수 있습니다. 더 좁은 자리에서는 `toolbar`로 도구를 줄이거나 `toolbarCollapsed`로 접어 두세요.
 
 크기와 툴바 접기는 HTML 태그에도 적을 수 있습니다. `data-height`, `data-min-height`, `data-max-height`, `data-width`, `data-min-width`, `data-max-width`, `data-toolbar-collapsible`, `data-toolbar-collapsed`, `data-design`, `data-theme`, `data-accent-color`, `data-toolbar-color`, `data-footer-color`, `data-border-color`, `data-radius`를 쓰고, 코드에서 같은 옵션을 주면 코드가 우선합니다.
 
@@ -803,5 +859,6 @@ node examples/mail-server/server.mjs
 | 툴바가 보이지 않음 | `toolbar: false`, `readOnly`, 또는 `toolbarCollapsible: false`로 접은 상태인지 확인 |
 | 추가한 템플릿이나 서명이 다른 PC에서 보이지 않음 | 기본으로 브라우저에 저장됨. [`userTemplates`](#템플릿-저장)와 `signature`를 서버에 연결 |
 | 한 PC를 여러 사람이 쓰는데 템플릿이 섞임 | `userTemplates: { key: userId }`로 나눔 |
-| `파일 첨부`나 `받는 사람 정보` 버튼이 없음 | [`uploadFile`](#파일-첨부), [`variables`](#메일-보내기)를 줬는지 확인 |
+| `글자 읽기`에서 필요한 파일을 불러오지 못했다고 나옴 | `files`에 적은 폴더에 파일을 복사했는지, `.mjs`를 `text/javascript`로 보내는지 확인 |
+| `파일 첨부`, `받는 사람 정보`, `글자 읽기` 버튼이 없음 | [`uploadFile`](#파일-첨부), [`variables`](#메일-보내기), [`ocr`](#글자-읽기-연결)을 줬는지 확인 |
 | `unknown toolbar item` 오류 | `toolbar`의 도구 이름을 [옵션](#옵션)의 목록과 비교 |

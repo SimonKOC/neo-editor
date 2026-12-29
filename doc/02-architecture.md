@@ -26,13 +26,14 @@ my-editor/
     mail-server/    Node 발송 모듈 (SMTP)
     react/, vue/    얇은 래퍼
     docx/           .docx 불러오기와 내보내기
+    ocr/            이미지와 PDF에서 글자 읽기 (브라우저)
     collab/         공동 편집 연결 (Yjs)
     collab-server/  공동 편집 WebSocket 서버
   apps/demo/      데모 및 테스트 페이지
   doc/            설계 문서
 ```
 
-`docx`, `collab`, 서버 패키지는 필요한 곳에서만 설치한다. `ui`는 이들에 의존하지 않으며, 버튼은 `customTools`로 연결한다. `<script>`용 단일 파일에도 들어 있지 않다.
+`docx`, `ocr`, `collab`, 서버 패키지는 필요한 곳에서만 설치한다. `ui`는 이들에 의존하지 않으며, 버튼은 `customTools`로, `ocr`는 같은 이름의 옵션으로 연결한다. `<script>`용 단일 파일에도 들어 있지 않다.
 
 ## 제공 방식
 

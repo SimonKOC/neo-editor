@@ -16,24 +16,25 @@
     "collab": "node --conditions=@neo-editor/source examples/collab/server.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "@neo-editor/collab": "workspace:*",
+    "@neo-editor/collab-server": "workspace:*",
     "@neo-editor/core": "workspace:*",
-    "@neo-editor/paste": "workspace:*",
-    "@neo-editor/ui": "workspace:*",
+    "@neo-editor/docx": "workspace:*",
     "@neo-editor/email": "workspace:*",
+    "@neo-editor/mail-server": "workspace:*",
+    "@neo-editor/ocr": "workspace:*",
+    "@neo-editor/paste": "workspace:*",
+    "@neo-editor/react": "workspace:*",
+    "@neo-editor/ui": "workspace:*",
+    "@neo-editor/vue": "workspace:*",
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.0.0",
     "jsdom": "^31.3.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
-    "@neo-editor/mail-server": "workspace:*",
-    "@axe-core/playwright": "^4.10.0",
-    "@neo-editor/react": "workspace:*",
-    "@neo-editor/vue": "workspace:*",
-    "@neo-editor/docx": "workspace:*",
-    "@neo-editor/collab": "workspace:*",
-    "@neo-editor/collab-server": "workspace:*",
-    "yjs": "^13.6.33",
-    "y-websocket": "^3.1.0"
+    "y-websocket": "^3.1.0",
+    "yjs": "^13.6.33"
   }
 }

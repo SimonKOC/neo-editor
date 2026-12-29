@@ -20,6 +20,7 @@ import contentCss from './content.css?inline';
 import css from './style.css?inline';
 import { watchRelease } from './release';
 import { createSelectionBar } from './selection-bar';
+import { toOcrReader, type OcrReader } from './ocr';
 import { SignatureKeeper, type SignatureOptions } from './signature';
 import { DEFAULT_LAYOUTS } from './layouts';
 import { DEFAULT_TEMPLATES, type Template } from './templates';
@@ -32,6 +33,7 @@ export { bindValue } from './binding';
 export type { SignatureOptions } from './signature';
 export type { EditorColors } from './colors';
 export type { Template } from './templates';
+export type { OcrContext, OcrReader } from './ocr';
 export type { TemplateStore, UserTemplatesOptions } from './user-templates';
 export type { EmailContent, EmailOptions } from '@neo-editor/email';
 export type { CommentThread, EditorEvent, GetHTMLOptions, SetHTMLResult, TrackedChange } from '@neo-editor/core';
@@ -73,6 +75,8 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   layouts?: readonly Template[];
   /** 서명을 서버에 저장하거나 사용자마다 따로 둔다. 생략하면 이 브라우저에 저장한다. */
   signature?: SignatureOptions;
+  /** 이미지나 PDF에서 글자를 읽어 줄 서버 주소, 또는 직접 읽는 함수. @neo-editor/ocr의 createOcr()를 주면 브라우저 안에서 읽는다. 생략하면 버튼이 보이지 않는다. */
+  ocr?: string | OcrReader;
   /** 글꼴 목록. 생략하면 NeoEditor.defaultFonts */
   fonts?: readonly FontOption[];
   /** 글꼴 목록에서 이 PC에 설치된 글꼴을 불러올 수 있게 한다. 기본은 true. 지원하지 않는 브라우저에서는 보이지 않는다. */
@@ -172,13 +176,13 @@ export class NeoEditor {
       width = sizeFrom(dataset.width), minWidth = sizeFrom(dataset.minWidth), maxWidth = sizeFrom(dataset.maxWidth),
       toolbarCollapsible = flagFrom(dataset.toolbarCollapsible) ?? true, toolbarCollapsed = flagFrom(dataset.toolbarCollapsed) ?? false,
       colors = { accent: dataset.accentColor, toolbar: dataset.toolbarColor, footer: dataset.footerColor, border: dataset.borderColor }, radius = dataset.radius ? Number(dataset.radius) : undefined,
-      design = dataset.design as Design | undefined, theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, templates = DEFAULT_TEMPLATES[language] ?? DEFAULT_TEMPLATES.ko, userTemplates, layouts = DEFAULT_LAYOUTS[language] ?? DEFAULT_LAYOUTS.ko, signature, ...rest
+      design = dataset.design as Design | undefined, theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, templates = DEFAULT_TEMPLATES[language] ?? DEFAULT_TEMPLATES.ko, userTemplates, layouts = DEFAULT_LAYOUTS[language] ?? DEFAULT_LAYOUTS.ko, signature, ocr, ...rest
     } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
     const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], selectionToolbar, imageToolbar = toolbar !== false, ...coreOptions } = rest;
     // 올릴 곳이 없으면 파일을 첨부할 수 없다.
     const shown: readonly ToolbarItem[] = (toolbar || []).filter(
-      (item) => (item !== 'file' || options.uploadFile) && (item !== 'template' || templates.length || userTemplates) && (item !== 'layout' || layouts.length) && (item !== 'variable' || options.variables?.length),
+      (item) => (item !== 'file' || options.uploadFile) && (item !== 'ocr' || ocr) && (item !== 'template' || templates.length || userTemplates) && (item !== 'layout' || layouts.length) && (item !== 'variable' || options.variables?.length),
     );
     const selectionItems = selectionToolbar ?? DEFAULT_SELECTION_TOOLBAR.filter((item) => item === '|' || shown.includes(item));
     this.nonce = options.nonce;
@@ -255,6 +259,7 @@ export class NeoEditor {
         signature: new SignatureKeeper(signature),
         variables: options.variables ?? [],
         openCrop: () => this.cropper.open(),
+        ocr: ocr ? toOcrReader(ocr) : null,
         custom: Object.fromEntries(
           Object.entries(customTools).map(([name, tool]) => [name, { ...tool, run: () => tool.run(this) }]),
         ),
