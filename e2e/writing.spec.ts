@@ -40,7 +40,7 @@ test.beforeEach(({ page }) => openDemo(page));
 test('템플릿을 견본을 보고 골라 넣고, 실행 취소한다', async ({ page }) => {
   await set(page, '');
   await tool(page, '템플릿').click();
-  await expect(page.locator('.oe-templates .oe-thumb')).toHaveCount(5);
+  await expect(page.locator('.oe-template-list:not(.oe-template-mine) .oe-thumb')).toHaveCount(5);
   await shot(page, 'template');
   await axe(page, '.oe-templates');
   await tool(page, '회의록').click();
@@ -53,6 +53,77 @@ test('템플릿을 견본을 보고 골라 넣고, 실행 취소한다', async (
   await shot(page, 'template-in');
   await page.keyboard.press('Control+z');
   expect(await page.evaluate(() => (window as any).editor.isEmpty())).toBe(true);
+});
+
+test('쓴 글을 이름을 정해 템플릿으로 추가하고, 다른 글에 넣고, 삭제한다', async ({ page }) => {
+  await set(page, '');
+  await tool(page, '템플릿').click();
+  const name = page.getByRole('textbox', { name: '템플릿 이름' });
+  await expect(name).toBeDisabled(); // 쓴 글이 없다
+  await page.keyboard.press('Escape');
+
+  const title = '우리 견적서';
+  const written = '<h2>견적서</h2><p>금액: <strong>10,000원</strong></p>';
+  await set(page, written);
+  await tool(page, '템플릿').click();
+  const add = tool(page, '템플릿 추가');
+  await add.click();
+  await expect(page.locator('.oe-templates [role=alert]')).toHaveText('템플릿 이름을 적으세요.');
+  await name.fill('회의록');
+  await add.click();
+  await expect(page.locator('.oe-templates [role=alert]')).toHaveText('같은 이름의 템플릿이 있습니다.');
+  await name.fill(title);
+  await name.press('Enter');
+  await expect(page.locator('.oe-notice')).toContainText(title);
+  await expect(tool(page, title)).toBeVisible();
+  await expect(name).toHaveValue('');
+  expect(await html(page)).toBe(written); // 쓰던 글은 그대로다
+  await axe(page, '.oe-templates');
+  await shot(page, 'template-mine');
+
+  // 새로 열어도 남아 있고, 넣을 수 있다
+  await openDemo(page);
+  await set(page, '');
+  await tool(page, '템플릿').click();
+  await tool(page, title).click();
+  expect(await html(page)).toBe(written);
+
+  // 한 번 묻고 지운다. 카드의 나머지 부분을 눌러도 본문에 들어가지 않는다
+  await tool(page, '템플릿').click();
+  await tool(page, `${title} 삭제`).click();
+  await axe(page, '.oe-templates');
+  await shot(page, 'template-delete');
+  await tool(page, '취소').click();
+  await expect(tool(page, title)).toBeVisible();
+  await tool(page, `${title} 삭제`).click();
+  await tool(page, '삭제').click();
+  await expect(tool(page, title)).toHaveCount(0);
+  await expect(name).toBeVisible();
+  expect(await html(page)).toBe(written);
+  await openDemo(page);
+  await tool(page, '템플릿').click();
+  await expect(tool(page, '회의록')).toBeVisible();
+  await expect(tool(page, title)).toHaveCount(0);
+});
+
+test('템플릿을 저장하지 못하면 이유를 보여주고 적은 이름을 남긴다', async ({ page }) => {
+  await set(page, '<p>글</p>');
+  // 저장 공간을 다 채운다
+  await page.evaluate(() => {
+    for (let size = 4_000_000; size >= 1; size = Math.floor(size / 2)) {
+      try {
+        for (let i = 0; ; i++) localStorage.setItem(`fill-${size}-${i}`, 'x'.repeat(size));
+      } catch {
+        // 더 작은 값으로 채운다
+      }
+    }
+  });
+  await tool(page, '템플릿').click();
+  await page.getByRole('textbox', { name: '템플릿 이름' }).fill('견적');
+  await tool(page, '템플릿 추가').click();
+  await expect(page.locator('.oe-templates [role=alert]')).toContainText('저장 공간이 모자랍니다');
+  await expect(page.getByRole('textbox', { name: '템플릿 이름' })).toHaveValue('견적');
+  await expect(tool(page, '템플릿 추가')).toBeEnabled();
 });
 
 test('레이아웃을 모두 본문 너비에 맞춰 넣고, 저장했다 열어도 같다', async ({ page }) => {

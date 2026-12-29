@@ -23,6 +23,7 @@ import { createSelectionBar } from './selection-bar';
 import { SignatureKeeper, type SignatureOptions } from './signature';
 import { DEFAULT_LAYOUTS } from './layouts';
 import { DEFAULT_TEMPLATES, type Template } from './templates';
+import { createTemplateStore, type TemplateStore, type UserTemplatesOptions } from './user-templates';
 import { isTouch } from './touch';
 import { createToolbar, DEFAULT_SELECTION_TOOLBAR, DEFAULT_TOOLBAR, type ToolbarItem } from './toolbar';
 
@@ -31,6 +32,7 @@ export { bindValue } from './binding';
 export type { SignatureOptions } from './signature';
 export type { EditorColors } from './colors';
 export type { Template } from './templates';
+export type { TemplateStore, UserTemplatesOptions } from './user-templates';
 export type { EmailContent, EmailOptions } from '@neo-editor/email';
 export type { CommentThread, EditorEvent, GetHTMLOptions, SetHTMLResult, TrackedChange } from '@neo-editor/core';
 export type { ToolbarItem } from './toolbar';
@@ -65,6 +67,8 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   autosave?: AutosaveOptions;
   /** 템플릿 버튼으로 고를 양식. 생략하면 NeoEditor.defaultTemplates, 빈 배열이면 버튼이 보이지 않는다. */
   templates?: readonly Template[];
+  /** 사용자가 추가한 템플릿은 이 브라우저에 저장한다. 서버나 DB에 저장하려면 서버 주소나 함수들을, 브라우저 안에서 사용자마다 나누려면 key를 준다. false면 추가할 수 없다. */
+  userTemplates?: string | UserTemplatesOptions | TemplateStore | false;
   /** 레이아웃 버튼으로 고를 단 나누기. 생략하면 NeoEditor.defaultLayouts, 빈 배열이면 버튼이 보이지 않는다. */
   layouts?: readonly Template[];
   /** 서명을 서버에 저장하거나 사용자마다 따로 둔다. 생략하면 이 브라우저에 저장한다. */
@@ -168,13 +172,13 @@ export class NeoEditor {
       width = sizeFrom(dataset.width), minWidth = sizeFrom(dataset.minWidth), maxWidth = sizeFrom(dataset.maxWidth),
       toolbarCollapsible = flagFrom(dataset.toolbarCollapsible) ?? true, toolbarCollapsed = flagFrom(dataset.toolbarCollapsed) ?? false,
       colors = { accent: dataset.accentColor, toolbar: dataset.toolbarColor, footer: dataset.footerColor, border: dataset.borderColor }, radius = dataset.radius ? Number(dataset.radius) : undefined,
-      design = dataset.design as Design | undefined, theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, templates = DEFAULT_TEMPLATES[language] ?? DEFAULT_TEMPLATES.ko, layouts = DEFAULT_LAYOUTS[language] ?? DEFAULT_LAYOUTS.ko, signature, ...rest
+      design = dataset.design as Design | undefined, theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, templates = DEFAULT_TEMPLATES[language] ?? DEFAULT_TEMPLATES.ko, userTemplates, layouts = DEFAULT_LAYOUTS[language] ?? DEFAULT_LAYOUTS.ko, signature, ...rest
     } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
     const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], selectionToolbar, imageToolbar = toolbar !== false, ...coreOptions } = rest;
     // 올릴 곳이 없으면 파일을 첨부할 수 없다.
     const shown: readonly ToolbarItem[] = (toolbar || []).filter(
-      (item) => (item !== 'file' || options.uploadFile) && (item !== 'template' || templates.length) && (item !== 'layout' || layouts.length) && (item !== 'variable' || options.variables?.length),
+      (item) => (item !== 'file' || options.uploadFile) && (item !== 'template' || templates.length || userTemplates) && (item !== 'layout' || layouts.length) && (item !== 'variable' || options.variables?.length),
     );
     const selectionItems = selectionToolbar ?? DEFAULT_SELECTION_TOOLBAR.filter((item) => item === '|' || shown.includes(item));
     this.nonce = options.nonce;
@@ -246,6 +250,7 @@ export class NeoEditor {
         offerLocalFonts: (load) => this.showNotice(this.messages.localFontsAsk, { label: this.messages.localFontsAllow, run: load }),
         showMessage: (message) => this.showNotice(message),
         templates,
+        userTemplates: userTemplates === false ? null : createTemplateStore(userTemplates),
         layouts,
         signature: new SignatureKeeper(signature),
         variables: options.variables ?? [],

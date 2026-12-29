@@ -7,6 +7,7 @@ import { drawIcon, ICONS, type Icon } from './icons';
 import { createRowResize } from './row-resize';
 import type { SignatureKeeper } from './signature';
 import type { Template } from './templates';
+import type { TemplateStore } from './user-templates';
 import { createTouchDrag } from './touch';
 
 interface Actions {
@@ -22,6 +23,8 @@ interface Actions {
   offerLocalFonts: (load: () => void) => void;
   showMessage: (message: string) => void;
   templates: readonly Template[];
+  /** null이면 사용자가 템플릿을 추가할 수 없다. */
+  userTemplates: TemplateStore | null;
   layouts: readonly Template[];
   signature: SignatureKeeper;
   variables: readonly string[];
@@ -305,8 +308,14 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     }),
     multilevelList: () => button(ICONS.multilevelList, t.multilevelList, () => chain().toggleMultilevelList().run(), { active: () => core.isMultilevelList() }),
     spacing: spacingPicker,
-    template: () => samplePicker(ICONS.template, t.template, t.templateHint, actions.templates, (html) => core.insertHTML(html, 'start')),
-    layout: () => samplePicker(ICONS.layout, t.layout, t.layoutHint, actions.layouts, (html) => core.insertLayout(html), 'oe-layouts'),
+    template: templatePicker,
+    layout: () => popup(ICONS.layout, t.layout, (panel, close) => {
+      panel.classList.add('oe-templates', 'oe-layouts');
+      samples(panel, t.layoutHint, actions.layouts, (html) => {
+        close();
+        core.insertLayout(html);
+      });
+    }),
     toc: () => button(ICONS.toc, t.toc, () => core.insertTableOfContents()),
     signature: signaturePicker,
     variable: variablePicker,
@@ -719,30 +728,151 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     return frame;
   }
 
-  /** 견본을 보고 골라 본문에 넣는 창 */
-  function samplePicker(icon: Icon, title: string, note: string, samples: readonly Template[], insert: (html: string) => void, ...classNames: string[]) {
-    return popup(icon, title, (panel, close) => {
-      panel.classList.add('oe-templates', ...classNames);
-      const list = document.createElement('div');
-      list.className = 'oe-template-list';
-      const hint = document.createElement('p');
-      hint.textContent = note;
-      panel.append(list, hint);
-      let drawn = false;
-      panel.addEventListener('oe-open', () => {
-        if (drawn) return; // 견본은 처음 열 때 한 번만 그린다
-        drawn = true;
-        for (const { name, html } of samples) {
-          const item = button(name, name, () => {
-            close();
-            insert(html);
-          });
-          // 견본의 글자가 버튼의 이름으로 읽히지 않게 버튼 밖에 둔다. 견본을 눌러도 버튼이 눌린다.
-          const card = document.createElement('div');
-          card.className = 'oe-template';
-          card.append(thumbnail(html), item);
-          list.append(card);
+  function sampleCard({ name, html }: Template, insert: (html: string) => void) {
+    // 견본의 글자가 버튼의 이름으로 읽히지 않게 버튼 밖에 둔다. 견본을 눌러도 버튼이 눌린다.
+    const card = document.createElement('div');
+    card.className = 'oe-template';
+    card.append(thumbnail(html), button(name, name, () => insert(html)));
+    return card;
+  }
+
+  /** 견본 목록과 안내. 목록을 담은 스크롤 영역을 돌려준다. */
+  function samples(panel: HTMLElement, note: string, items: readonly Template[], insert: (html: string) => void) {
+    const scroll = document.createElement('div');
+    scroll.className = 'oe-template-scroll';
+    const list = document.createElement('div');
+    list.className = 'oe-template-list';
+    scroll.append(list);
+    const hint = document.createElement('p');
+    hint.textContent = note;
+    panel.append(scroll, hint);
+    // 견본은 처음 열 때 한 번만 그린다
+    panel.addEventListener('oe-open', () => list.append(...items.map((item) => sampleCard(item, insert))), { once: true });
+    return scroll;
+  }
+
+  function templatePicker() {
+    return popup(ICONS.template, t.template, (panel, close) => {
+      panel.classList.add('oe-templates');
+      const insert = (html: string) => {
+        close();
+        core.insertHTML(html, 'start');
+      };
+      const scroll = samples(panel, t.templateHint, actions.templates, insert);
+      const store = actions.userTemplates;
+      if (!store) return;
+      let items: Template[] = [];
+
+      const heading = (text: string) => Object.assign(document.createElement('div'), { className: 'oe-template-title', textContent: text });
+      const mine = document.createElement('div');
+      mine.className = 'oe-template-list oe-template-mine';
+      const titles = [heading(t.templateMine), heading(t.templateDefault)];
+      scroll.prepend(titles[0], mine, titles[1]);
+
+      const form = document.createElement('div');
+      form.className = 'oe-template-add';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 40;
+      input.setAttribute('aria-label', t.templateName);
+      const error = document.createElement('p');
+      error.className = 'oe-link-error';
+      error.setAttribute('role', 'alert');
+      const fail = (message: string) => {
+        if (message) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+        error.textContent = message;
+        error.hidden = !message;
+      };
+      const failed = (error: unknown) => fail(error instanceof DOMException && error.name === 'QuotaExceededError' ? t.templateFull : format(t.templateFailed, error instanceof Error ? error.message : String(error)));
+      const setBusy = (busy: boolean) => {
+        input.readOnly = busy;
+        save.disabled = busy || core.isEmpty();
+      };
+      const add = async () => {
+        if (save.disabled) return;
+        const name = input.value.trim();
+        const isUsed = [...items, ...actions.templates].some((item) => item.name === name);
+        const problem = !name ? t.templateNoName : isUsed ? t.templateSameName : '';
+        fail(problem);
+        if (problem) return input.focus();
+        // 댓글과 변경 기록은 이 글에만 해당하므로 빼고 저장한다.
+        const template = { name, html: core.getHTML({ changes: 'accept', comments: 'remove' }) };
+        setBusy(true);
+        try {
+          await store.add(template);
+          items = [template, ...items];
+          input.value = '';
+          draw();
+          scroll.scrollTop = 0;
+          actions.showMessage(format(t.templateAdded, name));
+        } catch (error) {
+          failed(error);
         }
+        setBusy(false);
+      };
+      input.oninput = () => fail('');
+      input.onkeydown = (event) => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault(); // 편집기를 감싼 폼이 전송되지 않게 한다
+        void add();
+      };
+      const save = button(t.templateAdd, t.templateAdd, () => void add());
+      save.classList.add('oe-primary');
+      save.title = t.templateAddHint;
+      form.append(input, save);
+      panel.prepend(form, error);
+
+      /** 되돌릴 수 없으므로 카드 위에서 한 번 더 묻는다. */
+      const askDelete = (card: HTMLElement, name: string, from: HTMLElement) => {
+        const ask = document.createElement('div');
+        ask.className = 'oe-template-ask';
+        ask.setAttribute('role', 'group');
+        ask.setAttribute('aria-label', format(t.templateDelete, name));
+        const yes = button(t.templateDeleteYes, t.templateDeleteYes, async () => {
+          yes.disabled = no.disabled = true;
+          try {
+            await store.remove(name);
+          } catch (error) {
+            ask.remove();
+            return failed(error);
+          }
+          items = items.filter((item) => item.name !== name);
+          draw();
+          (input.disabled ? panel.querySelector<HTMLElement>('.oe-template .oe-btn') : input)?.focus();
+        });
+        yes.classList.add('oe-danger');
+        const no = button(t.cancel, t.cancel, () => {
+          ask.remove();
+          from.focus();
+        });
+        ask.append(Object.assign(document.createElement('span'), { textContent: t.templateDeleteAsk }), yes, no);
+        card.append(ask);
+        no.focus();
+      };
+      const draw = () => {
+        mine.replaceChildren(...items.map((item) => {
+          const card = sampleCard(item, insert);
+          const remove = button(ICONS.trash, format(t.templateDelete, item.name), () => askDelete(card, item.name, remove));
+          remove.classList.add('oe-template-remove');
+          card.append(remove);
+          return card;
+        }));
+        titles[0].hidden = mine.hidden = !items.length;
+        titles[1].hidden = !items.length || !actions.templates.length;
+      };
+      panel.addEventListener('oe-open', () => {
+        input.disabled = core.isEmpty();
+        setBusy(false);
+        input.placeholder = input.disabled ? t.templateEmpty : t.templateName;
+        fail('');
+        draw(); // 새 목록이 올 때까지 지난번 목록을 보여준다
+        store.load().then((loaded) => {
+          // 삭제할지 묻는 중이면 그대로 둔다
+          if (JSON.stringify(loaded) === JSON.stringify(items)) return;
+          items = loaded;
+          draw();
+        }, failed);
       });
     });
   }

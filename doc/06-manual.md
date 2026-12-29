@@ -45,6 +45,7 @@
 ### 템플릿, 레이아웃, 목차, 서명
 
 - **템플릿:** `템플릿`에서 견본을 보고 회의록, 주간 보고, 공지, 기안서, 업무 메일 중 하나를 고릅니다. 커서 자리에 들어가고 `Ctrl+Z`로 되돌릴 수 있습니다.
+- **내 템플릿:** 글을 쓰고 `템플릿`에서 이름을 적은 뒤 `템플릿 추가`나 `Enter`를 누르면 글 전체가 `내 템플릿`에 들어갑니다. 댓글은 빼고 변경 기록은 적용한 내용으로 저장합니다. 이미 있는 이름은 쓸 수 없습니다. 견본의 휴지통 버튼을 누르고 `삭제`를 누르면 지워지며 되돌릴 수 없습니다. 기본 템플릿은 지울 수 없습니다. 기본으로 이 브라우저에만 저장되어 다른 PC에서는 보이지 않습니다. 서버를 연결하면 어디서나 보입니다.
 - **레이아웃:** `레이아웃`에서 견본을 보고 2단, 3단, 제목과 2단, 왼쪽 메뉴, 오른쪽 메뉴, 머리글과 바닥글, 카드 3개, 카드 4개, 이미지와 글, 4단, 양쪽 메뉴, 이미지 카드, 비교, 숫자 강조, 큰 이미지와 3단, 일정, 프로필, 요금제, 질문과 답, 강조 상자, 단계 안내 중 하나를 고릅니다. 커서가 있는 문단이나 표 아래에(빈 문단이면 그 자리에) 본문 너비에 맞춰 들어갑니다. 테두리 없는 표이므로 표 도구로 열 너비와 배경을 바꾸고, 메일과 Word에서도 나란히 보입니다. 테두리 없는 칸은 표에 마우스를 올리면 점선으로 보이며, 점선은 저장되지 않습니다.
 - **목차:** `목차`를 누르면 제목(제목 1~4)을 모은 목차가 커서 자리에 들어갑니다. 제목을 고치면 목차도 바뀌고, 누르면 그 제목으로 갑니다. Word로 저장하면 제목으로 가는 링크가 되고, 메일에서는 링크 없이 글자만 남습니다. Word 파일을 열 때 Word가 만든 목차는 쪽 번호 없는 이 목차로 바뀝니다.
 - **서명:** 본문에 서명을 만들고 드래그해 선택한 뒤 `서명`에서 `선택한 내용을 서명으로 저장`을 누릅니다. 다음부터는 `서명 넣기`로 넣습니다. 따로 연결하지 않으면 이 브라우저에만 저장됩니다.
@@ -426,6 +427,47 @@ NeoEditor.create('#editor', { uploadImage: '/api/images', uploadFile: '/api/file
 - **권한:** 글을 볼 수 있는 사람만 받아야 하는 파일이라면 내려받는 주소에서도 로그인을 확인하세요.
 - **메일:** 용량 때문에 메일에 넣지 않고 링크로 보냅니다. 받는 사람이 열 수 있는 주소여야 합니다.
 
+## 템플릿 저장
+
+사용자가 추가한 템플릿은 기본으로 이 브라우저에 저장됩니다. 서버나 DB에 저장하려면 `userTemplates`에 서버 주소를 적습니다.
+
+```js
+NeoEditor.create('#editor', { userTemplates: '/api/templates' }); // 주소는 예시
+```
+
+### 서버가 할 일
+
+| 요청 | 하는 일 | 성공 응답 |
+|---|---|---|
+| `GET` | 로그인한 사용자의 목록. 새것이 앞에 오게 함 | `{ "templates": [{ "name": "견적서", "html": "<h1>…" }] }` |
+| `POST`, JSON `{ name, html }` | 추가 | `{}` |
+| `DELETE ?name=견적서` | 삭제 | `{}` |
+
+실패하면 400 이상의 상태와 `{ "message": "이유" }`를 돌려줍니다. 이유가 템플릿 창에 표시됩니다.
+
+- **사용자마다 나누기:** 같은 사이트의 주소면 로그인 쿠키가 함께 갑니다. 사용자는 요청에 적힌 값이 아니라 로그인 정보로 구분하세요.
+- **DB:** `templates(user_id, name, html, created_at)` 표에 `(user_id, name)`을 고유 키로 두면 됩니다. 팀이 함께 쓰는 템플릿은 `user_id` 대신 팀 번호로 나눕니다.
+- **검증:** 이름과 내용의 길이를 제한하세요. 에디터는 템플릿을 넣을 때 스크립트를 걸러내지만, 다른 화면에서 HTML을 보여준다면 서버에서도 걸러야 합니다.
+
+### 직접 저장하기
+
+인증 헤더를 붙이거나 요청 형식이 다르면 주소 대신 함수를 줍니다. 오류를 던지면 메시지가 템플릿 창에 표시됩니다.
+
+```js
+const call = async (path, init) => {
+  const response = await fetch(path, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } });
+  if (!response.ok) throw new Error('다시 로그인해 주세요.');
+  return response.json();
+};
+NeoEditor.create('#editor', {
+  userTemplates: {
+    load: () => call('/my/templates'), // [{ name, html }]
+    add: (template) => call('/my/templates', { method: 'POST', body: JSON.stringify(template) }),
+    remove: (name) => call(`/my/templates/${encodeURIComponent(name)}`, { method: 'DELETE' }),
+  },
+});
+```
+
 ## Vue
 
 ### HTML 본문에 바로 쓰기
@@ -529,7 +571,8 @@ function Page() {
 | `tabs` | `true` | 아래쪽의 편집/HTML/미리보기 탭 |
 | `autosave` | 없음 | `{ key }`. 작성 중인 글을 브라우저에 임시 저장. 아래 [임시 저장](#임시-저장) 참고 |
 | `characterCount` | `false` | 아래쪽에 글자 수 표시 |
-| `templates` | `NeoEditor.defaultTemplates[language]` | `템플릿` 버튼으로 고를 양식. `[{ name: '견적서', html: '<h1>견적서</h1>' }]`. 기본 양식에 더하려면 `[...NeoEditor.defaultTemplates.ko, 내양식]`, 빈 배열이면 버튼이 보이지 않음 |
+| `templates` | `NeoEditor.defaultTemplates[language]` | `템플릿` 버튼으로 고를 양식. `[{ name: '견적서', html: '<h1>견적서</h1>' }]`. 기본 양식에 더하려면 `[...NeoEditor.defaultTemplates.ko, 내양식]`, 빈 배열이면 `userTemplates`를 주지 않는 한 버튼이 보이지 않음 |
+| `userTemplates` | 이 브라우저에 저장 | 사용자가 추가하는 템플릿을 둘 곳. 서버 주소(`'/api/templates'`), 직접 저장하는 `{ load, add, remove }`, 브라우저 안에서 사용자마다 나누는 `{ key: userId }`. `false`면 추가할 수 없음. [템플릿 저장](#템플릿-저장) 참고 |
 | `layouts` | `NeoEditor.defaultLayouts[language]` | `레이아웃` 버튼으로 고를 단 나누기. `templates`와 같은 `[{ name, html }]`. 표로 만들고 모든 셀에 `colwidth`를 적으면 그 비율로 본문 너비에 맞춤. 빈 배열이면 버튼이 보이지 않음 |
 | `signature` | 이 브라우저에 저장 | `{ html, onSave: (html) => {} }`를 주면 서버 등에 저장한 서명을 씀. 서명을 지우면 `onSave('')`. 한 브라우저를 여러 사용자가 쓰면 `{ key: userId }`로 나눔 |
 | `variables` | 없음 | 메일을 보낼 때 바꿀 자리의 이름. `['이름', '회사']`를 주면 `받는 사람 정보` 버튼이 보이고 본문의 `{이름}`을 눈에 띄게 표시. [메일 보내기](#메일-보내기) 참고 |

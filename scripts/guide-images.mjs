@@ -141,6 +141,13 @@ await shot('27-multilevel');
 await start('<p></p>', 420);
 await tool('템플릿').click();
 await shot('28-template');
+await start('<h1 style="text-align: center">견적서</h1><p>아래와 같이 견적을 드립니다.</p><p></p>' + TABLE + '<p></p><p>유효 기간: 견적일로부터 30일</p>', 480);
+await tool('템플릿').click();
+await page.getByRole('textbox', { name: '템플릿 이름' }).fill('견적서');
+await tool('템플릿 추가').click();
+await page.locator('.oe-notice button').last().click(); // 알림을 닫으면 창도 닫힌다
+await tool('템플릿').click();
+await shot('33-template-mine');
 await start('<p></p>', 480);
 await tool('레이아웃').click();
 await shot('32-layout');

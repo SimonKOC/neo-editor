@@ -123,7 +123,27 @@
 .oe-templates > p { margin: 10px 6px 0; text-align: left; color: var(--oe-muted); font-size: 12px; }
 .oe-thumb { position: relative; display: block; width: 100%; height: 128px; overflow: hidden; border: 1px solid var(--oe-line); border-radius: calc(5 * var(--oe-r)); background: #fff; }
 .oe-thumb .oe-content { position: absolute; top: 0; left: 0; width: 680px; padding: 24px 20px; color: #1f2328; text-align: left; white-space: normal; transform: scale(0.19); transform-origin: 0 0; pointer-events: none; }
-.oe-layouts .oe-template-list { max-height: min(430px, 60vh); overflow-y: auto; }
+.oe-template-scroll { max-height: min(352px, 50vh); overflow-y: auto; }
+.oe-layouts .oe-template-scroll { max-height: min(430px, 60vh); }
+.oe-compact .oe-template-scroll { max-height: none; }
+.oe-template-list[hidden], .oe-template-title[hidden], .oe-templates > p[hidden] { display: none; }
+.oe-template-title { margin: 10px 6px 4px; color: var(--oe-muted); font-size: 12px; text-align: left; }
+.oe-template-title:first-child { margin-top: 0; }
+.oe-template-add { display: flex; gap: 6px; margin: 0 6px 10px; }
+.oe-root .oe-template-add input { flex: 1; min-width: 0; height: 32px; margin: 0; padding: 0 10px; border: 1px solid var(--oe-field); border-radius: calc(7 * var(--oe-r)); background: var(--oe-surface); color: var(--oe-ink); font: inherit; font-size: 13px; }
+.oe-root .oe-template-add input:disabled { opacity: 0.7; }
+.oe-bar .oe-template-add .oe-btn { height: 32px; padding: 0 12px; }
+.oe-bar .oe-template-add .oe-btn:disabled { opacity: 0.4; }
+.oe-templates > .oe-link-error { margin: -4px 6px 8px; color: var(--oe-error); }
+/* 카드 전체가 눌리는 넣기 버튼보다 위에 놓는다 */
+.oe-bar .oe-template .oe-btn.oe-template-remove { position: absolute; top: 9px; right: 9px; z-index: 1; width: 26px; min-width: 26px; height: 26px; min-height: 26px; border-color: var(--oe-field); background: var(--oe-surface); }
+.oe-bar .oe-template .oe-btn.oe-template-remove:hover { background: var(--oe-hover); }
+.oe-template .oe-template-remove::after, .oe-template-ask .oe-btn::after { content: none; }
+.oe-template-ask { position: absolute; inset: 0; z-index: 2; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 8px; border: 1px solid var(--oe-line); border-radius: calc(7 * var(--oe-r)); background: var(--oe-surface); font-size: 13px; }
+.oe-template-ask > span { width: 100%; }
+.oe-bar .oe-template .oe-template-ask .oe-btn { width: auto; min-width: 50px; padding: 0 10px; border-color: var(--oe-field); }
+.oe-bar .oe-template .oe-template-ask .oe-btn:hover { border-color: var(--oe-field-hover); background: var(--oe-hover); }
+.oe-bar .oe-template .oe-template-ask .oe-danger { color: var(--oe-error); }
 .oe-layouts .oe-thumb { height: 92px; }
 .oe-layouts .oe-thumb td { vertical-align: top; }
 /* 칸의 모양이 드러나게 글자를 키운다 */
@@ -327,8 +347,8 @@
 .oe-more-colors:focus-within { outline: 2px solid var(--oe-a); outline-offset: -1px; }
 .oe-root .oe-more-colors input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .oe-color-actions .oe-btn:first-child:nth-last-child(3) { margin-right: auto; }
-.oe-crop-bar .oe-primary, .oe-bar .oe-number-field + .oe-primary, .oe-bar .oe-comment-new .oe-primary, .oe-bar .oe-color-actions .oe-primary { border-color: transparent; background: var(--oe-primary); color: var(--oe-on-accent, #fff); }
-.oe-crop-bar .oe-primary:hover, .oe-bar .oe-number-field + .oe-primary:hover, .oe-bar .oe-comment-new .oe-primary:hover, .oe-bar .oe-color-actions .oe-primary:hover { border-color: transparent; background: color-mix(in srgb, var(--oe-primary) 84%, #fff); }
+.oe-crop-bar .oe-primary, .oe-bar .oe-number-field + .oe-primary, .oe-bar .oe-comment-new .oe-primary, .oe-bar .oe-color-actions .oe-primary, .oe-bar .oe-template-add .oe-primary { border-color: transparent; background: var(--oe-primary); color: var(--oe-on-accent, #fff); }
+.oe-crop-bar .oe-primary:hover, .oe-bar .oe-number-field + .oe-primary:hover, .oe-bar .oe-comment-new .oe-primary:hover, .oe-bar .oe-color-actions .oe-primary:hover, .oe-bar .oe-template-add .oe-primary:hover { border-color: transparent; background: color-mix(in srgb, var(--oe-primary) 84%, #fff); }
 .oe-palette-title { margin: 12px 0 7px; color: var(--oe-muted); font-size: 12px; text-align: left; }
 .oe-palette-title:first-child { margin-top: 0; }
 .oe-bar .oe-panel .oe-btn.oe-has-panel { width: auto; }
@@ -339,7 +359,7 @@
 .oe-link-error { margin: 0; color: var(--oe-error); }
 .oe-color-actions { justify-content: flex-end; }
 /* 입력 칸은 모두 같은 방식으로 초점을 보여준다. 고대비 모드에서는 투명한 외곽선이 보인다 */
-.oe-root .oe-find input[type='text']:focus, .oe-root .oe-color-row input[type='text']:focus, .oe-root .oe-link input:focus, .oe-root .oe-number:focus, .oe-root :is(.oe-comments, .oe-comment-card) textarea:focus { border-color: var(--oe-a); outline: 2px solid transparent; box-shadow: 0 0 0 3px var(--oe-a-ring); }
+.oe-root .oe-find input[type='text']:focus, .oe-root .oe-color-row input[type='text']:focus, .oe-root .oe-link input:focus, .oe-root .oe-template-add input:focus, .oe-root .oe-number:focus, .oe-root :is(.oe-comments, .oe-comment-card) textarea:focus { border-color: var(--oe-a); outline: 2px solid transparent; box-shadow: 0 0 0 3px var(--oe-a-ring); }
 .oe-root input[type='checkbox'] { accent-color: var(--oe-a); }
 .oe-content p[data-caption].is-empty::before { content: attr(data-placeholder); position: absolute; color: var(--oe-placeholder); pointer-events: none; }
 .oe-painting .oe-content { cursor: copy; }
