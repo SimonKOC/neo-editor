@@ -128,6 +128,7 @@
 손가락으로 쓰는 좁은 화면에서는 버튼이 커지고 툴바가 여러 줄로 나옵니다. 오른쪽 위의 접기 버튼을 누르면 한 줄만 남고, 그 줄을 옆으로 밀면 나머지 도구가 나옵니다. 처음부터 한 줄로 두려면 `toolbarCollapsed: true`를 줍니다. 한 줄일 때는 페이지를 내려도 툴바가 화면 위에 남습니다. 표 도구는 커서가 표 안에 있을 때만 보입니다.
 
 - 표의 세로선을 옆으로 끌면 열 너비가 바뀝니다. 행 높이는 표 도구의 `행 높이`에 적습니다.
+- `선 그리기`를 켜고 셀 안을 손가락으로 끌면 PC처럼 셀이 나뉩니다. 켜 둔 동안에는 표 위를 밀어도 페이지가 내려가지 않습니다. 다 그렸으면 `테두리`에서 `선 그리기`를 다시 눌러 끕니다.
 - 이미지를 누르고 모서리의 점을 끌면 크기가 바뀝니다.
 - 셀 여러 개를 끌어서 선택할 수는 없습니다. 셀 병합은 PC에서 하세요.
 
@@ -641,6 +642,10 @@ function Page() {
 | `core.insertHTML(html, cursor)`, `core.getSelectionHTML()` | 커서 자리에 HTML 넣기, 선택한 내용의 HTML 얻기. `cursor`는 넣은 뒤 커서를 둘 곳으로 `'end'`(기본) 또는 `'start'` |
 | `core.rotateImage(direction)`, `core.cropImage({ x, y, width, height })` | 선택한 이미지를 90도 돌리기(`left`, `right`), 자르기. 영역은 이미지의 너비와 높이를 1로 본 값 |
 | `core.insertTableOfContents()` | 목차 넣기 |
+| `core.insertLayout(html)` | 단을 나눈 표를 커서가 있는 문단이나 표 아래에 본문 너비에 맞춰 넣기. `html`은 `NeoEditor.defaultLayouts.ko[0].html`이나 `layouts`에 준 것과 같은 모양 |
+| `core.insertTable(rows, columns, hasHeader)` | 커서 자리에 표 넣기. `hasHeader`가 `true`면 첫 줄이 제목 행 |
+| `core.insertVideo(address)` | 커서 자리에 동영상 넣기. 쓸 수 없는 주소면 `false` |
+| `core.insertImages(files)`, `core.insertFiles(files)` | 커서 자리에 이미지나 첨부 파일(`File`의 배열) 넣기. 업로드가 끝나면 완료되는 `Promise`를 돌려줌. `insertFiles`는 `uploadFile`이 있을 때만 동작 |
 | `core.getParagraphSpacing()` | 선택한 문단의 간격 `{ before, after }`(pt). 기본 간격이면 `null`, 문단마다 다르면 `undefined` |
 | `exportEmail({ variables })` | `Promise<{ html, text, attachments, warnings }>`. `variables`는 `{ 이름: '김하늘' }`처럼 받는 사람의 값 |
 | `NeoEditor.fillVariables(html, values)` | `getHTML()`로 얻은 HTML의 `{이름}`을 값으로 바꾼 HTML |
@@ -673,6 +678,43 @@ editor.setHTML(html);
 
 const blob = await exportDocx(editor.getHTML()); // 추적 중인 변경은 적용한 상태로 저장
 ```
+
+### 툴바에 Word 버튼 넣기
+
+Word 버튼은 기본 툴바에 없습니다. `customTools`로 넣습니다. 아이콘까지 넣은 예는 데모의 `apps/demo/src/main.ts`에 있습니다.
+
+```js
+const editor = NeoEditor.create('#editor', {
+  toolbar: [...NeoEditor.defaultToolbar, '|', 'custom:openDocx', 'custom:saveDocx'],
+  customTools: {
+    openDocx: {
+      label: 'Word 열기',
+      run: () => {
+        const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.docx' });
+        input.onchange = async () => {
+          try {
+            editor.setHTML((await importDocx(input.files[0])).html); // 쓰던 글은 불러온 내용으로 바뀐다
+            await editor.uploadEmbeddedImages(); // uploadImage를 연결했을 때
+          } catch (error) {
+            alert(error.message);
+          }
+        };
+        input.click();
+      },
+    },
+    saveDocx: {
+      label: 'Word 저장',
+      run: async () => {
+        const url = URL.createObjectURL(await exportDocx(editor.getHTML()));
+        Object.assign(document.createElement('a'), { href: url, download: '문서.docx' }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+    },
+  },
+});
+```
+
+### 옮기지 않는 것
 
 예전 `.doc` 파일, 머리글/바닥글, 각주, 수식, 도형은 옮기지 않습니다. 줄간격은 배수를 그대로 옮기므로 Word에서 조금 더 넓게 보입니다.
 
@@ -759,4 +801,7 @@ node examples/mail-server/server.mjs
 | 넣은 태그나 스타일이 사라짐 | 지원하지 않거나 위험한 내용은 지워짐. `setHTML()`이 돌려주는 `removed`로 확인 |
 | 저장한 글의 모양이 에디터와 다름 | [`content.css`와 `oe-content`](#저장한-글-보여주기)를 넣었는지 확인 |
 | 툴바가 보이지 않음 | `toolbar: false`, `readOnly`, 또는 `toolbarCollapsible: false`로 접은 상태인지 확인 |
+| 추가한 템플릿이나 서명이 다른 PC에서 보이지 않음 | 기본으로 브라우저에 저장됨. [`userTemplates`](#템플릿-저장)와 `signature`를 서버에 연결 |
+| 한 PC를 여러 사람이 쓰는데 템플릿이 섞임 | `userTemplates: { key: userId }`로 나눔 |
+| `파일 첨부`나 `받는 사람 정보` 버튼이 없음 | [`uploadFile`](#파일-첨부), [`variables`](#메일-보내기)를 줬는지 확인 |
 | `unknown toolbar item` 오류 | `toolbar`의 도구 이름을 [옵션](#옵션)의 목록과 비교 |

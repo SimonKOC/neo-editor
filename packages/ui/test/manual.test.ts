@@ -52,7 +52,7 @@ it('사용 설명서의 그림과 버튼 이름이 실제와 같다', () => {
   const images = names(guide, /images\/guide\/([\w-]+\.png)/g);
   expect([...new Set(images)].sort()).toEqual(readdirSync('doc/images/guide').sort());
   // `이름`으로 적은 버튼은 화면에 있는 이름이어야 한다.
-  const other = ['HTML', 'Word 열기', 'Word 저장', 'PDF로 저장', 'Esc', 'Enter', 'Shift+Enter', 'Backspace', '.docx', 'Alt+F10'];
+  const other = ['HTML', 'Word 열기', 'Word 저장', 'PDF로 저장', 'Esc', 'Enter', 'Shift+Enter', 'Backspace', '.docx', 'Alt+F10', 'Alt+Shift+화살표'];
   const shown = Object.values(MESSAGES.ko).flatMap((text) => [text.replace(/ \([^)]*\)$/, ''), ...text.split(',')]);
   const used = names(guide, /`([^`]+)`/g).filter((name) => !other.includes(name) && !name.startsWith('Ctrl+'));
   expect(used.filter((name) => !shown.includes(name))).toEqual([]);

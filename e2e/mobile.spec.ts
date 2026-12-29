@@ -96,6 +96,24 @@ test('표의 선을 손가락으로 지운다', async ({ page }) => {
   await expect.poll(() => getHTML(page)).not.toBe(before);
 });
 
+test('셀 안을 손가락으로 끌면 새 선이 생기고, 도구를 끄면 다시 스크롤된다', async ({ page }) => {
+  await setHTML(page, '<table><tbody><tr><td colwidth="120"><p>1</p></td><td colwidth="120"><p>2</p></td></tr></tbody></table><p></p>');
+  await editor(page).locator('td').first().tap();
+  const toggle = async () => {
+    await bar(page).getByRole('button', { name: '테두리', exact: true }).tap();
+    await page.getByRole('button', { name: '선 그리기' }).tap();
+  };
+  await toggle();
+  const cell = (await editor(page).locator('td').first().boundingBox())!;
+  const draw = () => swipe(page, { x: cell.x + 60, y: cell.y + 5 }, { x: cell.x + 60, y: cell.y + cell.height - 5 });
+  await draw();
+  await expect(editor(page).locator('td')).toHaveText(['1', '', '2']);
+  await toggle();
+  const html = await getHTML(page);
+  await swipe(page, { x: cell.x + 30, y: cell.y + 5 }, { x: cell.x + 30, y: cell.y + cell.height - 5 });
+  expect(await getHTML(page)).toBe(html);
+});
+
 test('이미지 모서리를 손가락으로 끌어 크기를 바꾼다', async ({ page }) => {
   await setHTML(page, `<img src="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="teal"/></svg>')}" width="200" height="100"><p>글</p>`);
   const img = page.locator('.oe-content img[src]');
