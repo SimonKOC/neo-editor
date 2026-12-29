@@ -1588,7 +1588,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
         return el;
       };
       const penButton = (value: PenMode, icon: Icon, label: string) => {
-        const el = place(icon, label, t.borderPenHint.replace('{0}', label), () => {
+        const el = place(icon, label, value === 'draw' ? t.borderDrawHint : t.borderEraseHint, () => {
           pen.set(pen.mode() === value ? null : value);
           close();
         });

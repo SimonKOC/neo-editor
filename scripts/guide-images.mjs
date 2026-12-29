@@ -202,6 +202,24 @@ await page.keyboard.press('Escape');
 await drag(4, 11);
 await tool('테두리').click();
 await shot('08-table-border');
+await page.keyboard.press('Escape');
+await start(`${TABLE}<p></p>`, 220);
+await cell(5).click();
+await tool('테두리').click();
+await tool('2px').click();
+await tool('선 그리기').click();
+{
+  const [a, b] = [await cell(5).boundingBox(), await cell(13).boundingBox()];
+  await page.mouse.move(a.x + 70, a.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 70, b.y + b.height - 6, { steps: 6 });
+  await shot('34-draw-line');
+  await page.mouse.up();
+}
+await page.keyboard.press('Escape');
+await tool('테두리').click();
+await tool('1px').click();
+await page.keyboard.press('Escape');
 
 // 이미지
 const img = editor.locator('img[src]').first();

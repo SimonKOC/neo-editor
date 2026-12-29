@@ -272,7 +272,7 @@ function insertLine(state: EditorState, tr: Transaction, axis: 'row' | 'column',
   }
 }
 
-const lineCss = (line: BorderLine | null) => (line ? `${line.style === 'double' ? 3 : line.width}px ${line.style} ${line.color}` : 'none');
+export const lineCss = (line: BorderLine | null) => (line ? `${line.style === 'double' ? 3 : line.width}px ${line.style} ${line.color}` : 'none');
 
 /** 선택한 셀에서 mode에 해당하는 선 */
 function edgesOf({ map, left, right, top, bottom }: TableRect, mode: BorderMode): CellEdge[] {
@@ -293,7 +293,7 @@ function edgesOf({ map, left, right, top, bottom }: TableRect, mode: BorderMode)
 }
 
 /** edges의 pos는 표 안에서의 위치다. area를 주면 그 범위 안의 이웃 셀까지, 없으면 셀의 변보다 길지 않은 이웃 셀만 함께 바꾼다. */
-function setEdges(tr: Transaction, tableStart: number, table: Node, edges: CellEdge[], value: string, area?: TableRect) {
+export function setEdges(tr: Transaction, tableStart: number, table: Node, edges: CellEdge[], value: string, area?: TableRect) {
   const map = TableMap.get(table);
   const changes = new Map<number, Partial<Borders>>();
   const set = (pos: number, side: Side) => changes.set(pos, { ...changes.get(pos), [side]: value });

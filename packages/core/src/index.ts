@@ -16,6 +16,7 @@ import { searchStatus, type SearchStatus } from './search';
 import { changeMarks, isSuggestChangesEnabled, listChanges, packTableChanges, resolveChanges, resolveDoc, suggestChangesKey, type TrackedChange } from './track';
 import { imageRowAt, PADDING, placeBeside, type ImageAttrs } from './image-row';
 import { MIN_ROW_HEIGHT, rowHeight } from './row-height';
+import { drawTableLine, planTableLine, type TableLine } from './draw-line';
 import { splitCells, splitSize } from './split-cells';
 import type { TableAlign } from './table-align';
 import { moveLines, sortRows, type MoveDirection, type SortDirection } from './table-order';
@@ -33,6 +34,7 @@ export { TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type Ce
 export { readVideo, type VideoSource } from './video';
 export { MIN_ROW_HEIGHT } from './row-height';
 export { MAX_SPLIT } from './split-cells';
+export type { TableLine } from './draw-line';
 export { MAX_SPACING, type ParagraphSpacing } from './paragraph';
 export type { CropArea } from './image-edit';
 export type { TableAlign } from './table-align';
@@ -450,12 +452,34 @@ export class EditorCore {
     const tr = state.tr;
     const table = tableAt(state.selection.$from);
     if (!table || !this.engine.isEditable || !splitCells(state, tr, rows, columns)) return false;
-    const space = this.tableSpace(table.pos);
-    const total = (node: typeof table.node) => columnWidths(node).reduce((a, b) => a + b, 0);
-    const changed = { ...table, node: tr.doc.nodeAt(table.pos)! };
-    if (!this.isTracking() && total(table.node) <= space && total(changed.node) > space) setColumnWidths(tr, changed, fitWidths(columnWidths(changed.node), space));
+    this.keepInside(tr, table);
     if (tr.docChanged) view.dispatch(closeHistory(tr)); // 바로 앞의 편집과 따로 취소되게 한다
     view.focus();
+    return true;
+  }
+
+  /** 칸이 늘어 넓어진 표를, 전에 본문 안에 있었으면 계속 본문 안에 있게 한다. */
+  private keepInside(tr: Transaction, table: { node: Node; pos: number }): void {
+    const space = this.tableSpace(table.pos);
+    const total = (node: Node) => columnWidths(node).reduce((a, b) => a + b, 0);
+    const changed = { ...table, node: tr.doc.nodeAt(table.pos)! };
+    if (!this.isTracking() && total(table.node) <= space && total(changed.node) > space) setColumnWidths(tr, changed, fitWidths(columnWidths(changed.node), space));
+  }
+
+  /** 표에서 화면의 from부터 to까지 끌었을 때 그을 선. cellPos는 끌기 시작한 셀의 위치다. 그을 곳이 없으면 null */
+  planTableLine(cellPos: number, from: { x: number; y: number }, to: { x: number; y: number }): TableLine | null {
+    return planTableLine(this.engine.view, cellPos, from, to);
+  }
+
+  /** planTableLine()으로 찾은 선을 긋는다. 셀 안을 지나면 그 자리에서 셀을 나눈다. */
+  drawTableLine(plan: TableLine, line: BorderLine): boolean {
+    const { state, view, isEditable } = this.engine;
+    const node = state.doc.nodeAt(plan.tablePos);
+    if (!isEditable || node?.type.name !== 'table') return false;
+    const { tr } = state;
+    drawTableLine(tr, plan, line);
+    this.keepInside(tr, { node, pos: plan.tablePos });
+    view.dispatch(closeHistory(tr));
     return true;
   }
 

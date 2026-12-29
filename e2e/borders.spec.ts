@@ -102,3 +102,40 @@ test('표의 바깥 선과 병합된 셀의 선도 긋는다', async ({ page }) 
   await page.mouse.click(below.x + 60, below.y + 3); // 아래 셀에서 눌러도 병합된 셀의 선 전체가 바뀐다
   expect([await side(page, 0, 'bottom'), await side(page, 1, 'top'), await side(page, 2, 'top')]).toEqual(Array(3).fill(`1px solid ${DARK}`));
 });
+
+test('셀 안을 끌면 그 자리에 새 선이 생기며 셀이 나뉜다', async ({ page }) => {
+  await tool(page, '테두리').click();
+  await tool(page, '2px').click();
+  await tool(page, '선 그리기').click();
+  const rows = () => page.locator('.oe-content tr').evaluateAll((all) => all.map((el) => [...(el as HTMLTableRowElement).cells].map((c) => c.textContent + (c.colSpan * c.rowSpan > 1 ? `${c.colSpan}x${c.rowSpan}` : ''))));
+  const drag = async (from: [number, number], to: [number, number]) => {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 5 });
+    await shot(page, 'border-draw');
+    await page.mouse.up();
+  };
+  // 윗선에서 시작해 두 행을 세로로 가로지른다
+  const [a, d] = [(await cell(page, 0).boundingBox())!, (await cell(page, 3).boundingBox())!];
+  await drag([a.x + 60, a.y + 2], [a.x + 63, d.y + d.height - 3]);
+  expect(await rows()).toEqual([['가', '', '나', '다'], ['라', '', '마', '바'], ['사2x1', '아', '자']]);
+  expect(Math.abs((await cell(page, 0).boundingBox())!.width - 60)).toBeLessThan(3);
+  expect([await side(page, 0, 'right'), await side(page, 4, 'right')]).toEqual(Array(2).fill(`2px solid ${DARK}`));
+  await expect(page.locator('.selectedCell')).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  expect(await rows()).toEqual([['가', '나', '다'], ['라', '마', '바'], ['사', '아', '자']]);
+
+  // 셀 안에서 시작해 가로로 긋는다
+  const e = (await cell(page, 4).boundingBox())!;
+  await drag([e.x + 20, e.y + e.height / 2], [e.x + e.width - 20, e.y + e.height / 2]);
+  expect(await rows()).toEqual([['가', '나', '다'], ['라1x2', '마', '바1x2'], [''], ['사', '아', '자']]);
+  expect(await side(page, 4, 'bottom')).toBe(`2px solid ${DARK}`);
+
+  // 누르기만 하면 커서가 가고, 조금만 끌면 바뀌지 않는다
+  const last = (await cell(page, 9).boundingBox())!;
+  await drag([last.x + 50, last.y + 18], [last.x + 65, last.y + 18]);
+  expect((await rows()).flat()).toHaveLength(10);
+  await page.mouse.click(last.x + 50, last.y + 18);
+  await page.keyboard.type('!');
+  await expect(cell(page, 9)).toHaveText('자!');
+});

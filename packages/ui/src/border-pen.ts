@@ -1,4 +1,4 @@
-import type { BorderLine, CellEdge, EditorCore } from '@neo-editor/core';
+import type { BorderLine, CellEdge, EditorCore, TableLine } from '@neo-editor/core';
 
 export type PenMode = 'draw' | 'erase';
 interface Edge {
@@ -55,6 +55,8 @@ export function createBorderPen(core: EditorCore, line: BorderLine, onChange: ()
   let last = { x: 0, y: 0 };
   let row: boolean | undefined;
   let handled = false;
+  /** 셀 안에 새로 긋는 선. moved는 누르기만 한 것이 아니라 끌었는지 */
+  let fresh: { cell: HTMLElement; from: { x: number; y: number }; moved: boolean; plan: TableLine | null } | null = null;
 
   const root = () => dom.closest<HTMLElement>('.oe-root');
   const isOn = () => mode !== null && core.engine.isEditable;
@@ -75,6 +77,22 @@ export function createBorderPen(core: EditorCore, line: BorderLine, onChange: ()
     );
   }
 
+  /** 셀을 나눌 자리를 미리 보여준다. */
+  function showPlan(plan: TableLine | null) {
+    const base = overlay.getBoundingClientRect();
+    const size = Math.max(line.width, 2);
+    overlay.replaceChildren(
+      ...(plan?.marks ?? []).map(({ x, y, length }) => {
+        const mark = document.createElement('i');
+        const isColumn = plan!.axis === 'column';
+        const [left, top] = [x - base.left - (isColumn ? size / 2 : 0), y - base.top - (isColumn ? 0 : size / 2)];
+        mark.style.cssText = `left:${left}px;top:${top}px;width:${isColumn ? size : length}px;height:${isColumn ? length : size}px`;
+        mark.style.backgroundColor = line.color;
+        return mark;
+      }),
+    );
+  }
+
   function add(edge: Edge | null) {
     if (!edge || !stroke) return;
     row = isRow(edge.side);
@@ -89,11 +107,13 @@ export function createBorderPen(core: EditorCore, line: BorderLine, onChange: ()
     handled = false;
     if (!isOn() || event.button !== 0) return;
     const edge = edgeAt(dom, event.clientX, event.clientY);
-    if (!edge) return; // 선에서 먼 곳은 평소처럼 커서를 옮긴다
+    const cell = edge?.cell ?? (mode === 'draw' ? cellAt(dom, event.clientX, event.clientY) : null);
+    if (!cell) return; // 지울 때 선에서 먼 곳은 평소처럼 커서를 옮긴다
     swallow(event);
     handled = true;
     stroke = [];
     last = { x: event.clientX, y: event.clientY };
+    fresh = mode === 'draw' ? { cell, from: last, moved: false, plan: null } : null;
     add(edge);
     show(stroke);
   };
@@ -106,6 +126,26 @@ export function createBorderPen(core: EditorCore, line: BorderLine, onChange: ()
   const onDrag = (event: MouseEvent) => {
     if (!stroke) return;
     event.preventDefault();
+    if (fresh) {
+      const { cell, from } = fresh;
+      const [dx, dy] = [Math.abs(event.clientX - from.x), Math.abs(event.clientY - from.y)];
+      if (!fresh.moved) {
+        if (Math.max(dx, dy) < 6) return;
+        // 선 위에서 시작해 그 선을 따라 끌면 있는 선을 바꾸고, 가로지르거나 셀 안에서 시작하면 새로 긋는다.
+        const along = edgeAt(dom, from.x, from.y, dx > dy);
+        if (along && isRow(along.side) === dx > dy) {
+          stroke = [];
+          add(along);
+          fresh = null;
+        } else fresh.moved = true;
+      }
+      if (fresh) {
+        if (!dom.contains(cell)) return; // 함께 편집하는 사람이 지웠다
+        last = { x: event.clientX, y: event.clientY };
+        fresh.plan = core.planTableLine(view.posAtDOM(cell, 0) - 1, from, last);
+        return showPlan(fresh.plan);
+      }
+    }
     // 빨리 끌면 이벤트가 드문드문 오므로 사이를 채운다.
     const [dx, dy] = [event.clientX - last.x, event.clientY - last.y];
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 6));
@@ -115,6 +155,23 @@ export function createBorderPen(core: EditorCore, line: BorderLine, onChange: ()
   };
   const onUp = () => {
     if (!stroke) return;
+    const drawn = fresh;
+    fresh = null;
+    if (drawn?.moved || (drawn && !stroke.length)) {
+      stroke = null;
+      show([]);
+      if (!isOn() || !dom.contains(drawn.cell)) return;
+      if (!drawn.moved) {
+        // 셀 안을 누르기만 하면 평소처럼 커서를 옮긴다.
+        const at = view.posAtCoords({ left: drawn.from.x, top: drawn.from.y });
+        if (at) core.engine.chain().focus().setTextSelection(at.pos).run();
+      } else if (drawn.plan) {
+        // 끄는 동안 문서가 바뀌었을 수 있으므로 자리를 다시 찾는다.
+        const plan = core.planTableLine(view.posAtDOM(drawn.cell, 0) - 1, drawn.from, last);
+        if (plan) core.drawTableLine(plan, line);
+      }
+      return;
+    }
     const edges = stroke
       .filter(({ cell }) => dom.contains(cell))
       .map(({ cell, side }): CellEdge => ({ pos: view.posAtDOM(cell, 0) - 1, side }));
@@ -150,6 +207,7 @@ export function createBorderPen(core: EditorCore, line: BorderLine, onChange: ()
     if (next === mode) return;
     mode = next;
     stroke = null;
+    fresh = null;
     row = undefined;
     show([]);
     if (mode) root()?.append(overlay);
