@@ -46,5 +46,6 @@ export function findRemoved(input: string, output: string): string[] {
   const removed = [...inventory(input)].filter((item) => !kept.has(item));
   const lostTags = removed.filter((r) => r.startsWith('<')).map((r) => r.slice(1, -1));
   // 태그 자체가 사라졌으면 그 태그의 속성은 따로 알리지 않는다
-  return removed.filter((r) => !lostTags.some((t) => r.startsWith(`${t}[`)));
+  // 서식은 다른 태그로 옮기고 남은 <span>은 뜻이 없으므로 알리지 않는다
+  return removed.filter((r) => r !== '<span>' && !lostTags.some((t) => r.startsWith(`${t}[`)));
 }

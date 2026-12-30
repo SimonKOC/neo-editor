@@ -11,7 +11,7 @@ import { EditorState, NodeSelection, Selection, TextSelection, type Transaction 
 import { CellSelection, isInTable, selectedRect } from '@tiptap/pm/tables';
 import { Transform } from '@tiptap/pm/transform';
 import { createExtensions } from './extensions';
-import { fromStorageHTML, toStorageHTML } from './html';
+import { fromStorageHTML, tidyHTML, tidyInline, toStorageHTML } from './html';
 import { safeUrl } from './safe-url';
 import { findRemoved, sanitizeHTML } from './sanitize';
 import { searchStatus, type SearchStatus } from './search';
@@ -280,6 +280,7 @@ export class EditorCore {
     packTableChanges(box);
     fillToc(box);
     splitLinks(box);
+    tidyInline(box);
     return toStorageHTML(box.innerHTML);
   }
 
@@ -296,13 +297,13 @@ export class EditorCore {
     // 툴바가 새 상태를 읽도록 빈 트랜잭션을 보낸다.
     engine.view.dispatch(engine.state.tr.setMeta('addToHistory', false).setMeta('preventUpdate', true));
     if (tracking) this.setTracking(true);
-    return { removed: findRemoved(html, this.getHTML()) };
+    return { removed: findRemoved(tidyHTML(html), this.getHTML()) };
   }
 
   /** 사용자의 편집으로 문서를 바꾼다. 실행 취소할 수 있고 change가 발생한다. */
   replaceHTML(html: string): SetHTMLResult {
     this.engine.chain().setMeta(suggestChangesKey, { skip: true }).setContent(prepare(html)).run();
-    return { removed: findRemoved(html, this.getHTML()) };
+    return { removed: findRemoved(tidyHTML(html), this.getHTML()) };
   }
 
   getText(): string {
@@ -574,12 +575,12 @@ export class EditorCore {
     return readTotals(this.engine.state, mode);
   }
 
-  /**
   /** insertTableTotal()로 넣을 값이 표를 고칠 때마다 다시 계산되는지. 아니면 지금 값만 넣는다. */
   isTableTotalAuto(mode: TotalMode): boolean {
     return isAutoTotals(this.engine.state, mode);
   }
 
+  /**
    * 선택한 칸의 합계나 평균을 아래(한 행이면 오른쪽)에 넣는다. 셀 하나에 커서가 있으면 위나 왼쪽의 수로 계산해 그 셀에 넣는다.
    * 자리가 없어 새 행을 만들면 첫 칸에 label을 적는다. 숫자나 행을 고치면 다시 계산하고, 그 셀을 직접 고치면 멈춘다.
    */

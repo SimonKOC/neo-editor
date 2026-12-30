@@ -551,3 +551,36 @@ it('여러 셀을 선택하고 목록을 누르면 모든 셀이 바뀌고, 다�
   expect(count('ol')).toBe(0);
   expect(editor.getText().replace(/\s/g, '')).toBe('가나다');
 });
+
+describe('중복 태그 정리', () => {
+  const RED = 'color: rgb(255, 0, 0);';
+  it.each([
+    ['겹친 태그', '<p><b><strong><b>가</b></strong></b><b>나</b></p>', '<p><strong>가나</strong></p>'],
+    ['다르게 적은 같은 색', '<p><span style="color:rgb(255,0,0)">가</span><span style="color:#ff0000">나<b>다</b></span></p>', `<p><span style="${RED}">가나<strong>다</strong></span></p>`],
+    ['뜻이 없는 span', '<p><span style="font-weight:bold">가</span><span>나</span></p>', '<p><strong>가</strong>나</p>'],
+    ['효과 없는 스타일', '<p>가<span style="background-color:transparent;letter-spacing:0px">나</span><span style="color:#ff0000;letter-spacing:0">다</span></p>', `<p>가나<span style="${RED}">다</span></p>`],
+    ['정리한 뒤에 맞닿은 태그', '<p><b>가</b><span style="background-color:transparent"><b>나</b></span></p>', '<p><strong>가나</strong></p>'],
+  ])('%s', (_name, input, output) => {
+    const editor = open();
+    expect(editor.setHTML(input).removed.filter((item) => !item.includes('font-weight'))).toEqual([]);
+    expect(editor.getHTML()).toBe(output);
+    editor.setHTML(output);
+    expect(editor.getHTML()).toBe(output);
+  });
+
+  it('서식이 다르거나 떨어져 있으면 합치지 않고, 빈 줄과 겹친 인용은 그대로 둔다', () => {
+    const html = `<p><span style="${RED}">가</span> <span style="${RED}">나</span><span style="${RED} font-size: 12pt;">다</span></p><p><br></p><p><br></p><blockquote><blockquote><p>라</p></blockquote></blockquote><p>마</p>`;
+    const editor = open();
+    editor.setHTML(html);
+    expect(editor.getHTML()).toBe(html);
+  });
+
+  it('나란히 있는 댓글과 변경 기록, 첨부 파일은 합치지 않는다', () => {
+    const editor = open();
+    const file = '<a href="https://a.com/a.pdf" download="a.pdf" data-attachment="">a.pdf</a>';
+    editor.setHTML(`<p>${file}${file}<ins data-id="&quot;m1|가&quot;">나</ins><ins data-id="&quot;m2|나&quot;">다</ins></p>`);
+    const html = editor.getHTML();
+    expect(html.match(/data-attachment/g)).toHaveLength(2);
+    expect(html.match(/<ins/g)).toHaveLength(2);
+  });
+});

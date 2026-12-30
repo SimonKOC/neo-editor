@@ -910,7 +910,7 @@ node examples/mail-server/server.mjs
 
 | 메서드 | 설명 |
 |---|---|
-| `getHTML()` | 저장용 HTML. 빈 문서는 `''`. 변경을 적용하고 댓글을 뺀 최종본은 `getHTML({ changes: 'accept', comments: 'remove' })` |
+| `getHTML()` | 저장용 HTML. 빈 문서는 `''`. 되풀이된 글자 태그와 빈 `<span>`은 정리해서 돌려줌. 변경을 적용하고 댓글을 뺀 최종본은 `getHTML({ changes: 'accept', comments: 'remove' })` |
 | `setHTML(html)` | 문서 불러오기. 실행 취소 기록은 새로 시작. 정리된 항목을 `{ removed }`로 반환 |
 | `getText()`, `isEmpty()` | 텍스트만 얻기, 빈 문서인지 확인 |
 | `core.insertHTML(html, cursor)`, `core.getSelectionHTML()` | 커서 자리에 HTML 넣기, 선택한 내용의 HTML 얻기. `cursor`는 넣은 뒤 커서를 둘 곳으로 `'end'`(기본) 또는 `'start'` |
