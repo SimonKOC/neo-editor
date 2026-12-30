@@ -18,7 +18,7 @@ pnpm은 전역 설치하지 않고 corepack으로 실행한다. 현재 corepack�
 - `corepack pnpm dev`: 데모 페이지
 - `corepack pnpm build`: `packages/ui/dist/neo-editor.js` 생성. `examples/script-tag.html`에서 사용
 - `corepack pnpm check:packages`: 배포 형태로 묶어 임시 프로젝트에 설치해 확인. `dist`를 다시 만드므로 e2e와 동시에 실행하지 않는다
-- `corepack pnpm guide:images`: 사용 설명서의 그림을 모두 다시 찍는다
+- `corepack pnpm guide:images`: 사용 매뉴얼의 그림을 모두 다시 찍는다
 - `corepack pnpm collab`: 공동 편집 예제 서버 (e2e도 5190 포트로 사용)
 - `corepack pnpm typecheck`, `corepack pnpm test`, `corepack pnpm e2e` (e2e는 라이브러리와 데모를 빌드한 뒤 설치된 Chrome으로 실행. 서로 독립적이라 동시에 실행 가능)
 
@@ -31,8 +31,8 @@ pnpm은 전역 설치하지 않고 corepack으로 실행한다. 현재 corepack�
 - `doc/03-email.md`: 메일용 HTML 변환과 발송
 - `doc/04-roadmap.md`: 단계별 작업과 완료 기준
 - `doc/05-decisions.md`: 결정된 것, 가정한 것, 미결 사항
-- `doc/06-manual.md`: 개발자용 매뉴얼 (화면 사용법, 적용 방법, 옵션, 메서드)
-- `doc/07-user-guide.md`: 글을 쓰는 사람용 사용 설명서. 그림은 `doc/images/guide/`에 있다
+- `doc/06-manual.md`: 개발자 매뉴얼 (적용 방법, 서버 연결, 옵션, 메서드)
+- `doc/07-user-guide.md`: 글을 쓰는 사람용 사용 매뉴얼. 화면 사용법은 여기에만 적는다. 그림은 `doc/images/guide/`에 있다
 
 ## 지켜야 할 원칙
 
@@ -41,5 +41,5 @@ pnpm은 전역 설치하지 않고 corepack으로 실행한다. 현재 corepack�
 - `core`는 UI에 의존하지 않고, `core`와 `ui`는 React/Vue에 의존하지 않는다.
 - 저장용 HTML과 메일용 HTML은 분리한다.
 - 외부에 배포할 수 있는 라이선스의 패키지만 쓴다. 추가할 때 라이선스를 확인한다.
-- 기능을 추가하거나 바꾸면 같은 작업에서 `doc/06-manual.md`를 고친다. 화면에서 보이는 변화는 "화면 사용법"에, 옵션과 메서드는 해당 표에 적는다. 빠진 옵션, 메서드, 도구 이름은 `packages/ui/test/manual.test.ts`가 잡는다. 쓰는 방법이나 화면 모양이 바뀌면 `doc/07-user-guide.md`를 고치고 그림을 다시 찍는다.
+- 기능을 추가하거나 바꾸면 같은 작업에서 매뉴얼을 고친다. 화면에서 보이는 변화는 `doc/07-user-guide.md`에, 옵션과 메서드, 서버 연결은 `doc/06-manual.md`에 적는다. 두 문서에 같은 설명을 되풀이하지 않는다. 화면 모양이 바뀌면 그림을 다시 찍는다. 빠진 옵션, 메서드, 도구 이름은 `packages/ui/test/manual.test.ts`가 잡는다.
 - 설계가 바뀌면 `doc/`의 해당 문서와 `05-decisions.md`를 함께 고친다.

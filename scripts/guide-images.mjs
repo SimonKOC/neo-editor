@@ -1,4 +1,4 @@
-// 사용 설명서(doc/07-user-guide.md)에 넣을 화면을 찍는다. 실행: corepack pnpm guide:images
+// 사용 매뉴얼(doc/07-user-guide.md)에 넣을 화면을 찍는다. 실행: corepack pnpm guide:images
 import { spawn } from 'node:child_process';
 import { mkdir, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
