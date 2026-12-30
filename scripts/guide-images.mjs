@@ -171,6 +171,21 @@ await shot('32-layout');
   await page.frameLocator('.oe-versions iframe').locator('ins').first().waitFor();
   await shot('36-versions');
 }
+await start('<h2>워크숍 안내</h2><p>참석 여부를 알려 주세요.</p>', 200);
+await tool('탭 추가').click();
+await page.evaluate(() => {
+  const tabs = window.editor.getDocumentTabs();
+  tabs.rename('main', '공지문');
+  tabs.rename(tabs.getActive().id, '견적서');
+});
+await page.keyboard.type('요청하신 견적을 보내드립니다.');
+await page.mouse.move(500, 700);
+await page.waitForTimeout(400); // 글자 수를 셀 때까지 기다린다
+await shot('37-tabs');
+await page.evaluate(() => {
+  const tabs = window.editor.getDocumentTabs();
+  tabs.close(tabs.getActive().id);
+});
 await start('<nav data-toc></nav><h1>워크숍 안내</h1><p>일정을 알려드립니다.</p><h2>일정</h2><p>6월 27일과 28일</p><h2>준비물</h2><p>편한 옷</p>', 400);
 await shot('29-toc');
 await start('<p>확인 부탁드립니다.</p><p></p><p><strong>김하늘</strong> 드림</p><p><span style="color: #5c6370">호수상사 영업팀</span></p>', 330);

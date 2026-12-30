@@ -35,6 +35,8 @@ interface Actions {
   ocr: OcrReader | null;
   /** null이면 이전 버전을 쓸 수 없다. */
   versions: VersionKeeper | null;
+  /** null이면 다른 글을 탭으로 열 수 없다. */
+  openTab: (() => void) | null;
   /** 버전을 보여줄 HTML 문서 */
   versionPage: (html: string) => string;
   formatTime: (time: number) => string;
@@ -48,7 +50,7 @@ const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 const ITEMS = [
   'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'spacing', 'letterSpacing', 'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent',
-  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', 'template', 'layout', 'toc', 'signature', 'variable', 'ocr', 'find', 'track', 'comment', 'versions', 'print', 'fullscreen', 'source',
+  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', 'template', 'layout', 'toc', 'signature', 'variable', 'ocr', 'find', 'track', 'comment', 'versions', 'newTab', 'print', 'fullscreen', 'source',
 ] as const;
 type ItemName = (typeof ITEMS)[number];
 export type ToolbarItem = ItemName | '|' | `custom:${string}`;
@@ -57,7 +59,7 @@ export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', '|', 'block', 'font', 'size', '|',
   'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear', '|',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'spacing', 'letterSpacing', '|',
-  'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', '|', 'template', 'layout', 'toc', 'signature', 'variable', 'ocr', '|', 'find', 'track', 'comment', 'versions', 'print', 'fullscreen',
+  'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', '|', 'template', 'layout', 'toc', 'signature', 'variable', 'ocr', '|', 'find', 'track', 'comment', 'versions', 'newTab', 'print', 'fullscreen',
 ];
 
 /** 글자를 선택하면 뜨는 메뉴 */
@@ -330,6 +332,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     variable: variablePicker,
     ocr: ocrPicker,
     versions: versionPicker,
+    newTab: () => button(ICONS.newTab, t.newTab, () => actions.openTab!()),
     outdent: () => button(ICONS.outdent, t.outdent, () => chain().outdent().run(), { enabled: () => engine.can().outdent() }),
     indent: () => button(ICONS.indent, t.indent, () => chain().indent().run(), { enabled: () => engine.can().indent() }),
     quote: () => button(ICONS.quote, t.quote, () => chain().toggleBlockquote().run(), mark('blockquote')),

@@ -36,6 +36,36 @@
 .oe-selection-bar { position: absolute; z-index: 10; width: max-content; max-width: calc(100% - 8px); background: var(--oe-surface); border-radius: calc(9 * var(--oe-r)); box-shadow: var(--oe-float); }
 /* 호스트 페이지가 button, select 등에 준 스타일을 되돌린다 */
 .oe-root button, .oe-root select, .oe-root textarea, .oe-root label { width: auto; margin: 0; letter-spacing: normal; text-transform: none; text-shadow: none; box-shadow: none; }
+/* 여러 글을 여는 탭 줄. 보고 있는 에디터의 맨 위에 놓인다 */
+.oe-docs { position: relative; display: flex; align-items: flex-end; gap: 4px; padding: 6px 8px 0; border-bottom: 1px solid var(--oe-line); border-radius: calc(11 * var(--oe-r)) calc(11 * var(--oe-r)) 0 0; background: var(--oe-well); }
+.oe-docs:not([hidden]) ~ :is(.oe-toolbar, .oe-find, .oe-draft, .oe-notice, .oe-source, .oe-preview) { border-radius: 0; }
+.oe-docs[hidden], .oe-root[hidden] { display: none !important; }
+.oe-doc-pinned { padding-right: 12px; }
+.oe-fullscreen > .oe-docs { border-radius: 0; }
+.oe-doc-list { display: flex; gap: 2px; min-width: 0; margin-bottom: -1px; overflow-x: auto; scrollbar-width: none; }
+.oe-doc-list::-webkit-scrollbar { display: none; }
+.oe-doc { flex: none; display: flex; align-items: center; gap: 4px; max-width: 220px; height: 32px; padding: 0 5px 0 12px; border: 1px solid transparent; border-bottom: 0; border-radius: calc(8 * var(--oe-r)) calc(8 * var(--oe-r)) 0 0; color: var(--oe-muted); font-size: 13px; cursor: pointer; user-select: none; }
+.oe-doc:hover { background: var(--oe-hover); color: var(--oe-ink); }
+.oe-doc[aria-selected='true'] { border-color: var(--oe-line); background: var(--oe-surface); color: var(--oe-ink); font-weight: 600; }
+.oe-doc:focus-visible { outline: 2px solid var(--oe-a); outline-offset: -2px; }
+.oe-doc-dragging { opacity: 0.6; }
+.oe-doc-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oe-root .oe-doc input { max-width: 150px; height: 22px; padding: 0 5px; border: 1px solid var(--oe-a); border-radius: calc(4 * var(--oe-r)); background: var(--oe-surface); color: var(--oe-ink); font: inherit; }
+.oe-doc-dot { flex: none; display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--oe-a); }
+.oe-doc-dirty > .oe-doc-dot { display: block; }
+.oe-doc-close { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: calc(5 * var(--oe-r)); }
+.oe-doc-close:hover { background: var(--oe-hover); }
+.oe-doc-close > .oe-icon { width: 16px; height: 16px; }
+.oe-bar .oe-doc-add { flex: none; margin-bottom: 1px; }
+.oe-doc-add:disabled { opacity: 0.4; }
+.oe-doc-state { align-self: center; min-width: 0; margin-left: auto; padding-bottom: 6px; color: var(--oe-error); font-size: 12px; }
+.oe-bar .oe-doc-ask { top: 40px; z-index: 12; width: max-content; max-width: min(320px, calc(100% - 12px)); padding: 12px; text-align: left; font-size: 13px; }
+.oe-doc-ask p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.oe-doc-ask > div { display: flex; justify-content: flex-end; gap: 6px; }
+.oe-bar .oe-doc-ask .oe-btn { height: 30px; padding: 0 14px; border-color: var(--oe-field); }
+.oe-compact .oe-doc-ask { position: absolute; }
+.oe-compact .oe-doc { height: 38px; }
+.oe-compact .oe-doc-close { width: 30px; height: 30px; }
 .oe-toolbar[hidden], .oe-row[hidden], .oe-panel[hidden] { display: none; }
 .oe-row { display: flex; flex-wrap: wrap; gap: 4px 0; padding: 5px 7px; }
 .oe-table-tools { border-top: 1px solid var(--oe-line); }
@@ -60,8 +90,8 @@
 /* 개발자가 넣은 아이콘은 좌표 크기가 달라도 선 굵기를 맞춘다 */
 .oe-custom-icon * { vector-effect: non-scaling-stroke; }
 .oe-bar .oe-btn { display: inline-flex; align-items: center; justify-content: center; }
-.oe-bar .oe-btn:has(> .oe-icon) { width: 30px; min-width: 30px; height: 30px; padding: 0; transition: background-color 0.12s; }
-.oe-bar .oe-btn.oe-has-panel, .oe-bar .oe-btn.oe-icon-select { width: 33px; }
+.oe-bar .oe-btn:has(> .oe-icon) { width: 29px; min-width: 29px; height: 30px; padding: 0; transition: background-color 0.12s; }
+.oe-bar .oe-btn.oe-has-panel, .oe-bar .oe-btn.oe-icon-select { width: 32px; }
 /* 오른쪽 위 구석의 전체 화면과 접기 버튼. --oe-corner는 버튼 수, --oe-reserve는 더보기까지 비울 자리 수 */
 .oe-toolbar:has(> .oe-corner) > .oe-row:first-child { padding-right: calc(var(--oe-reserve) * 32px + 8px); }
 .oe-corner { position: absolute; top: 5px; right: 6px; display: flex; gap: 2px; }

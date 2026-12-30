@@ -4,7 +4,7 @@
 
 - **글쓰기:** [화면 사용법](#화면-사용법) · [단축키](#단축키)
 - **적용:** [페이지에 넣기](#페이지에-넣기) · [본문 저장하고 불러오기](#본문-저장하고-불러오기) · [이미지 업로드](#이미지-업로드) · [파일 첨부](#파일-첨부) · [글자 읽기 연결](#글자-읽기-연결) · [Vue](#vue) · [React](#react)
-- **설정:** [옵션](#옵션) · [메서드](#메서드) · [임시 저장](#임시-저장) · [이전 버전 저장](#이전-버전-저장)
+- **설정:** [옵션](#옵션) · [메서드](#메서드) · [임시 저장](#임시-저장) · [이전 버전 저장](#이전-버전-저장) · [탭 만들기](#탭-만들기)
 - **연동:** [Word 파일](#word-파일) · [공동 편집](#공동-편집) · [메일 보내기](#메일-보내기) · [메일 서버](#메일-서버)
 - [자주 겪는 문제](#자주-겪는-문제)
 
@@ -13,6 +13,7 @@
 ### 화면 구성
 
 - **위쪽 툴바:** 서식과 삽입 도구입니다. 아이콘에 마우스를 올리면 이름이 나옵니다. 아랫줄은 표 도구이며 커서가 표 안에 있을 때 켜집니다.
+- **글 탭:** 툴바의 `탭 추가`로 다른 글을 함께 열면 툴바 위에 나타납니다. [여러 글을 탭으로 열기](#여러-글을-탭으로-열기)
 - **본문:** 글을 쓰는 흰색 영역입니다. 회색인 위쪽 툴바와 아래쪽 막대에는 글을 쓸 수 없습니다.
 - **아래쪽 막대:** `편집`, `HTML`, `미리보기` 탭이 있습니다. 설정에 따라 글자 수와 임시 저장 시각도 나옵니다.
 
@@ -149,6 +150,17 @@
 
 추적 중인 변경은 적용한 모습으로 비교하고 댓글은 비교하지 않습니다. 복원하면 그때의 변경 기록과 댓글도 돌아옵니다. 셀을 병합하거나 열 수를 바꾼 표는 지운 표와 추가한 표로 나란히 보입니다.
 
+### 여러 글을 탭으로 열기
+
+사이트가 이 기능을 켰으면 툴바의 `탭 추가`로 다른 글을 함께 열 수 있습니다. 누르면 툴바 위에 탭이 나타나고, 추가한 탭을 모두 닫으면 사라집니다. 사이트에 따라 처음부터 탭이 보이기도 합니다. 탭마다 글이 하나씩이고 실행 취소도 따로입니다.
+
+- **추가와 이동:** `+`로 빈 글을 열고, 탭을 눌러 옮겨 다닙니다. 마우스로 끌면 순서가 바뀝니다.
+- **이름:** 탭을 두 번 누르고 고친 뒤 `Enter`를 누릅니다. `Esc`는 취소입니다.
+- **닫기:** `×`나 마우스 가운데 버튼으로 닫습니다. 점이 있는 탭은 저장하지 않은 글이라 한 번 묻습니다. `×`가 없는 첫 탭은 닫거나 옮길 수 없습니다. 탭이 모두 닫을 수 있는 것이면 마지막 탭을 닫을 때 빈 글이 열립니다.
+- **키보드:** 탭에서 좌우 화살표, `Home`, `End`로 옮기고 `F2`로 이름을, `Alt+Shift+좌우 화살표`로 순서를 바꾸며 `Delete`로 닫습니다.
+
+크기, 툴바 접기, 전체 화면은 모든 탭이 함께 씁니다. 인쇄와 Word 저장은 보고 있는 탭만 합니다.
+
 ### 휴대폰에서 쓰기
 
 손가락으로 쓰는 좁은 화면에서는 버튼이 커지고 툴바가 여러 줄로 나옵니다. 오른쪽 위의 접기 버튼을 누르면 한 줄만 남고, 그 줄을 옆으로 밀면 나머지 도구가 나옵니다. 처음부터 한 줄로 두려면 `toolbarCollapsed: true`를 줍니다. 한 줄일 때는 페이지를 내려도 툴바가 화면 위에 남습니다. 표 도구는 커서가 표 안에 있을 때만 보입니다.
@@ -173,6 +185,8 @@
 | `Ctrl+]`, `Ctrl+[` | 들여쓰기, 내어쓰기 |
 | `Ctrl+F` | 찾기/바꾸기 |
 | `Alt+Shift+화살표` | 표의 행이나 열 옮기기 |
+| `F2`, `Delete` | 글 탭에서 이름 바꾸기, 닫기 |
+| `Alt+Shift+좌우 화살표` | 글 탭에서 순서 바꾸기 |
 | `Alt+F10` | 본문에서 툴바로 이동. 툴바 안에서는 좌우 화살표로 옮김 |
 | `Esc` | 표의 선 그리기·지우기 끝내기, 열린 패널, 선택 메뉴, 찾기 막대 닫기, 툴바에서 본문으로 돌아가기. 닫을 것이 없으면 전체 화면 끝내기 |
 
@@ -237,6 +251,7 @@ editor.setHTML(contents);
 ```
 
 - 본문이 비어 있으면 `getHTML()`은 `''`입니다.
+- `documentTabs`를 켰으면 `editor.getHTML()`은 처음 글만 돌려줍니다. 추가한 탭까지 저장하는 방법은 [탭 추가 아이콘 넣기](#탭-추가-아이콘-넣기)에 있습니다.
 - 변경 추적 기록은 HTML에 함께 저장됩니다. 기록 없이 최종본만 필요하면 `getHTML({ changes: 'accept' })`를 씁니다. 표의 행과 셀은 태그로 감쌀 수 없어 `data-changes` 속성에 기록되므로, 서버의 필터에서 이 속성을 지우지 마세요.
 - 동영상은 `<iframe>`으로 저장됩니다. 서버의 필터에서는 `https://www.youtube-nocookie.com/embed/`, `https://player.vimeo.com/video/`, `https://tv.naver.com/embed/`로 시작하는 주소만 허용하세요. CSP를 쓰는 페이지라면 `frame-src`에 이 사이트들을, 유튜브의 대표 그림을 보려면 `img-src`에 `https://i.ytimg.com`을 넣습니다.
 - 댓글도 `<span data-comment="…">`로 HTML에 함께 저장됩니다. 화면에는 보이지 않지만 페이지 소스에는 남으므로, 글을 공개할 때는 댓글과 변경 기록을 뺀 `getHTML({ changes: 'accept', comments: 'remove' })`를 쓰세요. 작성자 이름은 `author` 옵션으로 정하며, 브라우저에서 바꿀 수 있는 값이므로 증거로 쓸 수는 없습니다.
@@ -644,6 +659,7 @@ function Page() {
 | `autosave` | 없음 | `{ key }`. 작성 중인 글을 브라우저에 임시 저장. 아래 [임시 저장](#임시-저장) 참고 |
 | `characterCount` | `false` | 아래쪽에 글자 수 표시 |
 | `templates` | `NeoEditor.defaultTemplates[language]` | `템플릿` 버튼으로 고를 양식. `[{ name: '견적서', html: '<h1>견적서</h1>' }]`. 기본 양식에 더하려면 `[...NeoEditor.defaultTemplates.ko, 내양식]`, 빈 배열이면 `userTemplates`를 주지 않는 한 버튼이 보이지 않음 |
+| `documentTabs` | `false` | 툴바의 `탭 추가`로 다른 글을 탭으로 함께 열기. `true`나 `{ title, key, max, editor }`. 없으면 버튼이 보이지 않음. [탭 추가 아이콘 넣기](#탭-추가-아이콘-넣기) |
 | `versions` | 없음 | 저장한 시점별로 글을 남겨 비교하고 되돌릴 곳. 이 브라우저면 `{ key, max }`, 서버면 주소(`'/api/versions?post=15'`), 직접 저장하면 `{ list, read, add }`. 없으면 `이전 버전` 버튼이 보이지 않음. [이전 버전 저장](#이전-버전-저장) 참고 |
 | `userTemplates` | 이 브라우저에 저장 | 사용자가 추가하는 템플릿을 둘 곳. 서버 주소(`'/api/templates'`), 직접 저장하는 `{ load, add, remove }`, 브라우저 안에서 사용자마다 나누는 `{ key: userId }`. `false`면 추가할 수 없음. [템플릿 저장](#템플릿-저장) 참고 |
 | `layouts` | `NeoEditor.defaultLayouts[language]` | `레이아웃` 버튼으로 고를 단 나누기. `templates`와 같은 `[{ name, html }]`. 표로 만들고 모든 셀에 `colwidth`를 적으면 그 비율로 본문 너비에 맞춤. 빈 배열이면 버튼이 보이지 않음 |
@@ -661,7 +677,7 @@ function Page() {
 | `collaboration` | 없음 | 공동 편집 연결. 아래 [공동 편집](#공동-편집) 참고 |
 | `nonce` | 없음 | CSP를 쓰는 페이지의 스타일 nonce |
 
-도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `spacing` `letterSpacing` `bulletList` `orderedList` `multilevelList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `video` `file` `table` `symbol` `template` `layout` `toc` `signature` `variable` `ocr` `find` `track` `comment` `versions` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. `fullscreen`은 배열의 순서와 상관없이 툴바 오른쪽 위에 놓입니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
+도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `spacing` `letterSpacing` `bulletList` `orderedList` `multilevelList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `video` `file` `table` `symbol` `template` `layout` `toc` `signature` `variable` `ocr` `find` `track` `comment` `versions` `newTab` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. `fullscreen`은 배열의 순서와 상관없이 툴바 오른쪽 위에 놓입니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
 
 툴바의 줄 수는 너비에 따라 달라집니다. 모든 도구를 켠 상태에서 너비가 960px 이상이면 기본 도구 2줄과 표 도구 1줄, 모두 3줄입니다. 글꼴이나 화면 언어에 따라 조금 달라질 수 있습니다. 더 좁은 자리에서는 `toolbar`로 도구를 줄이거나 `toolbarCollapsed`로 접어 두세요.
 
@@ -702,6 +718,7 @@ function Page() {
 | `print()` | 인쇄 창 열기 |
 | `getPrintHTML()` | 인쇄용 HTML 문서 전체를 문자열로 얻기 |
 | `clearDraft(savedHTML)` | 서버에 저장한 뒤 임시 저장한 글 지우기 |
+| `getDocumentTabs()` | 함께 연 탭. [탭 만들기](#탭-만들기)의 메서드를 씀. `documentTabs`를 켜지 않았으면 `null` |
 | `saveVersion(name)` | 지금 글을 버전으로 남기기. `versions` 옵션이 있어야 함. 이름은 생략할 수 있음. 비었거나 마지막 버전과 같아서 남기지 않았으면 `false` |
 | `core.compareWith(html)` | 예전 글과 지금 글을 비교해 `{ html, changes, before }`로 얻기. `html`은 바뀐 곳에 `data-diff`가 붙은 보기용이므로 저장하지 않음 |
 | `core.getChanges()`, `core.acceptChange(id)`, `core.rejectChange(id)`, `core.setTracking(true)` | 변경 추적. `id`를 생략하면 모든 변경에 적용 |
@@ -782,6 +799,75 @@ NeoEditor.create('#editor', {
   },
 });
 ```
+
+## 탭 만들기
+
+글 하나를 쓰는 화면에서 다른 글도 열게 하려면 `documentTabs` 옵션을, 처음부터 여러 글을 여는 화면이면 `createTabs()`를 씁니다.
+
+### 탭 추가 아이콘 넣기
+
+```js
+const editor = NeoEditor.create('#editor', { content: savedHTML, documentTabs: { key: `${userId}:tabs` } });
+
+// 저장 버튼: 보고 있는 탭을 저장한다
+const tabs = editor.getDocumentTabs();
+const { id, title, html } = tabs.getActive(); // 처음 글의 id는 'main'
+await saveToServer(id, title, html);
+tabs.markSaved(id, html);
+```
+
+`editor`는 언제나 처음 글입니다. **추가한 탭의 글은 `editor.getHTML()`에 들어 있지 않으므로** 저장 버튼을 위처럼 고치세요. 폼의 `textarea`와 React/Vue의 값에도 처음 글만 들어갑니다.
+
+- `title`은 처음 글의 탭 이름입니다. `key`, `max`, `editor`는 아래 `createTabs()`의 옵션과 같습니다.
+- `key`는 추가한 탭만 남깁니다. 처음 글은 사이트나 `autosave`가 맡습니다.
+- 추가한 탭은 처음 에디터의 옵션을 그대로 씁니다. 다르게 할 것만 `editor`에 적습니다. `setDesign()`, `setTheme()`, `setColors()`, `setRadius()`는 모든 탭에 적용됩니다.
+- `versions`가 `{ key }`면 탭마다 따로 남습니다. 서버 주소나 함수면 추가한 탭에서는 꺼지므로 `editor: (tab) => ({ versions: '/api/versions?post=' + tab.id })`처럼 주세요.
+- `customTools`의 `run(editor)`은 보고 있는 탭의 에디터를 받습니다. 바깥의 `editor` 변수 대신 이 값을 쓰세요.
+- `toolbar`를 직접 정했으면 `'newTab'`을 넣어야 아이콘이 보입니다.
+
+### 처음부터 여러 글 열기
+
+`NeoEditor.createTabs()`는 Promise를 돌려줍니다.
+
+```js
+const tabs = await NeoEditor.createTabs('#editor', {
+  key: `${userId}:tabs`, // 새로고침해도 탭과 쓰던 글이 돌아온다
+  documents: [{ id: '15', title: '공지문', html: savedHTML }],
+  editor: (tab) => ({ height: 400, versions: { key: `${userId}:${tab.id}` } }),
+});
+
+const { id, title, html } = tabs.getActive();
+await saveToServer(id, title, html);
+tabs.markSaved(id, html); // 저장하지 않았다는 점을 없앤다. 저장하는 동안 더 쓴 내용이 있으면 남는다
+```
+
+| 옵션 | 기본값 | 설명 |
+|---|---|---|
+| `documents` | 빈 글 하나 | 처음에 열 글. `{ id, title, html }`의 배열이며 모두 생략할 수 있음. `key`로 돌아온 탭이 있으면 쓰지 않음 |
+| `editor` | 없음 | 에디터 [옵션](#옵션). 탭마다 다르게 하려면 `(tab) => 옵션` 함수. `content`, `autosave`, `collaboration`, `documentTabs`, `language`는 쓸 수 없음 |
+| `key` | 없음 | 탭과 글을 이 브라우저에 남길 이름. 사용자마다 달라야 함. 없으면 새로고침할 때 사라짐 |
+| `max` | `20` | 열 수 있는 탭의 수 |
+| `language` | `'ko'` | 탭과 에디터의 언어. `'ko'`, `'en'` |
+
+| 메서드 | 설명 |
+|---|---|
+| `open({ id, title, html })` | 새 탭으로 열기. 같은 `id`가 열려 있으면 쓰던 글을 두고 그 탭으로 감. 더 열 수 없으면 `null` |
+| `getActive()` | 보고 있는 탭. `{ id, title, html, isDirty, editor }`이며 `editor`에서 에디터의 [메서드](#메서드)를 씀 |
+| `getTabs()` | 모든 탭을 순서대로. `editor`는 없음 |
+| `activate(id)` | 그 탭 보여주기. 없으면 `false` |
+| `rename(id, title)` | 이름 바꾸기. 60자까지 |
+| `markSaved(id, html)` | 저장한 것으로 표시. `id`를 생략하면 보고 있는 탭, `html`을 생략하면 지금 글 |
+| `hasUnsaved()` | 저장하지 않은 탭이 있는지 |
+| `close(id)` | 묻지 않고 닫기 |
+| `on(event, handler)` | `add`, `activate`, `change`(글, 이름, 순서), `close`. `handler`는 탭을 받음. 반환된 함수를 부르면 해제 |
+| `destroy()` | 모두 없애기. 브라우저에 남긴 탭은 지우지 않음 |
+
+- `versions`를 쓰면 예제처럼 탭마다 `key`나 주소를 다르게 하세요. 같으면 다른 글의 버전이 섞입니다.
+- 에디터는 탭을 처음 볼 때 만듭니다. 보지 않은 탭의 `html`은 처음에 준 그대로입니다.
+- `key`를 쓰면 바뀐 뒤 1초가 지나거나 페이지를 떠날 때 남기고, 30일 동안 쓰지 않으면 돌아오지 않습니다. 서버의 글이 그사이 바뀌었어도 이 브라우저의 글이 열립니다. 여러 사람이 쓰는 컴퓨터라면 `key`를 쓰지 마세요.
+- 같은 `key`를 두 창에서 열면 먼저 연 창만 남기고, 나중 창에는 안내가 보입니다.
+- `key` 없이 쓰면 페이지를 떠나기 전에 `hasUnsaved()`로 확인해 알려 주세요.
+- 공동 편집은 `documentTabs`의 처음 글에서만 됩니다. React와 Vue 컴포넌트에서는 `documentTabs`를 쓰세요. `createTabs()`는 컴포넌트가 없으므로 화면이 만들어진 뒤 직접 부르고, 없어질 때 `destroy()`를 부릅니다.
 
 ## Word 파일
 
@@ -920,4 +1006,8 @@ node examples/mail-server/server.mjs
 | 한 PC를 여러 사람이 쓰는데 템플릿이 섞임 | `userTemplates: { key: userId }`로 나눔 |
 | `글자 읽기`에서 필요한 파일을 불러오지 못했다고 나옴 | `files`에 적은 폴더에 파일을 복사했는지, `languages`에 적은 언어의 데이터가 있는지, `.mjs`를 `text/javascript`로 보내는지 확인 |
 | `파일 첨부`, `받는 사람 정보`, `글자 읽기` 버튼이 없음 | [`uploadFile`](#파일-첨부), [`variables`](#메일-보내기), [`ocr`](#글자-읽기-연결)을 줬는지 확인 |
+| `탭 추가` 버튼이 없음 | [`documentTabs`](#탭-추가-아이콘-넣기)를 켰는지, `toolbar`를 직접 정했으면 `'newTab'`을 넣었는지 확인 |
+| 추가한 탭의 글이 저장되지 않음 | `editor.getHTML()`은 처음 글만 돌려줌. `editor.getDocumentTabs().getActive()`로 읽어 저장 |
+| 저장했는데 탭의 점이 사라지지 않음 | 저장한 뒤 `markSaved(id, html)`을 불렀는지 확인 |
+| 새로고침하면 추가한 탭이 사라짐 | `documentTabs: { key }`를 줬는지, 같은 `key`로 다른 창에서 먼저 열어 두지 않았는지 확인 |
 | `unknown toolbar item` 오류 | `toolbar`의 도구 이름을 [옵션](#옵션)의 목록과 비교 |

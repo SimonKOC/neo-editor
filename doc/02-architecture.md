@@ -47,6 +47,7 @@ my-editor/
 사용법과 옵션은 `06-manual.md`에 있다. 설계에서 지킬 점:
 
 - `setHTML()`은 문서를 새로 여는 것이다. 실행 취소 기록을 새로 시작하고 `change`를 내지 않는다. 사용자 편집에 해당하는 교체(소스 보기)는 내부의 `replaceHTML()`을 쓴다.
+- 여러 글을 여는 탭(`packages/ui/src/tabs.ts`)은 에디터를 감싸기만 한다. `NeoEditor`는 탭을 모르고, 저장하는 HTML도 같다.
 - 빈 문서의 `getHTML()`은 빈 문자열이다.
 - 이미지와 첨부 파일의 저장 위치는 라이브러리가 정하지 않고 `uploadImage`, `uploadFile`로 사용하는 쪽에 맡긴다. 서버 예제는 `examples/image-server`에 있다.
 - 화면 문구는 `packages/ui/src/i18n.ts`에만 둔다. `core`는 문구 대신 오류 코드(`EditorError`)를 낸다.

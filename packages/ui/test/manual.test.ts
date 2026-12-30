@@ -33,6 +33,16 @@ it('매뉴얼에 모든 공개 메서드가 있다', () => {
   expect(missing(section('메서드'), methods)).toEqual([]);
 });
 
+it('매뉴얼에 탭의 모든 옵션과 메서드가 있다', () => {
+  const tabs = read('packages/ui/src/tabs.ts');
+  const all = [
+    ...names(block(tabs, 'export interface EditorTabsOptions'), /^  (\w+)\?:/gm),
+    ...names(block(tabs, 'export class EditorTabs'), /^  (?:async )?(\w+)\(.*\{$/gm).filter((name) => !['constructor', 'markLoaded'].includes(name)),
+  ];
+  expect(all).toEqual(expect.arrayContaining(['key', 'open', 'markSaved']));
+  expect(missing(section('탭 만들기'), all)).toEqual([]);
+});
+
 it('매뉴얼에 모든 도구 이름이 있다', () => {
   const source = read('packages/ui/src/toolbar.ts');
   const from = source.indexOf('const DEFAULT_TOOLBAR');

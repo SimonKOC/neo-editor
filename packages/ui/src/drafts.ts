@@ -193,7 +193,8 @@ function removeUrgent(key: string): void {
   }
 }
 
-async function access<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest): Promise<T> {
+/** 이 저장소의 값에는 expires가 있어야 한다. 지난 것은 임시 저장을 불러올 때 지운다. */
+export async function access<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest): Promise<T> {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const open = indexedDB.open('neo-editor', 1);
     open.onupgradeneeded = () => open.result.createObjectStore(STORE);

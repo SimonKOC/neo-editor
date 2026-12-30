@@ -25,6 +25,7 @@ import { SignatureKeeper, type SignatureOptions } from './signature';
 import { DEFAULT_LAYOUTS } from './layouts';
 import { DEFAULT_TEMPLATES, type Template } from './templates';
 import { createTemplateStore, type TemplateStore, type UserTemplatesOptions } from './user-templates';
+import { EditorTabs, type DocumentTabsOptions, type EditorTabsOptions } from './tabs';
 import { isTouch } from './touch';
 import { VersionKeeper, type VersionStore, type VersionsOptions } from './versions';
 import { createToolbar, DEFAULT_SELECTION_TOOLBAR, DEFAULT_TOOLBAR, type ToolbarItem } from './toolbar';
@@ -41,6 +42,7 @@ export type { CommentThread, EditorEvent, GetHTMLOptions, SetHTMLResult, Tracked
 export type { ToolbarItem } from './toolbar';
 export type { AutosaveOptions } from './drafts';
 export type { FontOption } from './fonts';
+export type { DocumentTabsOptions, EditorTab, EditorTabs, EditorTabsOptions, TabDocument, TabEditorOptions, TabsEvent } from './tabs';
 export type { NewVersion, Version, VersionStore, VersionsOptions } from './versions';
 
 export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 'transformPaste' | 'captionPlaceholder' | 'tocPlaceholder'> {
@@ -75,6 +77,8 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   userTemplates?: string | UserTemplatesOptions | TemplateStore | false;
   /** 저장한 시점별로 글을 남겨 비교하고 되돌린다. 이 브라우저에 남기려면 key를, 서버나 DB에 남기려면 서버 주소나 함수들을 준다. 생략하면 버튼이 보이지 않는다. 저장할 때 saveVersion()을 부른다. */
   versions?: string | VersionsOptions | VersionStore;
+  /** 툴바의 탭 추가 버튼으로 다른 글을 함께 연다. 생략하면 버튼이 보이지 않는다. 다른 탭의 글은 getDocumentTabs()로 읽어 저장한다. */
+  documentTabs?: boolean | DocumentTabsOptions;
   /** 레이아웃 버튼으로 고를 단 나누기. 생략하면 NeoEditor.defaultLayouts, 빈 배열이면 버튼이 보이지 않는다. */
   layouts?: readonly Template[];
   /** 서명을 서버에 저장하거나 사용자마다 따로 둔다. 생략하면 이 브라우저에 저장한다. */
@@ -165,6 +169,10 @@ export class NeoEditor {
   private readonly hasTabs: boolean;
   private readonly wholeHeight: boolean;
   private readonly collapsible: boolean;
+  private documents: EditorTabs | null = null;
+  /** 함께 연 탭의 에디터. 모양을 같이 바꾼다. */
+  private followers: NeoEditor[] = [];
+  private design?: Design;
   private updateCount = () => {};
   private theme: Theme = 'light';
   private colors: EditorColors = {};
@@ -181,20 +189,26 @@ export class NeoEditor {
     return new NeoEditor(element, options);
   }
 
-  private constructor(element: HTMLElement, options: NeoEditorOptions) {
+  /** 여러 글을 탭으로 열어 둔다. 탭마다 에디터를 하나씩 만든다. */
+  static createTabs(target: string | HTMLElement, options: EditorTabsOptions = {}): Promise<EditorTabs> {
+    return EditorTabs.create(target, options, (element, editor, open) => new NeoEditor(element, editor, open));
+  }
+
+  private constructor(element: HTMLElement, options: NeoEditorOptions, openTab?: () => boolean) {
     const { dataset } = element;
     const {
       height = sizeFrom(dataset.height), minHeight = sizeFrom(dataset.minHeight), maxHeight = sizeFrom(dataset.maxHeight),
       width = sizeFrom(dataset.width), minWidth = sizeFrom(dataset.minWidth), maxWidth = sizeFrom(dataset.maxWidth),
       toolbarCollapsible = flagFrom(dataset.toolbarCollapsible) ?? true, toolbarCollapsed = flagFrom(dataset.toolbarCollapsed) ?? false,
       colors = { accent: dataset.accentColor, toolbar: dataset.toolbarColor, footer: dataset.footerColor, border: dataset.borderColor }, radius = dataset.radius ? Number(dataset.radius) : undefined,
-      design = dataset.design as Design | undefined, theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, templates = DEFAULT_TEMPLATES[language] ?? DEFAULT_TEMPLATES.ko, userTemplates, versions, layouts = DEFAULT_LAYOUTS[language] ?? DEFAULT_LAYOUTS.ko, signature, ocr, ...rest
+      design = dataset.design as Design | undefined, theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, templates = DEFAULT_TEMPLATES[language] ?? DEFAULT_TEMPLATES.ko, userTemplates, versions, documentTabs, layouts = DEFAULT_LAYOUTS[language] ?? DEFAULT_LAYOUTS.ko, signature, ocr, ...rest
     } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
     const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], selectionToolbar, imageToolbar = toolbar !== false, ...coreOptions } = rest;
+    const open = documentTabs ? () => !!this.documents?.open() : openTab;
     // 올릴 곳이 없으면 파일을 첨부할 수 없다.
     const shown: readonly ToolbarItem[] = (toolbar || []).filter(
-      (item) => (item !== 'file' || options.uploadFile) && (item !== 'ocr' || ocr) && (item !== 'versions' || versions) && (item !== 'template' || templates.length || userTemplates) && (item !== 'layout' || layouts.length) && (item !== 'variable' || options.variables?.length),
+      (item) => (item !== 'file' || options.uploadFile) && (item !== 'ocr' || ocr) && (item !== 'versions' || versions) && (item !== 'newTab' || open) && (item !== 'template' || templates.length || userTemplates) && (item !== 'layout' || layouts.length) && (item !== 'variable' || options.variables?.length),
     );
     const selectionItems = selectionToolbar ?? DEFAULT_SELECTION_TOOLBAR.filter((item) => item === '|' || shown.includes(item));
     this.versions = versions ? new VersionKeeper(versions, options.author) : null;
@@ -274,6 +288,7 @@ export class NeoEditor {
         openCrop: () => this.cropper.open(),
         ocr: ocr ? toOcrReader(ocr) : null,
         versions: this.versions,
+        openTab: open ? () => void (open() || this.showNotice(this.messages.docsFull)) : null,
         versionPage: (html) => this.page(PAGE_CSS + DIFF_CSS, '', true, html),
         formatTime: (time) => formatTime(time, language),
         custom: Object.fromEntries(
@@ -374,6 +389,40 @@ export class NeoEditor {
     this.setRadius(radius);
     this.fitScreen();
     this.sizeObserver?.observe(this.root);
+    if (documentTabs) this.documents = this.attachTabs(element, options, documentTabs === true ? {} : documentTabs);
+  }
+
+  /** 다른 탭의 에디터는 이 에디터의 옵션을 그대로 쓴다. */
+  private attachTabs(element: HTMLElement, options: NeoEditorOptions, own: DocumentTabsOptions): EditorTabs {
+    const { versions } = options;
+    const editor: DocumentTabsOptions['editor'] = (tab) => ({
+      ...options,
+      // 다른 글의 버전과 섞이지 않게 한다. 서버 주소나 함수는 글마다 나눌 수 없어 editor 옵션으로 받는다.
+      versions: typeof versions === 'object' && 'key' in versions ? { ...versions, key: `${versions.key}:${tab.id}` } : undefined,
+      ...(typeof own.editor === 'function' ? own.editor(tab) : own.editor),
+    });
+    return EditorTabs.attach(this, { ...own, editor, language: options.language }, (mount, tabOptions, open) => {
+      Object.assign(mount.dataset, element.dataset);
+      const made = new NeoEditor(mount, tabOptions, open);
+      this.followers = [...this.followers.filter((follower) => !follower.destroyed), made];
+      this.shareLook();
+      return made;
+    });
+  }
+
+  /** 함께 연 다른 글의 탭. documentTabs 옵션을 켜지 않았으면 null */
+  getDocumentTabs(): EditorTabs | null {
+    return this.documents;
+  }
+
+  private shareLook(): void {
+    for (const follower of this.followers) {
+      if (follower.destroyed) continue;
+      follower.setTheme(this.theme);
+      follower.setDesign(this.design);
+      follower.setColors(this.colors);
+      follower.root.style.setProperty('--oe-r', this.root.style.getPropertyValue('--oe-r'));
+    }
   }
 
   /**
@@ -393,6 +442,7 @@ export class NeoEditor {
     if (this.view === 'source') this.fillSource();
     if (this.view === 'preview') this.preview.srcdoc = this.getPreviewHTML();
     this.drafts?.loaded();
+    this.documents?.markLoaded();
     return result;
   }
 
@@ -515,25 +565,30 @@ export class NeoEditor {
 
   /** 화면의 모양을 바꾼다. 모르는 이름이면 'modern' */
   setDesign(design: Design = 'modern'): void {
+    this.design = design;
     for (const name of DESIGNS) this.root.classList.toggle(`oe-${name}`, name !== 'modern' && name === design);
     paint(this.root, this.colors);
+    this.shareLook();
   }
 
   /** 색을 바꾼다. 적지 않은 색은 디자인의 색으로 돌아간다. */
   setColors(colors: EditorColors = {}): void {
     this.colors = { ...colors };
     paint(this.root, this.colors);
+    this.shareLook();
   }
 
   /** 모서리의 둥근 정도(px)를 바꾼다. null이면 디자인의 모서리로 돌아간다. */
   setRadius(radius: number | null = null): void {
     if (radius === null || !(radius >= 0)) this.root.style.removeProperty('--oe-r');
     else this.root.style.setProperty('--oe-r', `${Math.min(radius, 30) / 12}px`);
+    this.shareLook();
   }
 
   setTheme(theme: Theme = 'light'): void {
     this.theme = theme;
     this.showTheme();
+    this.shareLook();
   }
 
   private readonly showTheme = () => {
@@ -642,6 +697,7 @@ export class NeoEditor {
 
   destroy(): void {
     if (this.destroyed) return;
+    this.documents?.destroy();
     this.setFullscreen(false);
     this.drafts?.destroy();
     this.releaseField();

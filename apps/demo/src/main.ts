@@ -15,6 +15,7 @@ const editor = NeoEditor.create('#editor', {
   ocr: createOcr({ files: '/ocr' }), // vite.config.ts가 패키지의 파일을 보여준다
   autosave: { key: 'demo' },
   versions: { key: 'demo' }, // 저장할 때마다 saveVersion()으로 남긴다
+  documentTabs: { key: 'demo' }, // 탭 추가 버튼으로 다른 글을 함께 연다
   author: '데모 사용자',
   variables: ['이름', '회사', '직책'],
   theme: 'auto',
@@ -22,7 +23,7 @@ const editor = NeoEditor.create('#editor', {
     openDocx: {
       label: 'Word 열기',
       icon: wordIcon('M16 17.5v-6M13.9 13.6l2.1-2.1 2.1 2.1'),
-      run: () => {
+      run: (editor) => {
         const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.docx' });
         input.onchange = async () => {
           try {
@@ -41,7 +42,7 @@ const editor = NeoEditor.create('#editor', {
     saveDocx: {
       label: 'Word 저장',
       icon: wordIcon('M16 11.5v6M13.9 15.4l2.1 2.1 2.1-2.1'),
-      run: async () => save(await exportDocx(editor.getHTML({ changes: 'accept' })), 'neo-editor.docx'),
+      run: async (editor) => save(await exportDocx(editor.getHTML({ changes: 'accept' })), 'neo-editor.docx'),
     },
   },
 });
@@ -70,16 +71,20 @@ document.querySelector('#reset')!.addEventListener('click', () => {
 });
 
 document.querySelector<HTMLButtonElement>('#save')!.addEventListener('click', async () => {
-  if (editor.isUploading() || !(await editor.uploadEmbeddedImages())) {
+  // 보고 있는 탭을 저장한다. 탭을 쓰지 않으면 처음에 만든 editor다.
+  const tabs = editor.getDocumentTabs()!;
+  const { id, editor: current } = tabs.getActive();
+  if (current.isUploading() || !(await current.uploadEmbeddedImages())) {
     result.textContent = '아직 올리지 못한 이미지가 있습니다. 잠시 뒤에 다시 저장해 주세요.';
     return;
   }
   result.textContent = '';
 
   // 1. 편집한 본문을 변수에 담는다.
-  const contents: string = editor.getHTML();
+  const contents: string = current.getHTML();
+  tabs.markSaved(id, contents); // 탭에서 저장하지 않았다는 점을 없앤다
 
-  void editor.saveVersion().catch(console.error); // 이전 버전에서 비교하고 되돌릴 수 있게 남긴다
+  void current.saveVersion().catch(console.error); // 이전 버전에서 비교하고 되돌릴 수 있게 남긴다
 
   // 2. 팝업 페이지(saved.html)가 window.opener.savedContents로 읽을 수 있게 둔다. 실제 서비스에서는 여기서 contents를 서버로 보낸다.
   Object.assign(window, { savedContents: contents });
