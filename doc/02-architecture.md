@@ -17,7 +17,7 @@ Tiptap에는 유료 확장도 있으므로 MIT 확장만 사용한다. 버전과
 ## 패키지
 
 ```text
-my-editor/
+neo-editor/
   packages/
     core/         편집 엔진, 스키마, 명령, 공개 API (UI 없음)
     ui/           툴바, 대화상자, 컨텍스트 메뉴, 테마
