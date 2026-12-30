@@ -1,5 +1,5 @@
 import { fixTables, TableMap } from '@tiptap/pm/tables';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorCore, type MoveDirection } from '../src';
 import { toNumber } from '../src/table-total';
 
@@ -44,6 +44,20 @@ function checkTracked(html: string, change: (editor: EditorCore) => void) {
 }
 
 describe('행·열 옮기기', () => {
+  it('툴바가 글자를 칠 때마다 묻는 것은 큰 표에서도 셀마다 표를 다시 훑지 않는다', () => {
+    const editor = open(table(Array.from({ length: 40 }, (_, i) => [`가${i}`, `${i}`, `${i}`])));
+    cursor(editor, 60);
+    const findCell = vi.spyOn(TableMap.prototype, 'findCell');
+    try {
+      expect(editor.canMoveTableLine('up')).toBe(true);
+      expect(editor.canMoveTableLine('left')).toBe(false);
+      expect(editor.canSortTable()).toBe(true);
+      expect(findCell.mock.calls.length).toBeLessThan(20);
+    } finally {
+      findCell.mockRestore();
+    }
+  });
+
   it('커서가 있는 행과 열을 옮기고 커서가 따라간다', () => {
     const editor = open(table([['가', '나'], ['다', '라'], ['마', '바']]));
     cursor(editor, 0);

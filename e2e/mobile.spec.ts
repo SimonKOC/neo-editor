@@ -43,6 +43,13 @@ test('도구가 모두 보이고, 접으면 한 줄을 옆으로 밀며, 창은 
   const box = (await row.boundingBox())!;
   await swipe(page, { x: 200, y: box.y + 20 }, { x: 10, y: box.y + 20 });
   await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
+  // 관성으로 움직이는 동안 누르면 멈추기만 하고 버튼이 눌리지 않는다.
+  await row.evaluate(async (el) => {
+    for (let last = -1, same = 0; same < 10; last = el.scrollLeft) {
+      await new Promise(requestAnimationFrame);
+      same = el.scrollLeft === last ? same + 1 : 0;
+    }
+  });
   await panels(page);
   const { violations } = await new AxeBuilder({ page }).include('.oe-root').exclude('.oe-content').analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' / ')}`)).toEqual([]);

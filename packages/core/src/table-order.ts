@@ -7,12 +7,29 @@ export type MoveDirection = 'up' | 'down' | 'left' | 'right';
 export type SortDirection = 'asc' | 'desc';
 type Axis = 'row' | 'column';
 
+/**
+ * 셀마다 차지한 자리. map.findCell()은 셀 하나를 찾을 때마다 표를 처음부터 훑으므로, 큰 표에서는 한 번에 모두 구한다.
+ * 툴바가 글자를 칠 때마다 부른다.
+ */
+function cellRects({ map, width, height }: TableMap): Map<number, { left: number; top: number; right: number; bottom: number }> {
+  const rects = new Map<number, { left: number; top: number; right: number; bottom: number }>();
+  for (let index = 0; index < map.length; index++) {
+    const pos = map[index];
+    if (rects.has(pos)) continue;
+    const left = index % width;
+    const top = Math.floor(index / width);
+    let right = left + 1;
+    let bottom = top + 1;
+    while (right < width && map[index + right - left] === pos) right++;
+    while (bottom < height && map[index + (bottom - top) * width] === pos) bottom++;
+    rects.set(pos, { left, top, right, bottom });
+  }
+  return rects;
+}
+
 /** 병합된 셀까지 포함해 셀이 차지한 줄 */
 const spans = (map: TableMap, axis: Axis) =>
-  [...new Set(map.map)].map((pos) => {
-    const { left, top, right, bottom } = map.findCell(pos);
-    return axis === 'row' ? [top, bottom] : [left, right];
-  });
+  [...cellRects(map).values()].map(({ left, top, right, bottom }) => (axis === 'row' ? [top, bottom] : [left, right]));
 
 /** 줄을 옮긴 뒤의 순서(새 자리마다 원래 줄 번호). 옮길 수 없으면 null */
 function movedOrder(state: EditorState, direction: MoveDirection): { axis: Axis; order: number[] } | null {
@@ -52,9 +69,8 @@ function reorder(state: EditorState, tr: Transaction, axis: Axis, order: number[
   const { table, tableStart, map } = rect;
   const moved = new Array<number>(order.length);
   order.forEach((from, to) => (moved[from] = to));
-  const cells = [...new Set(map.map)].map((pos) => {
+  const cells = [...cellRects(map)].map(([pos, old]) => {
     const node = table.nodeAt(pos)!;
-    const old = map.findCell(pos);
     const [start, end] = axis === 'row' ? [old.top, old.bottom] : [old.left, old.right];
     const lines = moved.slice(start, end);
     const first = Math.min(...lines);
