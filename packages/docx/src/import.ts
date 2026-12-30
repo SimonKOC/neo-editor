@@ -62,6 +62,7 @@ class Reader {
   private rels = new Map<string, { target: string; external: boolean }>();
   private document: Document;
   private inHeader = false;
+  private notes = new Map<string, Map<string, Element>>();
 
   constructor(private files: Record<string, Uint8Array>) {
     this.document = this.xml('word/document.xml')!;
@@ -348,9 +349,16 @@ class Reader {
             if (code) buffer += code >= 0xf000 && code <= 0xf0ff ? '•' : escape(String.fromCodePoint(code));
             break;
           }
-          case 'footnoteReference': case 'endnoteReference':
-            this.miss('notes');
+          case 'footnoteReference': case 'endnoteReference': {
+            const note = this.note(el.localName === 'footnoteReference' ? 'footnote' : 'endnote', attr(el, 'id') ?? '');
+            if (!note) {
+              this.miss('notes');
+              break;
+            }
+            flush();
+            text(`<sup data-footnote="${escape(note.replace(/[<>]/g, (ch) => (ch === '<' ? '\\u003c' : '\\u003e')))}"></sup>`);
             break;
+          }
           case 'drawing': case 'pict': case 'object': case 'AlternateContent': {
             flush();
             const html = this.picture(el);
@@ -363,6 +371,19 @@ class Reader {
     };
     walk(parent, base, null);
     return out;
+  }
+
+  /** 각주나 미주의 글. 편집기의 각주는 글자만 담으므로 서식과 그림은 뺀다. */
+  private note(kind: 'footnote' | 'endnote', id: string): string {
+    let notes = this.notes.get(kind);
+    if (!notes) {
+      notes = new Map(kids(this.xml(`word/${kind}s.xml`)?.documentElement, kind).map((el) => [attr(el, 'id') ?? '', el]));
+      this.notes.set(kind, notes);
+    }
+    const read = (el: Element): string =>
+      flatten(el).map((x) => (x.localName === 't' ? x.textContent : x.localName === 'tab' ? ' ' : x.localName === 'br' || x.localName === 'cr' ? '\n' : ['r', 'hyperlink', 'fldSimple'].includes(x.localName) ? read(x) : '')).join('');
+    const el = notes.get(id);
+    return el ? flatten(el).filter((x) => x.localName === 'p').map((p) => read(p).trim()).join('\n').trim() : '';
   }
 
   private picture(el: Element): string | null {

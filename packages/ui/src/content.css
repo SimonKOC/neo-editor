@@ -16,6 +16,8 @@
 .oe-content nav[data-toc] { margin: 8px 0; padding: 10px 14px; border: 1px solid #d5d9e0; border-radius: 7px; }
 .oe-content nav[data-toc] a { color: inherit; text-decoration: none; }
 .oe-content nav[data-toc] a:hover { text-decoration: underline; }
+.oe-content sup[data-footnote] { line-height: 0; }
+.oe-content :is(sup[data-footnote], section[data-footnotes]) a { text-decoration: none; }
 .oe-content hr { clear: both; border: 0; border-top: 1px solid #bfbfbf; margin: 12px 0; }
 .oe-content blockquote { display: flow-root; margin: 8px 0; padding: 4px 0 4px 12px; border-left: 4px solid #c8cdd3; color: #555; }
 .oe-content pre { margin: 8px 0; padding: 10px; background: #f3f4f6; font: 14px/1.5 Consolas, monospace; white-space: pre-wrap; }

@@ -131,6 +131,12 @@ await tool('더보기').click();
 await shot('23-more');
 await page.evaluate(() => window.editor.setToolbarCollapsed(false));
 
+// 각주
+await start('<h2>상반기 매출 보고</h2><p>전체 매출은 지난해보다 12% 늘었습니다.<sup data-footnote="1월부터 6월까지의 매출이며, 반품은 뺐습니다."></sup> 온라인 매출<sup data-footnote="자사 쇼핑몰과 오픈마켓을 더한 값입니다."></sup>이 가장 크게 늘었습니다.</p>', 330);
+await editor.locator('sup').first().click();
+await page.locator('.oe-comment-card').waitFor();
+await shot('38-footnote');
+
 // 문단 간격, 다단계 번호, 템플릿, 목차, 서명
 await start('<h2>상반기 워크숍 안내</h2><p>안녕하세요. 상반기 워크숍 일정을 알려드립니다.</p><p style="margin-top: 6pt; margin-bottom: 12pt">참석 여부는 6월 20일까지 알려 주세요.</p><p>장소는 호수 연수원입니다.</p>', 230);
 await editor.locator('p').nth(1).click();

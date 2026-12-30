@@ -1,5 +1,5 @@
 import { addStyle, expandBorders, parseStyle, writeStyle } from './style';
-import { replaceNumbering, replaceToc } from './structure';
+import { replaceFootnotes, replaceNumbering, replaceToc } from './structure';
 import { toPlainText } from './text';
 import { leftVariables, replaceVariables, type VariableValues } from './variables';
 import { replaceVideos } from './video';
@@ -52,6 +52,7 @@ export async function toEmail(html: string, options: EmailOptions = {}): Promise
   // 댓글이 받는 사람에게 넘어가지 않게 한다.
   for (const el of body.querySelectorAll('[data-comment]')) el.replaceWith(...el.childNodes);
   replaceToc(body);
+  replaceFootnotes(body);
   replaceNumbering(body);
   if (options.variables) {
     replaceVariables(body, options.variables);

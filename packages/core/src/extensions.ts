@@ -16,6 +16,7 @@ import { Cell, CellCommands, HeaderCell } from './cells';
 import { Caption } from './caption';
 import { Comment } from './comments';
 import { EnterOverBlocks, OfficeFormatting } from './formatting';
+import { FootnoteNode } from './footnote';
 import { Row } from './row-height';
 import { Search } from './search';
 import { safeCss } from './safe-css';
@@ -200,6 +201,7 @@ export function createExtensions({ placeholder = '', captionPlaceholder = '', to
     OfficeParagraph,
     TableOfContents.configure({ empty: tocPlaceholder }),
     AutoTotal,
+    FootnoteNode,
     Variables.configure({ names: variables }),
     EnterOverBlocks,
     Placeholder.configure({ placeholder: ({ node }) => (node.attrs.caption ? captionPlaceholder : placeholder) }),

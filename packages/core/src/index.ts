@@ -11,6 +11,7 @@ import { EditorState, NodeSelection, Selection, TextSelection, type Transaction 
 import { CellSelection, isInTable, selectedRect } from '@tiptap/pm/tables';
 import { Transform } from '@tiptap/pm/transform';
 import { createExtensions } from './extensions';
+import { addFootnote, changeFootnote, fillFootnotes, listFootnotes, selectedFootnote, type Footnote } from './footnote';
 import { fromStorageHTML, tidyHTML, tidyInline, toStorageHTML } from './html';
 import { safeUrl } from './safe-url';
 import { findRemoved, sanitizeHTML } from './sanitize';
@@ -44,6 +45,7 @@ export type { TableAlign } from './table-align';
 export type { MoveDirection, SortDirection } from './table-order';
 export type { TotalMode } from './table-total';
 export type { CommentItem, CommentThread } from './comments';
+export type { Footnote } from './footnote';
 export type { CopiedFormat } from './copy-format';
 export type { SearchStatus } from './search';
 export type { TrackedChange } from './track';
@@ -281,6 +283,7 @@ export class EditorCore {
     fillToc(box);
     splitLinks(box);
     tidyInline(box);
+    fillFootnotes(box);
     return toStorageHTML(box.innerHTML);
   }
 
@@ -868,6 +871,34 @@ export class EditorCore {
   /** 제목을 모은 목차를 넣는다. 제목을 고치면 저절로 바뀐다. */
   insertTableOfContents(): void {
     this.engine.chain().focus().insertContent({ type: 'tableOfContents' }).run();
+  }
+
+  /** 글에 나오는 순서대로 */
+  getFootnotes(): Footnote[] {
+    return listFootnotes(this.engine.state.doc);
+  }
+
+  /** 번호를 눌러 선택한 각주. 없으면 null */
+  getSelectedFootnote(): Footnote | null {
+    return selectedFootnote(this.engine.state);
+  }
+
+  /** 커서나 선택한 글자 뒤에 각주를 넣는다. 내용이 없거나 코드 블록처럼 넣을 수 없는 곳이면 false */
+  insertFootnote(text: string): boolean {
+    return this.changeFootnotes(addFootnote(this.engine.state, text));
+  }
+
+  /** 선택한 각주의 내용을 바꾼다. 빈 글을 주면 각주를 지운다. */
+  updateFootnote(text: string): boolean {
+    return this.changeFootnotes(changeFootnote(this.engine.state, text));
+  }
+
+  private changeFootnotes(tr: Transaction | null): boolean {
+    const { view, isEditable } = this.engine;
+    if (!tr || !isEditable) return false;
+    view.dispatch(closeHistory(tr).scrollIntoView());
+    view.focus();
+    return true;
   }
 
   isUploading(): boolean {

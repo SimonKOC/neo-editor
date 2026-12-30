@@ -31,6 +31,7 @@ it.each([
   ['문단 간격', '<p style="margin-top: 6pt; margin-bottom: 12.5pt">가</p><h2 style="margin-top: 0pt; margin-bottom: 20pt">나</h2><p style="margin-bottom: 3pt; line-height: 1.8">다</p>'],
   ['다단계 번호', '<ol data-numbering="multi" start="2"><li><p>가</p><ol data-numbering="multi"><li><p>나</p><ol data-numbering="multi"><li><p>다</p></li></ol></li><li><p>라</p></li></ol></li><li><p>마</p></li></ol><p>사이</p><ol><li><p>보통</p><ol><li><p>안쪽</p></li></ol></li></ol>'],
   ['목차', '<nav data-toc=""></nav><h1>첫 장</h1><p>글</p><h2>안쪽</h2><p>글</p><h1>첫 장</h1>'],
+  ['각주', '<p>가<sup data-footnote="첫 줄&#10;C:\\u003cb\\u003e &amp; 둘"></sup> 나<sup data-footnote="다음"></sup></p><table><tbody><tr><td colwidth="100"><p>표<sup data-footnote="표 안"></sup></p></td></tr></tbody></table><p>끝</p>'],
   ['링크와 구분선', '<p>앞 <a href="https://example.com/?a=1&amp;b=2">링크</a> 뒤</p><hr><p>끝</p>'],
   ['병합된 표', '<table><tbody><tr><th colspan="2" colwidth="100,150"><p>제목</p></th><th colwidth="80"><p>C</p></th></tr><tr><td rowspan="2" colwidth="100" style="background-color: #ddeeff; vertical-align: middle"><p>세로</p></td><td colwidth="150" style="border-top: 2px dashed #ff0000; border-right: none; border-bottom: 1px solid #000000; border-left: 3px dotted #0000ff"><p>1</p></td><td colwidth="80"><p>2</p></td></tr><tr><td colwidth="150"><p>3</p><p>4</p></td><td colwidth="80"><p><br></p></td></tr></tbody></table><p>끝</p>'],
   ['옆으로 글이 흐르는 이미지', `<p>앞</p><img src="data:image/png;base64,${PNG}" width="120" height="60" data-align="wrap-right"><p>옆 글</p><img src="data:image/png;base64,${PNG}" width="50" height="60" data-align="wrap-left"><ul><li><p>목록</p></li></ul>`],
@@ -128,4 +129,18 @@ it('이미지 캡션의 글자 크기, 색, 정렬을 Word로 옮긴다', async 
   expect(xml).toMatch(/<w:color w:val="5F6670"\/>/i);
   expect(xml).toMatch(/<w:sz w:val="(19|20)"\/>/);
   expect(xml).toContain('그림 1');
+});
+
+it('Word의 각주와 미주를 각주로 읽고, 각주로 저장한다', async () => {
+  const w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const { html, lost } = await importDocx(docx('<w:p><w:r><w:t>글</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="2"/></w:r><w:r><w:endnoteReference w:id="1"/></w:r></w:p>', {
+    'word/footnotes.xml': `<w:footnotes ${w}><w:footnote w:id="-1" w:type="separator"><w:p/></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> 각주 </w:t></w:r><w:hyperlink><w:r><w:t>링크</w:t></w:r></w:hyperlink><w:del><w:r><w:delText>지움</w:delText></w:r></w:del></w:p><w:p><w:r><w:t>둘째 줄</w:t></w:r></w:p></w:footnote></w:footnotes>`,
+    'word/endnotes.xml': `<w:endnotes ${w}><w:endnote w:id="1"><w:p><w:r><w:t>미주</w:t></w:r></w:p></w:endnote></w:endnotes>`,
+  }));
+  expect(lost).toEqual({});
+  expect(html).toBe('<p>글<sup data-footnote="각주 링크\n둘째 줄"></sup><sup data-footnote="미주"></sup></p>');
+  const files = unzipSync(await bytes(await exportDocx(normalize(html))));
+  expect(strFromU8(files['word/document.xml']).match(/<w:footnoteReference /g)).toHaveLength(2);
+  expect(strFromU8(files['word/document.xml'])).not.toContain('미주'); // 아래쪽 목록은 본문에 넣지 않는다
+  expect(strFromU8(files['word/footnotes.xml'])).toContain('미주');
 });

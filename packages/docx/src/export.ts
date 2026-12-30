@@ -1,6 +1,6 @@
 import { replaceVideos, toHex } from '@neo-editor/email';
 import {
-  AlignmentType, Bookmark, BorderStyle, Document, ExternalHyperlink, HeadingLevel, HeightRule, HorizontalPositionAlign, HorizontalPositionRelativeFrom, ImageRun, InternalHyperlink, LevelFormat, LineRuleType, Packer,
+  AlignmentType, Bookmark, BorderStyle, Document, ExternalHyperlink, FootnoteReferenceRun, HeadingLevel, HeightRule, HorizontalPositionAlign, HorizontalPositionRelativeFrom, ImageRun, InternalHyperlink, LevelFormat, LineRuleType, Packer,
   Paragraph, ShadingType, Table, TableCell, TableLayoutType, TableRow, TextRun, TextWrappingSide, TextWrappingType, VerticalAlign,
   VerticalPositionRelativeFrom, WidthType,
   type IParagraphOptions, type IRunOptions,
@@ -16,7 +16,7 @@ export interface ExportOptions {
 }
 
 type Block = Paragraph | Table;
-type Inline = TextRun | ExternalHyperlink | InternalHyperlink | Bookmark;
+type Inline = TextRun | FootnoteReferenceRun | ExternalHyperlink | InternalHyperlink | Bookmark;
 type Run = { -readonly [K in keyof IRunOptions]: IRunOptions[K] };
 type Para = { -readonly [K in keyof IParagraphOptions]: IParagraphOptions[K] };
 interface Context {
@@ -59,6 +59,7 @@ export async function exportDocx(html: string, options: ExportOptions = {}): Pro
   const root = new DOMParser().parseFromString(html, 'text/html').body;
   // 지운 행과 셀은 태그로 감쌀 수 없어 속성에 적혀 있다.
   root.querySelectorAll('del[data-id], [data-changes*=\'["del"\']').forEach((el) => el.remove());
+  root.querySelectorAll('section[data-footnotes]').forEach((el) => el.remove());
   replaceVideos(root, false);
   const writer = new Writer(options);
   const children = await writer.blocks(root, { left: 0, quote: false, width: TEXT_WIDTH, level: -1, run: {} });
@@ -77,6 +78,7 @@ export async function exportDocx(html: string, options: ExportOptions = {}): Pro
       },
     },
     numbering: { config: writer.lists },
+    footnotes: writer.notes,
     sections: [
       {
         properties: {
@@ -94,6 +96,8 @@ export async function exportDocx(html: string, options: ExportOptions = {}): Pro
 
 class Writer {
   readonly lists: { reference: string; levels: any[] }[] = [];
+  /** 각주. 번호는 1부터 */
+  readonly notes: Record<string, { children: Paragraph[] }> = {};
   constructor(private options: ExportOptions) {}
 
   async blocks(parent: Element, ctx: Context, first: Para = {}): Promise<Block[]> {
@@ -236,6 +240,13 @@ class Writer {
       }
       if (el.tagName === 'IMG') {
         out.push(await this.image(el as HTMLImageElement, { width: TEXT_WIDTH } as Context));
+        continue;
+      }
+      if (el.matches('sup[data-footnote]')) {
+        const id = Object.keys(this.notes).length + 1;
+        const text = el.getAttribute('data-footnote')!.replace(/\\u003([ce])/g, (_all, ch) => (ch === 'c' ? '<' : '>'));
+        this.notes[id] = { children: text.split('\n').map((line, i) => new Paragraph({ children: [new TextRun({ text: i ? line : ` ${line}`, size: 18 })] })) };
+        out.push(new FootnoteReferenceRun(id));
         continue;
       }
       const next = { ...run, ...runStyle(el) };

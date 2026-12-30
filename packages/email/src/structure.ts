@@ -8,6 +8,18 @@ export function replaceToc(root: Element): void {
   }
 }
 
+/** 각주도 번호와 내용을 글자로 둔다. */
+export function replaceFootnotes(root: Element): void {
+  for (const ref of root.querySelectorAll('sup[data-footnote]')) {
+    ref.removeAttribute('data-footnote');
+    ref.textContent = ref.textContent;
+  }
+  for (const list of root.querySelectorAll('section[data-footnotes]')) {
+    for (const link of list.querySelectorAll('a[id]')) link.replaceWith(...link.childNodes);
+    list.replaceWith(root.ownerDocument.createElement('hr'), ...list.childNodes);
+  }
+}
+
 /** 1.1.처럼 매기는 번호는 메일 프로그램이 그리지 못하므로, 번호를 글자로 적은 문단으로 바꾼다. */
 export function replaceNumbering(root: Element): void {
   const SELECTOR = 'ol[data-numbering="multi"]';

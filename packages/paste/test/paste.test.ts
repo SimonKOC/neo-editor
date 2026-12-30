@@ -127,3 +127,10 @@ it('Word에서 가운데에 둔 표의 위치를 옮긴다', () => {
   expect(center.style.marginLeft + center.style.marginRight).toBe('autoauto');
   expect(plain.style.marginLeft).toBe('');
 });
+
+it('Word의 각주를 본문의 각주로 바꾸고, 아래쪽 목록은 뺀다', () => {
+  const html = `<html xmlns:w="urn:schemas-microsoft-com:office:word"><body><p class=MsoNormal>본문<a style='mso-footnote-id:ftn1' href="#_ftn1" name="_ftnref1" title=""><span class=MsoFootnoteReference><span style='mso-special-character:footnote'><![if !supportFootnotes]>[1]<![endif]></span></span></a> 끝</p>
+<div style='mso-element:footnote-list'><![if !supportFootnotes]><br clear=all><hr align=left size=1 width="33%"><![endif]><div style='mso-element:footnote' id=ftn1><p class=MsoFootnoteText><a style='mso-footnote-id:ftn1' href="#_ftnref1" name="_ftn1" title=""><span class=MsoFootnoteReference>[1]</span></a> 각주
+ 내용</p></div></div></body></html>`;
+  expect(cleanOfficeHTML(html).html).toBe('<p>본문<sup data-footnote="각주 내용"></sup> 끝</p>');
+});

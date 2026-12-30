@@ -37,6 +37,48 @@ export function commentField(label: string, submit: (text: string) => void) {
   return { input, run };
 }
 
+/** 각주를 넣거나, 선택한 각주를 고치고 지우는 칸 */
+export function createNoteForm(core: EditorCore, t: Messages, done: (ok: boolean) => void) {
+  const element = document.createElement('div');
+  element.className = 'oe-note';
+  const { input, run } = commentField(t.footnoteText, (text) => done(core.getSelectedFootnote() ? core.updateFootnote(text) : core.insertFootnote(text)));
+  const save = button(t.footnoteAdd, run);
+  const remove = button(t.footnoteDelete, () => done(core.updateFootnote('')));
+  const hint = document.createElement('p');
+  hint.textContent = t.footnoteHint;
+  const row = document.createElement('div');
+  row.className = 'oe-comment-actions';
+  row.append(save, remove);
+  element.append(input, row, hint);
+  let shown: string | null = null;
+  // 숨어 있을 때는 높이를 잴 수 없으므로, 화면에 나오거나 너비가 바뀌면 다시 맞춘다.
+  let width = 0;
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => {
+      if (element.offsetWidth === width) return;
+      width = element.offsetWidth;
+      if (width) input.dispatchEvent(new Event('input'));
+    }).observe(element);
+  }
+  return {
+    element,
+    input,
+    /** 다른 각주를 선택했을 때만 다시 채워, 적던 글을 지우지 않는다. */
+    render(force = false) {
+      const note = core.getSelectedFootnote();
+      const key = note && `${note.pos} ${note.text}`;
+      if (key === shown && !force) return;
+      shown = key;
+      input.value = note?.text ?? '';
+      input.dispatchEvent(new Event('input'));
+      save.textContent = note ? t.footnoteSave : t.footnoteAdd;
+      remove.hidden = hint.hidden = false;
+      if (note) hint.hidden = true;
+      else remove.hidden = true;
+    },
+  };
+}
+
 /** 댓글 목록. 내용이 달라졌을 때만 다시 그리고, 적던 답글은 지우지 않는다. */
 export function createThreads(core: EditorCore, t: Messages, onGo: (thread: CommentThread) => void) {
   const element = document.createElement('ul');

@@ -1,3 +1,5 @@
+import { dropFootnoteList } from './footnote';
+
 const NBSP = '\u00a0';
 const TAB = '\u2003'; // Word 파일을 읽을 때와 같이 전각 공백으로 바꾼다
 const TEXT_BLOCKS = 'p,h1,h2,h3,h4,h5,h6';
@@ -90,6 +92,7 @@ function protectSpaces(block: Element) {
 export function fromStorageHTML(html: string): string {
   const template = document.createElement('template');
   template.innerHTML = html;
+  dropFootnoteList(template.content);
   for (const block of template.content.querySelectorAll(TEXT_BLOCKS)) {
     if (block.childNodes.length === 1 && block.firstElementChild?.tagName === 'BR') {
       block.replaceChildren();

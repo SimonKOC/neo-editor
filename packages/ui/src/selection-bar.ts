@@ -6,16 +6,16 @@ const GAP = 8;
 const EDGE = 4;
 
 /** 글자나 이미지를 선택하면 그 근처에 뜨는 메뉴. 보이지 않을 때는 문서에서 뺀다. */
-export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar: HTMLElement, tools: HTMLElement, t: Messages, target: 'text' | 'image' | 'comment' = 'text') {
+export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar: HTMLElement, tools: HTMLElement, t: Messages, target: 'text' | 'image' | 'comment' | 'footnote' = 'text') {
   const { engine } = core;
   const { view } = engine;
   const dom = view.dom;
   const element = document.createElement('div');
   element.className = 'oe-selection-bar oe-bar';
   element.setAttribute('role', 'group');
-  element.setAttribute('aria-label', { image: t.imageSize, comment: t.comment, text: t.selectionToolbar }[target]);
+  element.setAttribute('aria-label', { image: t.imageSize, comment: t.comment, footnote: t.footnote, text: t.selectionToolbar }[target]);
   element.append(tools);
-  element.classList.toggle('oe-comment-card', target === 'comment');
+  element.classList.toggle('oe-comment-card', target === 'comment' || target === 'footnote');
 
   let dragging = false;
   /** 마지막으로 마우스를 눌러 커서를 옮겼다. 글을 쓰는 동안에는 댓글이 글을 가리지 않게 한다. */
@@ -28,6 +28,7 @@ export function createSelectionBar(core: EditorCore, root: HTMLElement, toolbar:
   const hasTarget = () => {
     const { selection, doc } = engine.state;
     if (target === 'comment') return clicked && core.getCommentsAtCursor().some((thread) => !thread.resolved);
+    if (target === 'footnote') return core.getSelectedFootnote() !== null;
     if (target === 'image') return core.getImageWidth() !== null;
     // 셀을 여러 개 선택했거나 이미지를 고른 것은 글자 선택이 아니다.
     if (selection.empty || '$anchorCell' in selection || 'node' in selection) return false;

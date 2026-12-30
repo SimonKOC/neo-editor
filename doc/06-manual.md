@@ -159,6 +159,7 @@ const published = editor.getHTML({ changes: 'accept', comments: 'remove' });
 | `<span data-comment="…">` | 댓글 |
 | `<a>`의 `download`, `data-attachment` | 첨부 파일 |
 | `<nav data-toc>`, 제목의 `id` | 목차 |
+| `<sup data-footnote="…">` | 각주. 내용이 이 속성에 있음. 아래쪽의 `<section data-footnotes>`는 저장할 때마다 다시 만듦 |
 | `<ol data-numbering="multi">` | 다단계 번호 |
 | 표 셀의 `data-total` | 합계와 평균의 자동 계산. 지우면 값만 남고 다시 계산하지 않음 |
 | `data-align`, `colwidth` | 이미지 위치, 표의 열 너비 |
@@ -669,7 +670,7 @@ tabs.markSaved(id, html); // 저장하지 않았다는 점을 없앤다. 저장�
 ```js
 import { exportDocx, importDocx } from '@neo-editor/docx';
 
-const { html, lost } = await importDocx(file); // lost: 옮기지 못한 그림, 도형, 각주, 수식의 개수
+const { html, lost } = await importDocx(file); // lost: 옮기지 못한 그림, 도형, 각주, 수식의 개수. 각주는 내용을 찾을 수 없을 때만
 editor.setHTML(html);
 
 const blob = await exportDocx(editor.getHTML()); // 추적 중인 변경은 적용한 상태로 저장
@@ -712,7 +713,7 @@ NeoEditor.create('#editor', {
 
 ### 옮기지 않는 것
 
-예전 `.doc` 파일, 머리글/바닥글, 각주, 수식, 도형은 옮기지 않습니다. 줄간격은 배수를 그대로 옮기므로 Word에서 조금 더 넓게 보입니다.
+예전 `.doc` 파일, 머리글/바닥글, 수식, 도형은 옮기지 않습니다. 각주와 미주는 글자만 옮기고 모두 각주가 됩니다. 줄간격은 배수를 그대로 옮기므로 Word에서 조금 더 넓게 보입니다.
 
 ## 공동 편집
 
@@ -893,7 +894,7 @@ node examples/mail-server/server.mjs
 | 문단 | `alignLeft` `alignCenter` `alignRight` `alignJustify` 정렬, `lineHeight` 줄간격, `spacing` 문단 간격, `letterSpacing` 자간 |
 | 목록 | `bulletList` 글머리 목록, `orderedList` 번호 목록, `multilevelList` 다단계 번호, `outdent` 내어쓰기, `indent` 들여쓰기 |
 | 넣기 | `quote` 인용, `hr` 구분선, `link` 링크, `image` 이미지, `imageBeside` 나란히 넣기, `caption` 캡션, `video` 동영상, `file` 파일 첨부, `table` 표, `symbol` 특수문자 |
-| 문서 | `template` 템플릿, `layout` 레이아웃, `toc` 목차, `signature` 서명, `variable` 받는 사람 정보, `ocr` 글자 읽기 |
+| 문서 | `template` 템플릿, `layout` 레이아웃, `toc` 목차, `footnote` 각주, `signature` 서명, `variable` 받는 사람 정보, `ocr` 글자 읽기 |
 | 검토 | `find` 찾기/바꾸기, `track` 변경 추적, `comment` 댓글, `versions` 이전 버전 |
 | 보기 | `newTab` 탭 추가, `print` 인쇄, `fullscreen` 전체 화면, `source` HTML 소스 보기 |
 
@@ -967,6 +968,9 @@ node examples/mail-server/server.mjs
 | `core.insertVideo(address)` | 커서 자리에 동영상 넣기. 쓸 수 없는 주소면 `false` |
 | `core.insertTable(rows, columns, hasHeader)` | 커서 자리에 표 넣기. `hasHeader`가 `true`면 첫 줄이 제목 행 |
 | `core.insertTableOfContents()` | 목차 넣기 |
+| `core.insertFootnote(text)` | 커서나 선택한 글자 뒤에 각주 넣기. 넣을 수 없는 곳이면 `false` |
+| `core.getFootnotes()`, `core.getSelectedFootnote()` | 각주의 번호, 내용, 위치. 순서대로 모두, 또는 선택한 것 하나 |
+| `core.updateFootnote(text)` | 선택한 각주의 내용 바꾸기. `''`를 주면 지움 |
 | `core.insertLayout(html)` | 단을 나눈 표를 커서가 있는 문단이나 표 아래에 본문 너비에 맞춰 넣기. `html`은 `NeoEditor.defaultLayouts.ko[0].html`이나 `layouts`에 준 것과 같은 모양 |
 | `core.getParagraphSpacing()` | 선택한 문단의 간격 `{ before, after }`(pt). 기본 간격이면 `null`, 문단마다 다르면 `undefined` |
 

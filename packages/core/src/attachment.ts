@@ -46,9 +46,9 @@ export const Attachment = Node.create({
   renderText: ({ node }) => nameOf(node),
 });
 
-/** 첨부 파일이 든 글자에 링크를 걸면 링크 안에 링크가 생긴다. 바깥 링크를 첨부 파일 앞뒤로 나눈다. */
+/** 첨부 파일이나 각주가 든 글자에 링크를 걸면 링크 안에 링크가 생긴다. 바깥 링크를 그 앞뒤로 나눈다. */
 export function splitLinks(root: ParentNode): void {
-  for (const file of root.querySelectorAll('a a[data-attachment]')) {
+  for (const file of root.querySelectorAll('a a[data-attachment], a sup[data-footnote]')) {
     const outer = file.parentElement!.closest('a')!;
     // 댓글이나 변경 기록이 사이에 끼어 있으면 그것도 함께 나눈다.
     for (let part: Element = file, done = false; !done; ) {

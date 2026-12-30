@@ -1,4 +1,6 @@
 import { DOMSerializer, type Schema } from '@tiptap/pm/model';
+import { splitLinks } from './attachment';
+import { fillFootnotes } from './footnote';
 
 /** 문서에 적힌 원래 주소. 에디터에 다시 붙여넣을 때 쓴다. */
 const ORIGINAL = 'data-oe-src';
@@ -17,6 +19,8 @@ export function clipboardSerializer(schema: Schema): DOMSerializer {
   const serializer = new DOMSerializer(base.nodes, base.marks);
   serializer.serializeFragment = (fragment, options, target) => {
     const result = base.serializeFragment(fragment, options, target);
+    splitLinks(result as DocumentFragment);
+    fillFootnotes(result as DocumentFragment);
     for (const img of result.querySelectorAll('img[src]')) {
       const src = img.getAttribute('src')!;
       const url = absoluteUrl(src);

@@ -67,11 +67,13 @@ function parts(pairs: [number, number][], before: number, after: number): Part[]
 }
 
 const shell = (el: Element) => (el.cloneNode(false) as Element).outerHTML;
+/** 각주의 번호 */
+const NOTE_LINK = 'a[id^="oe-fn"]';
 /** 셀이나 항목이 다르면 붙어 있어도 다른 낱말이다. */
 function words(el: Element): string[] {
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   const found: string[] = [];
-  while (walker.nextNode()) found.push(...((walker.currentNode as Text).data.match(/[\p{L}\p{N}]+/gu) ?? []));
+  while (walker.nextNode()) if (!walker.currentNode.parentElement?.matches(NOTE_LINK)) found.push(...((walker.currentNode as Text).data.match(/[\p{L}\p{N}]+/gu) ?? []));
   return found;
 }
 
@@ -98,7 +100,9 @@ function tokenize(block: Element): Token[] {
         for (const text of (node as Text).data.match(/[\p{L}\p{N}]+|\s+|[^\p{L}\p{N}\s]/gu) ?? []) tokens.push({ key: text.replace(/\u00a0/g, ' '), content: text, path });
       } else if (node.nodeType === 1) {
         const el = node as Element;
-        if (!el.childNodes.length || el.hasAttribute('data-attachment')) tokens.push({ key: el.outerHTML, content: el, path });
+        // 앞에 각주를 넣으면 뒤의 번호가 모두 밀린다. 내용이 같으면 같은 각주다.
+        if (el.matches(`sup[data-footnote], ${NOTE_LINK}`)) tokens.push({ key: `footnote:${el.getAttribute('data-footnote') ?? ''}`, content: el, path });
+        else if (!el.childNodes.length || el.hasAttribute('data-attachment')) tokens.push({ key: el.outerHTML, content: el, path });
         else walk(el, [...path, el]);
       }
     }
@@ -121,6 +125,8 @@ export function compareHTML(before: string, after: string): Comparison {
     template.innerHTML = html;
     // 목차가 생기면 제목에 붙는 이름이다. 글이 바뀐 것이 아니다.
     template.content.querySelectorAll('h1, h2, h3, h4').forEach((heading) => heading.removeAttribute('id'));
+    // 각주는 하나씩 비교한다.
+    for (const list of template.content.querySelectorAll('section[data-footnotes]')) list.replaceWith(document.createElement('hr'), ...list.childNodes);
     return [...template.content.children];
   };
   const mark = (el: Element, kind: Kind) => {

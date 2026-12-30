@@ -1,5 +1,5 @@
 import { MAX_SPACING, MAX_SPLIT, sanitizeHTML, MIN_ROW_HEIGHT, TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CopiedFormat, type EditorCore, type MoveDirection, type TableAlign, type TableStyle, type TotalMode } from '@neo-editor/core';
-import { commentField, createThreads } from './comments';
+import { commentField, createNoteForm, createThreads } from './comments';
 import { createBorderPen, type PenMode } from './border-pen';
 import { canReadLocalFonts, findFont, firstFamily, isLocalFontsAllowed, readLocalFonts, type Font } from './fonts';
 import { format, type Messages } from './i18n';
@@ -50,7 +50,7 @@ const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 const ITEMS = [
   'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'spacing', 'letterSpacing', 'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent',
-  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', 'template', 'layout', 'toc', 'signature', 'variable', 'ocr', 'find', 'track', 'comment', 'versions', 'newTab', 'print', 'fullscreen', 'source',
+  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', 'template', 'layout', 'toc', 'footnote', 'signature', 'variable', 'ocr', 'find', 'track', 'comment', 'versions', 'newTab', 'print', 'fullscreen', 'source',
 ] as const;
 type ItemName = (typeof ITEMS)[number];
 export type ToolbarItem = ItemName | '|' | `custom:${string}`;
@@ -59,7 +59,7 @@ export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', '|', 'block', 'font', 'size', '|',
   'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear', '|',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'spacing', 'letterSpacing', '|',
-  'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', '|', 'template', 'layout', 'toc', 'signature', 'variable', 'ocr', '|', 'find', 'track', 'comment', 'versions', 'newTab', 'print', 'fullscreen',
+  'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', '|', 'template', 'layout', 'toc', 'footnote', 'signature', 'variable', 'ocr', '|', 'find', 'track', 'comment', 'versions', 'newTab', 'print', 'fullscreen',
 ];
 
 /** 글자를 선택하면 뜨는 메뉴 */
@@ -328,6 +328,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       });
     }),
     toc: () => button(ICONS.toc, t.toc, () => core.insertTableOfContents()),
+    footnote: footnotePicker,
     signature: signaturePicker,
     variable: variablePicker,
     ocr: ocrPicker,
@@ -394,6 +395,9 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   // 댓글을 단 글자를 누르면 뜨는 창
   const cursorThreads = createThreads(core, t, () => core.focus());
   updaters.push(() => cursorThreads.render(core.getCommentsAtCursor().filter((thread) => !thread.resolved)));
+  // 각주를 누르면 뜨는 창
+  const noteForm = createNoteForm(core, t, () => core.focus());
+  updaters.push(() => noteForm.render());
   const imageTools = row();
   const imageWidth = numberField({
     label: t.imageWidthLabel,
@@ -1822,6 +1826,22 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     return wrap;
   }
 
+  function footnotePicker() {
+    return popup(ICONS.footnote, t.footnote, (panel, close) => {
+      panel.classList.add('oe-notes');
+      const form = createNoteForm(core, t, (ok) => {
+        if (!ok) actions.showMessage(t.footnoteFailed);
+        close();
+        core.focus();
+      });
+      panel.append(form.element);
+      panel.addEventListener('oe-open', () => {
+        form.render(true);
+        form.input.focus();
+      });
+    });
+  }
+
   function commentPicker() {
     return popup(ICONS.comment, t.comment, (panel, close) => {
       panel.classList.add('oe-comments');
@@ -2120,6 +2140,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     imageTools,
     /** 커서가 놓인 글자의 댓글 */
     commentTools: cursorThreads.element,
+    /** 선택한 각주의 내용 */
+    noteTools: noteForm.element,
     hasItems: items.length > 0,
     isCollapsed: () => collapsed,
     setCollapsed,

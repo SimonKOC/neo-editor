@@ -56,6 +56,8 @@ class Converter {
   private readonly rules = new Map<string, Css>();
   private readonly cssCache = new Map<Element, Css>();
   private readonly images = new Map<Element, string | null>();
+  /** Word 각주와 미주의 글. 본문의 번호가 #_ftn1처럼 가리킨다. */
+  private readonly notes = new Map<string, string>();
   private readonly out = document.implementation.createHTMLDocument('');
 
   constructor(
@@ -64,6 +66,13 @@ class Converter {
     rtf: string,
   ) {
     for (const style of doc.querySelectorAll('style')) this.readRules(style.textContent ?? '');
+    for (const note of doc.querySelectorAll('div[id^="ftn"], div[id^="edn"]')) {
+      note.querySelectorAll('a[name^="_ftn"], a[name^="_edn"]').forEach((el) => el.remove());
+      const lines = [...(note.querySelector('p') ? note.querySelectorAll('p') : [note])];
+      this.notes.set(`#_${note.id}`, lines.map((line) => line.textContent!.replace(/\s+/g, ' ').trim()).join('\n').trim());
+      const list = note.parentElement!;
+      (/mso-element:\s*(foot|end)note-list/i.test(list.getAttribute('style') ?? '') ? list : note).setAttribute('style', 'display: none');
+    }
     const local = [...doc.querySelectorAll('img')].filter((img) => !/^(data:image|https?:)/i.test(img.getAttribute('src') ?? ''));
     const found = local.length ? extractRtfImages(rtf) : [];
     // 개수가 다르면 어느 그림인지 알 수 없다. 엉뚱한 그림을 넣느니 뺀다.
@@ -194,7 +203,7 @@ class Converter {
 
   /** 앞뒤의 의미 없는 공백을 지우고, 빈칸뿐인 문단은 빈 문단으로 만든다. */
   private finish(block: Element) {
-    if (!block.textContent?.trim() && !block.querySelector('img,br')) return block.replaceChildren();
+    if (!block.textContent?.trim() && !block.querySelector('img,br,sup')) return block.replaceChildren();
     const texts: Text[] = [];
     const walker = this.out.createTreeWalker(block, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) texts.push(walker.currentNode as Text);
@@ -212,7 +221,12 @@ class Converter {
       return;
     }
     const el = node as Element;
-    if (el.tagName === 'BR') target.append(this.out.createElement('br'));
+    const note = el.tagName === 'A' && this.notes.get(el.getAttribute('href') ?? '');
+    if (note) {
+      const ref = this.out.createElement('sup');
+      ref.setAttribute('data-footnote', note.replace(/[<>]/g, (ch) => (ch === '<' ? '\\u003c' : '\\u003e')));
+      target.append(ref);
+    } else if (el.tagName === 'BR') target.append(this.out.createElement('br'));
     else if (el.tagName === 'IMG') this.image(el, target);
     else if (el.tagName === 'O:P' && !el.textContent?.trim()) return;
     else {

@@ -62,7 +62,7 @@ export function fillToc(box: Element): void {
   for (const el of box.querySelectorAll('h1, h2, h3, h4')) {
     if (el.closest('del[data-id], [data-changes*=\'["del"\']')) continue;
     const copy = el.cloneNode(true) as Element;
-    copy.querySelectorAll('del[data-id]').forEach((old) => old.remove());
+    copy.querySelectorAll('del[data-id], sup[data-footnote]').forEach((old) => old.remove());
     copy.querySelectorAll('br').forEach((br) => br.replaceWith(' '));
     const text = copy.textContent!.trim();
     if (!text) continue;

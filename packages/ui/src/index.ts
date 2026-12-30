@@ -38,7 +38,7 @@ export type { Template } from './templates';
 export type { OcrContext, OcrReader } from './ocr';
 export type { TemplateStore, UserTemplatesOptions } from './user-templates';
 export type { EmailContent, EmailOptions } from '@neo-editor/email';
-export type { CommentThread, EditorEvent, GetHTMLOptions, SetHTMLResult, TrackedChange } from '@neo-editor/core';
+export type { CommentThread, EditorEvent, Footnote, GetHTMLOptions, SetHTMLResult, TrackedChange } from '@neo-editor/core';
 export type { ToolbarItem } from './toolbar';
 export type { AutosaveOptions } from './drafts';
 export type { FontOption } from './fonts';
@@ -155,6 +155,7 @@ export class NeoEditor {
   private readonly toolbar: ReturnType<typeof createToolbar>;
   private readonly selectionBar: ReturnType<typeof createSelectionBar> | null;
   private readonly imageBar: ReturnType<typeof createSelectionBar> | null;
+  private readonly noteBar: ReturnType<typeof createSelectionBar>;
   private readonly commentBar: ReturnType<typeof createSelectionBar> | null;
   private readonly findBar: ReturnType<typeof createFindBar>;
   private readonly cropper: ReturnType<typeof createCropper>;
@@ -303,7 +304,8 @@ export class NeoEditor {
     this.collapsible = toolbarCollapsible;
     this.setToolbarCollapsed(toolbarCollapsed);
     this.root.append(this.toolbar.element, this.findBar.element, this.draftBar, this.notice, area, this.source, this.preview);
-    const { selectionTools, imageTools, commentTools } = this.toolbar;
+    const { selectionTools, imageTools, commentTools, noteTools } = this.toolbar;
+    this.noteBar = createSelectionBar(this.core, this.root, this.toolbar.element, noteTools, this.messages, 'footnote');
     this.commentBar = shown.includes('comment') ? createSelectionBar(this.core, this.root, this.toolbar.element, commentTools, this.messages, 'comment') : null;
     this.imageBar = imageToolbar ? createSelectionBar(this.core, this.root, this.toolbar.element, imageTools, this.messages, 'image') : null;
     this.selectionBar = selectionTools && createSelectionBar(this.core, this.root, this.toolbar.element, selectionTools, this.messages);
@@ -504,6 +506,7 @@ export class NeoEditor {
     this.selectionBar?.update();
     this.imageBar?.update();
     this.commentBar?.update();
+    this.noteBar.update();
     this.showToolbar();
     this.tabs.hidden = readOnly || !this.hasTabs;
     this.draftBar.hidden = readOnly || !this.hasDraft;
@@ -707,6 +710,7 @@ export class NeoEditor {
     this.systemDark.removeEventListener('change', this.showTheme);
     this.sizeObserver?.disconnect();
     this.commentBar?.destroy();
+    this.noteBar.destroy();
     this.stopWatching();
     this.cropper.close();
     this.toolbar.destroy();
@@ -806,7 +810,7 @@ export class NeoEditor {
     content.innerHTML = html;
     replaceVideos(content.content);
     if (framed) {
-      for (const link of content.content.querySelectorAll('nav[data-toc] a')) {
+      for (const link of content.content.querySelectorAll('nav[data-toc] a, sup[data-footnote] a, section[data-footnotes] a[id]')) {
         link.setAttribute('href', `about:srcdoc${link.getAttribute('href')}`);
         link.setAttribute('target', '_self');
       }
