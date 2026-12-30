@@ -1,5 +1,6 @@
 import { hasCellBorders, type BorderLine, type BorderMode } from './cells';
 import { splitLinks } from './attachment';
+import { clipboardSerializer, restoreImageUrls } from './clipboard';
 import { addComment, changeComment, commentsAt, listComments, type CommentThread } from './comments';
 import { applyFormat, copyFormat, type CopiedFormat } from './copy-format';
 import { Editor, type Extensions } from '@tiptap/core';
@@ -155,7 +156,8 @@ export class EditorCore {
         transformPastedHTML: (html) => {
           const rtf = this.pastedRtf;
           this.pastedRtf = '';
-          const result = prepare(options.transformPaste?.(html, rtf) ?? html);
+          const source = restoreImageUrls(html);
+          const result = prepare(options.transformPaste?.(source, rtf) ?? source);
           // Word의 그림처럼 HTML에 들어 있는 이미지도 문서에 들어간 다음 올린다.
           if (options.uploadImage && /src="data:image/i.test(result)) setTimeout(() => void this.uploadEmbeddedImages());
           return result;
@@ -178,6 +180,7 @@ export class EditorCore {
         },
       },
     });
+    this.engine.view.setProps({ clipboardSerializer: clipboardSerializer(this.engine.schema) });
     // 읽기 전용으로 만들면 열 너비 조절 플러그인이 빠져 나중에 켤 수 없으므로, 만든 뒤에 바꾼다.
     if (options.readOnly) this.setReadOnly(true);
     if (options.trackChanges?.enabled) this.setTracking(true);
