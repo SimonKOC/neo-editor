@@ -2,6 +2,7 @@ import { hasCellBorders, type BorderLine, type BorderMode } from './cells';
 import { splitLinks } from './attachment';
 import { clipboardSerializer, restoreImageUrls } from './clipboard';
 import { addComment, changeComment, commentsAt, listComments, type CommentThread } from './comments';
+import { compareHTML, type Comparison } from './diff';
 import { applyFormat, copyFormat, type CopiedFormat } from './copy-format';
 import { Editor, type Extensions } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
@@ -30,6 +31,7 @@ import { readVideo, VIDEO_WIDTH } from './video';
 import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from './uploads';
 
 export { formatSource } from './html';
+export type { Comparison } from './diff';
 export { sanitizeHTML } from './sanitize';
 export { TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CellEdge, type TableStyle } from './cells';
 export { readVideo, type VideoSource } from './video';
@@ -209,6 +211,23 @@ export class EditorCore {
     const clean = new Transform(resolveDoc(part, 'accept'));
     clean.removeMark(0, clean.doc.content.size, schema.marks.comment);
     return this.serialize(clean.doc.content);
+  }
+
+  /**
+   * 예전 글을 지금 글로 고치면서 바뀐 곳을 표시한다. 양쪽 모두 추적 중인 변경은 적용하고 댓글은 뺀다.
+   * before는 같은 방법으로 정리한 예전 글이다.
+   */
+  compareWith(before: string): Comparison & { before: string } {
+    const { schema, state } = this.engine;
+    const container = document.createElement('template');
+    container.innerHTML = prepare(before);
+    const read = (doc: Node) => {
+      const clean = new Transform(resolveDoc(doc, 'accept'));
+      clean.removeMark(0, clean.doc.content.size, schema.marks.comment);
+      return isEmptyDoc(clean.doc) ? '' : this.serialize(clean.doc.content);
+    };
+    const old = read(SchemaParser.fromSchema(schema).parse(container.content));
+    return { ...compareHTML(old, read(state.doc)), before: old };
   }
 
   /** 커서 자리에 HTML을 넣는다. 빈 문단에서는 그 문단을 대신한다. 실행 취소할 수 있다. cursor는 넣은 뒤 커서를 둘 곳이다. */

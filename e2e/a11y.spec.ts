@@ -25,8 +25,8 @@ test('키보드만으로 툴바를 쓴다', async ({ page }) => {
   await page.goto('/');
   await page.locator('.oe-content').click();
   await page.keyboard.press('Alt+F10');
-  await expect(page.getByLabel('문단 종류')).toBeFocused(); // 실행 취소는 아직 쓸 수 없다
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('button', { name: '이전 버전' })).toBeFocused(); // 실행 취소는 아직 쓸 수 없다
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('button', { name: '굵게' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('.oe-content')).toBeFocused();

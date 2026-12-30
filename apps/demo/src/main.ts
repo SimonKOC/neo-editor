@@ -7,12 +7,14 @@ const LOST = { images: '그림', shapes: '도형', notes: '각주', equations: '
 const wordIcon = (arrow: string) =>
   `<svg viewBox="0 0 20 20"><path d="M6.5 4.5v-1a1 1 0 0 1 1-1h6l4 4v3M13.5 2.5v4h4"/><rect x="1.5" y="6.5" width="11" height="10" rx="1.5" fill="#2b5fb8" stroke="none"/><path stroke="#fff" stroke-width="1.3" d="m3.8 9 1.6 5L7 9.6 8.6 14l1.6-5"/><path class="oe-i-accent" stroke-width="1.2" d="${arrow}"/></svg>`;
 const editor = NeoEditor.create('#editor', {
-  toolbar: [...NeoEditor.defaultToolbar, '|', 'custom:openDocx', 'custom:saveDocx'],
+  // 너비 1000에서 두 줄에 들어가도록 이전 버전을 자리가 남는 첫 줄로 옮긴다.
+  toolbar: ['undo', 'redo', 'versions', ...NeoEditor.defaultToolbar.slice(2).filter((item) => item !== 'versions'), '|', 'custom:openDocx', 'custom:saveDocx'],
   characterCount: true,
   uploadImage: '/api/images', // vite.config.ts가 받아 서버 폴더에 저장한다
   uploadFile: '/api/files',
   ocr: createOcr({ files: '/ocr' }), // vite.config.ts가 패키지의 파일을 보여준다
   autosave: { key: 'demo' },
+  versions: { key: 'demo' }, // 저장할 때마다 saveVersion()으로 남긴다
   author: '데모 사용자',
   variables: ['이름', '회사', '직책'],
   theme: 'auto',
@@ -76,6 +78,8 @@ document.querySelector<HTMLButtonElement>('#save')!.addEventListener('click', as
 
   // 1. 편집한 본문을 변수에 담는다.
   const contents: string = editor.getHTML();
+
+  void editor.saveVersion().catch(console.error); // 이전 버전에서 비교하고 되돌릴 수 있게 남긴다
 
   // 2. 팝업 페이지(saved.html)가 window.opener.savedContents로 읽을 수 있게 둔다. 실제 서비스에서는 여기서 contents를 서버로 보낸다.
   Object.assign(window, { savedContents: contents });

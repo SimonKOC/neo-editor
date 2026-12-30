@@ -4,7 +4,7 @@
 
 - **글쓰기:** [화면 사용법](#화면-사용법) · [단축키](#단축키)
 - **적용:** [페이지에 넣기](#페이지에-넣기) · [본문 저장하고 불러오기](#본문-저장하고-불러오기) · [이미지 업로드](#이미지-업로드) · [파일 첨부](#파일-첨부) · [글자 읽기 연결](#글자-읽기-연결) · [Vue](#vue) · [React](#react)
-- **설정:** [옵션](#옵션) · [메서드](#메서드) · [임시 저장](#임시-저장)
+- **설정:** [옵션](#옵션) · [메서드](#메서드) · [임시 저장](#임시-저장) · [이전 버전 저장](#이전-버전-저장)
 - **연동:** [Word 파일](#word-파일) · [공동 편집](#공동-편집) · [메일 보내기](#메일-보내기) · [메일 서버](#메일-서버)
 - [자주 겪는 문제](#자주-겪는-문제)
 
@@ -138,6 +138,16 @@
 - **답글과 해결:** 댓글 아래에 답글을 적습니다. `해결`을 누르면 본문의 표시가 사라지고 목록 아래쪽에 남으며, `다시 열기`로 되돌립니다. `삭제`는 답글까지 모두 지웁니다. 잘못 지웠으면 `Ctrl+Z`를 누릅니다.
 
 댓글을 단 글자를 지우면 댓글도 사라집니다. 글을 잘라내 옮기면 댓글도 따라가고, 복사해 붙이면 붙인 글에는 댓글이 달리지 않습니다. 이미지와 동영상에는 달 수 없습니다. 미리보기, 인쇄, 메일, Word에는 나타나지 않습니다.
+
+### 이전 버전
+
+사이트가 이 기능을 켰으면 툴바에 `이전 버전`이 보입니다.
+
+- **남기기:** 글을 저장할 때마다 사이트가 버전을 남깁니다. `지금 글 남기기`로 직접 남길 수도 있고, 이름을 붙이면 목록에서 찾기 쉽습니다. 마지막 버전과 같으면 남기지 않습니다.
+- **비교:** 왼쪽에서 버전을 고르면 지금 글과 비교해 보여줍니다. 그 뒤에 추가한 곳은 초록색, 지운 곳은 빨간 취소선, 서식을 바꾼 곳은 노란색입니다. `지금 글과 비교`를 끄면 그때의 글만 보입니다.
+- **복원:** `이 버전으로 복원`을 누르면 글 전체가 그때의 글로 바뀝니다. 바꾸기 전의 글도 버전으로 남고, `Ctrl+Z`로 되돌릴 수도 있습니다.
+
+추적 중인 변경은 적용한 모습으로 비교하고 댓글은 비교하지 않습니다. 복원하면 그때의 변경 기록과 댓글도 돌아옵니다. 셀을 병합하거나 열 수를 바꾼 표는 지운 표와 추가한 표로 나란히 보입니다.
 
 ### 휴대폰에서 쓰기
 
@@ -634,6 +644,7 @@ function Page() {
 | `autosave` | 없음 | `{ key }`. 작성 중인 글을 브라우저에 임시 저장. 아래 [임시 저장](#임시-저장) 참고 |
 | `characterCount` | `false` | 아래쪽에 글자 수 표시 |
 | `templates` | `NeoEditor.defaultTemplates[language]` | `템플릿` 버튼으로 고를 양식. `[{ name: '견적서', html: '<h1>견적서</h1>' }]`. 기본 양식에 더하려면 `[...NeoEditor.defaultTemplates.ko, 내양식]`, 빈 배열이면 `userTemplates`를 주지 않는 한 버튼이 보이지 않음 |
+| `versions` | 없음 | 저장한 시점별로 글을 남겨 비교하고 되돌릴 곳. 이 브라우저면 `{ key, max }`, 서버면 주소(`'/api/versions?post=15'`), 직접 저장하면 `{ list, read, add }`. 없으면 `이전 버전` 버튼이 보이지 않음. [이전 버전 저장](#이전-버전-저장) 참고 |
 | `userTemplates` | 이 브라우저에 저장 | 사용자가 추가하는 템플릿을 둘 곳. 서버 주소(`'/api/templates'`), 직접 저장하는 `{ load, add, remove }`, 브라우저 안에서 사용자마다 나누는 `{ key: userId }`. `false`면 추가할 수 없음. [템플릿 저장](#템플릿-저장) 참고 |
 | `layouts` | `NeoEditor.defaultLayouts[language]` | `레이아웃` 버튼으로 고를 단 나누기. `templates`와 같은 `[{ name, html }]`. 표로 만들고 모든 셀에 `colwidth`를 적으면 그 비율로 본문 너비에 맞춤. 빈 배열이면 버튼이 보이지 않음 |
 | `signature` | 이 브라우저에 저장 | `{ html, onSave: (html) => {} }`를 주면 서버 등에 저장한 서명을 씀. 서명을 지우면 `onSave('')`. 한 브라우저를 여러 사용자가 쓰면 `{ key: userId }`로 나눔 |
@@ -650,7 +661,7 @@ function Page() {
 | `collaboration` | 없음 | 공동 편집 연결. 아래 [공동 편집](#공동-편집) 참고 |
 | `nonce` | 없음 | CSP를 쓰는 페이지의 스타일 nonce |
 
-도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `spacing` `letterSpacing` `bulletList` `orderedList` `multilevelList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `video` `file` `table` `symbol` `template` `layout` `toc` `signature` `variable` `ocr` `find` `track` `comment` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. `fullscreen`은 배열의 순서와 상관없이 툴바 오른쪽 위에 놓입니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
+도구 이름: `undo` `redo` `block` `font` `size` `bold` `italic` `underline` `strike` `superscript` `subscript` `color` `background` `copyFormat` `clear` `alignLeft` `alignCenter` `alignRight` `alignJustify` `lineHeight` `spacing` `letterSpacing` `bulletList` `orderedList` `multilevelList` `outdent` `indent` `quote` `hr` `link` `image` `imageBeside` `caption` `video` `file` `table` `symbol` `template` `layout` `toc` `signature` `variable` `ocr` `find` `track` `comment` `versions` `print` `fullscreen` `source`. `source`는 탭을 껐을 때만 기본으로 들어갑니다. `fullscreen`은 배열의 순서와 상관없이 툴바 오른쪽 위에 놓입니다. 기본 배열은 `NeoEditor.defaultToolbar`에 있습니다.
 
 툴바의 줄 수는 너비에 따라 달라집니다. 모든 도구를 켠 상태에서 너비가 960px 이상이면 기본 도구 2줄과 표 도구 1줄, 모두 3줄입니다. 글꼴이나 화면 언어에 따라 조금 달라질 수 있습니다. 더 좁은 자리에서는 `toolbar`로 도구를 줄이거나 `toolbarCollapsed`로 접어 두세요.
 
@@ -691,6 +702,8 @@ function Page() {
 | `print()` | 인쇄 창 열기 |
 | `getPrintHTML()` | 인쇄용 HTML 문서 전체를 문자열로 얻기 |
 | `clearDraft(savedHTML)` | 서버에 저장한 뒤 임시 저장한 글 지우기 |
+| `saveVersion(name)` | 지금 글을 버전으로 남기기. `versions` 옵션이 있어야 함. 이름은 생략할 수 있음. 비었거나 마지막 버전과 같아서 남기지 않았으면 `false` |
+| `core.compareWith(html)` | 예전 글과 지금 글을 비교해 `{ html, changes, before }`로 얻기. `html`은 바뀐 곳에 `data-diff`가 붙은 보기용이므로 저장하지 않음 |
 | `core.getChanges()`, `core.acceptChange(id)`, `core.rejectChange(id)`, `core.setTracking(true)` | 변경 추적. `id`를 생략하면 모든 변경에 적용 |
 | `core.getComments()`, `core.addComment(text)`, `core.replyComment(id, text)`, `core.resolveComment(id)`, `core.deleteComment(id)` | 댓글. `addComment`는 선택한 글자에 달고 `id`를 돌려줌 |
 | `core.splitCells(rows, columns)` | 선택한 셀이나 커서가 있는 셀을 나눔. 표 밖이면 `false` |
@@ -727,6 +740,48 @@ await editor.clearDraft(html); // 저장하는 동안 더 쓴 내용은 계속 �
 - `key`는 사용자와 문서마다 다르게 정하세요. 같으면 다른 글이 복구될 수 있습니다.
 - 글은 서버가 아니라 이 브라우저(IndexedDB, localStorage)에만 남습니다. 여러 사람이 쓰는 컴퓨터라면 로그아웃할 때 지우거나 쓰지 마세요.
 - `delay`(ms)와 `maxAgeDays`(기본 7일)로 저장 간격과 보관 기간을 바꿉니다. 공동 편집에서는 동작하지 않습니다.
+
+## 이전 버전 저장
+
+```js
+const editor = NeoEditor.create('#editor', { versions: { key: `${userId}:post-15` } });
+
+await saveToServer(editor.getHTML());
+await editor.saveVersion(); // 저장할 때마다 남긴다. 이름을 붙이려면 saveVersion('검토본')
+```
+
+저절로 남기지 않으므로 글을 저장한 뒤 `saveVersion()`을 부릅니다. `{ key }`를 주면 이 브라우저(IndexedDB)에 남고, 문서마다 50개가 넘으면 오래된 것부터 지웁니다. 개수는 `max`로 바꿉니다. 다른 PC에서는 보이지 않으므로, 여러 사람이 고치는 글이면 서버에 저장하세요.
+
+### 버전을 서버에 저장하기
+
+`versions`에 서버 주소를 적습니다. 문서마다 주소가 달라야 합니다.
+
+```js
+NeoEditor.create('#editor', { versions: '/api/versions?post=15', author: '김하늘' }); // 주소는 예시
+```
+
+| 요청 | 보내는 것 | 돌려줄 것 |
+|---|---|---|
+| `GET /api/versions?post=15` | 없음 | `{ "versions": [{ "id": "7", "savedAt": 1798600000000, "author": "김하늘", "name": "검토본" }] }`. `savedAt`은 ms 숫자나 ISO 문자열이고, `author`와 `name`은 없어도 됨 |
+| `GET /api/versions?post=15&id=7` | 없음 | `{ "html": "<p>…</p>" }` |
+| `POST /api/versions?post=15` | `{ "html", "savedAt", "author", "name" }` (JSON) | `{}` |
+
+- 실패하면 400 이상의 상태와 `{ "message": "이유" }`를 돌려주면 화면에 이유가 보입니다.
+- 서버는 로그인한 사용자가 그 문서를 볼 수 있는지 요청마다 확인하고, `author`와 `savedAt`은 보낸 값을 믿지 말고 서버에서 정하세요.
+- 글을 저장할 때 서버가 스스로 버전을 남긴다면 `saveVersion()`은 부르지 않아도 됩니다.
+- 버전에는 이미지의 주소만 들어 있습니다. 서버에서 이미지를 지우면 예전 버전에서도 보이지 않습니다.
+
+요청 방식이 다르면 `{ list, read, add }`를 직접 줍니다. 모두 Promise를 돌려주고, 실패하면 오류를 던집니다.
+
+```js
+NeoEditor.create('#editor', {
+  versions: {
+    list: async () => [{ id: '7', savedAt: 1798600000000 }],
+    read: async (id) => '<p>그때의 글</p>',
+    add: async ({ html, savedAt, author, name }) => {},
+  },
+});
+```
 
 ## Word 파일
 

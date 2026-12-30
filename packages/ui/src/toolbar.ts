@@ -10,6 +10,7 @@ import type { SignatureKeeper } from './signature';
 import type { Template } from './templates';
 import type { TemplateStore } from './user-templates';
 import { createTouchDrag } from './touch';
+import type { Version, VersionKeeper } from './versions';
 
 interface Actions {
   toggleSource: () => void;
@@ -32,6 +33,11 @@ interface Actions {
   openCrop: () => void;
   /** null이면 글자 읽기를 쓸 수 없다. */
   ocr: OcrReader | null;
+  /** null이면 이전 버전을 쓸 수 없다. */
+  versions: VersionKeeper | null;
+  /** 버전을 보여줄 HTML 문서 */
+  versionPage: (html: string) => string;
+  formatTime: (time: number) => string;
   custom: Record<string, { label: string; title?: string; icon?: string; run: () => void }>;
 }
 
@@ -42,7 +48,7 @@ const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 const ITEMS = [
   'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'spacing', 'letterSpacing', 'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent',
-  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', 'template', 'layout', 'toc', 'signature', 'variable', 'ocr', 'find', 'track', 'comment', 'print', 'fullscreen', 'source',
+  'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', 'template', 'layout', 'toc', 'signature', 'variable', 'ocr', 'find', 'track', 'comment', 'versions', 'print', 'fullscreen', 'source',
 ] as const;
 type ItemName = (typeof ITEMS)[number];
 export type ToolbarItem = ItemName | '|' | `custom:${string}`;
@@ -51,7 +57,7 @@ export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', '|', 'block', 'font', 'size', '|',
   'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear', '|',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'spacing', 'letterSpacing', '|',
-  'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', '|', 'template', 'layout', 'toc', 'signature', 'variable', 'ocr', '|', 'find', 'track', 'comment', 'print', 'fullscreen',
+  'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', '|', 'template', 'layout', 'toc', 'signature', 'variable', 'ocr', '|', 'find', 'track', 'comment', 'versions', 'print', 'fullscreen',
 ];
 
 /** 글자를 선택하면 뜨는 메뉴 */
@@ -323,6 +329,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     signature: signaturePicker,
     variable: variablePicker,
     ocr: ocrPicker,
+    versions: versionPicker,
     outdent: () => button(ICONS.outdent, t.outdent, () => chain().outdent().run(), { enabled: () => engine.can().outdent() }),
     indent: () => button(ICONS.indent, t.indent, () => chain().indent().run(), { enabled: () => engine.can().indent() }),
     quote: () => button(ICONS.quote, t.quote, () => chain().toggleBlockquote().run(), mark('blockquote')),
@@ -1081,6 +1088,162 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       panel.addEventListener('oe-open', () => {
         panel.style.maxWidth = panel.closest('.oe-compact') ? '' : `${panel.closest('.oe-root')!.clientWidth - 12}px`;
       });
+    });
+  }
+
+  function versionPicker() {
+    return popup(ICONS.versions, t.versions, (panel, close) => {
+      panel.classList.add('oe-versions');
+      const keeper = actions.versions!;
+      const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+      let versions: Version[] = [];
+      let chosen: { id: string; html: string } | null = null;
+      /** 고르거나 창을 다시 열 때마다 늘린다. 늦게 온 응답이 새로 고른 것을 덮지 않게 한다. */
+      let revision = 0;
+
+      const form = make('div', 'oe-version-add');
+      const input = document.createElement('input');
+      Object.assign(input, { type: 'text', maxLength: 60, placeholder: t.versionName });
+      input.setAttribute('aria-label', t.versionName);
+      const keep = button(t.versionSave, t.versionSave, () => void add());
+      form.append(input, keep);
+      const error = make('p', 'oe-link-error');
+      error.setAttribute('role', 'alert');
+
+      const list = make('div', 'oe-version-list');
+      list.setAttribute('role', 'group');
+      list.setAttribute('aria-label', t.versions);
+      const view = make('div', 'oe-version-view');
+      const hint = make('p', 'oe-hint');
+      const frame = document.createElement('iframe');
+      frame.title = t.versions;
+      // 스크립트는 막는다. same-origin은 로그인이 필요한 이미지를 보여주는 데 필요하다.
+      frame.setAttribute('sandbox', 'allow-same-origin');
+      view.append(hint, frame);
+      const panes = make('div', 'oe-version-panes');
+      panes.append(list, view);
+      const body = make('div', 'oe-version-body');
+      body.append(panes);
+
+      const compare = document.createElement('input');
+      Object.assign(compare, { type: 'checkbox', checked: true });
+      const compareLabel = make('label', 'oe-version-compare');
+      compareLabel.append(compare, t.versionCompare);
+      const count = make('span', '');
+      count.setAttribute('role', 'status');
+      const legend = make('p', 'oe-hint', t.versionLegend);
+      const restore = button(t.versionRestore, t.versionRestore, () => void apply());
+      restore.classList.add('oe-primary');
+      const foot = make('div', 'oe-ocr-foot');
+      const state = make('div', '');
+      const line = make('div', 'oe-version-line');
+      line.append(compareLabel, count);
+      state.append(line, legend);
+      foot.append(state, restore);
+      panel.append(form, error, body, foot);
+
+      const fail = (reason?: unknown) => {
+        const isFull = reason instanceof DOMException && reason.name === 'QuotaExceededError';
+        error.textContent = reason === undefined ? '' : isFull ? t.versionFull : format(t.versionFailed, reason instanceof Error ? reason.message : String(reason));
+        error.hidden = !error.textContent;
+      };
+      const show = () => {
+        frame.hidden = !chosen;
+        // 창은 연 순간의 크기로 자리를 잡으므로, 숨겨도 자리는 남긴다.
+        foot.style.visibility = chosen ? '' : 'hidden';
+        hint.hidden = !!chosen;
+        hint.textContent = versions.length ? t.versionsPick : t.versionsNone;
+        if (!chosen) return;
+        const result = core.compareWith(chosen.html);
+        count.textContent = result.changes ? format(t.versionChanges, result.changes) : t.versionNoChanges;
+        legend.style.visibility = compare.checked && result.changes ? '' : 'hidden';
+        restore.disabled = chosen.html === core.getHTML();
+        frame.srcdoc = actions.versionPage(compare.checked ? result.html : result.before);
+      };
+      compare.onchange = show;
+      const draw = () => {
+        list.replaceChildren(...versions.map((version) => {
+          const el = make('button', 'oe-version');
+          el.type = 'button';
+          el.append(make('strong', '', version.name ?? actions.formatTime(version.savedAt)));
+          const detail = [version.name && actions.formatTime(version.savedAt), version.author].filter(Boolean).join(' · ');
+          if (detail) el.append(make('span', '', detail));
+          el.dataset.id = version.id;
+          el.setAttribute('aria-pressed', String(version.id === chosen?.id));
+          el.onclick = () => void choose(version.id);
+          return el;
+        }));
+      };
+      const choose = async (id: string) => {
+        const current = ++revision;
+        fail();
+        for (const el of list.children as HTMLCollectionOf<HTMLElement>) el.setAttribute('aria-pressed', String(el.dataset.id === id));
+        try {
+          const html = await keeper.read(id);
+          if (current !== revision) return;
+          chosen = { id, html };
+        } catch (reason) {
+          if (current !== revision) return;
+          chosen = null;
+          fail(reason);
+        }
+        show();
+      };
+      const reload = async () => {
+        const current = ++revision;
+        try {
+          const loaded = await keeper.list();
+          if (current !== revision) return;
+          versions = loaded;
+        } catch (reason) {
+          if (current === revision) fail(reason);
+          return;
+        }
+        chosen = null;
+        draw();
+        show();
+        if (versions.length) await choose(versions[0].id);
+      };
+      const add = async () => {
+        if (keep.disabled) return;
+        keep.disabled = true;
+        fail();
+        try {
+          const isSaved = await keeper.save(core.getHTML(), input.value.trim() || undefined);
+          actions.showMessage(isSaved ? t.versionSaved : t.versionSame);
+          input.value = '';
+          await reload();
+        } catch (reason) {
+          fail(reason);
+        }
+        keep.disabled = core.isEmpty();
+      };
+      input.onkeydown = (event) => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault(); // 편집기를 감싼 폼이 전송되지 않게 한다
+        void add();
+      };
+      const apply = async () => {
+        if (!chosen || restore.disabled) return;
+        const { html } = chosen;
+        restore.disabled = true;
+        // 지금 글도 남겨 둔다. 남기지 못해도 실행 취소로 되돌릴 수 있으므로 복원은 한다.
+        await keeper.save(core.getHTML()).catch(() => {});
+        if (engine.isDestroyed || core.isReadOnly()) return;
+        close();
+        core.replaceHTML(html);
+        core.focus();
+        actions.showMessage(t.versionRestored);
+      };
+      panel.addEventListener('oe-open', () => {
+        panel.style.maxWidth = panel.closest('.oe-compact') ? '' : `${panel.closest('.oe-root')!.clientWidth - 12}px`;
+        keep.disabled = core.isEmpty();
+        fail();
+        void reload();
+      });
+      fail();
+      draw();
+      show();
     });
   }
 

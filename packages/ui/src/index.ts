@@ -26,6 +26,7 @@ import { DEFAULT_LAYOUTS } from './layouts';
 import { DEFAULT_TEMPLATES, type Template } from './templates';
 import { createTemplateStore, type TemplateStore, type UserTemplatesOptions } from './user-templates';
 import { isTouch } from './touch';
+import { VersionKeeper, type VersionStore, type VersionsOptions } from './versions';
 import { createToolbar, DEFAULT_SELECTION_TOOLBAR, DEFAULT_TOOLBAR, type ToolbarItem } from './toolbar';
 
 export { toEml } from '@neo-editor/email';
@@ -40,6 +41,7 @@ export type { CommentThread, EditorEvent, GetHTMLOptions, SetHTMLResult, Tracked
 export type { ToolbarItem } from './toolbar';
 export type { AutosaveOptions } from './drafts';
 export type { FontOption } from './fonts';
+export type { NewVersion, Version, VersionStore, VersionsOptions } from './versions';
 
 export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 'transformPaste' | 'captionPlaceholder' | 'tocPlaceholder'> {
   language?: Language;
@@ -71,6 +73,8 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   templates?: readonly Template[];
   /** 사용자가 추가한 템플릿은 이 브라우저에 저장한다. 서버나 DB에 저장하려면 서버 주소나 함수들을, 브라우저 안에서 사용자마다 나누려면 key를 준다. false면 추가할 수 없다. */
   userTemplates?: string | UserTemplatesOptions | TemplateStore | false;
+  /** 저장한 시점별로 글을 남겨 비교하고 되돌린다. 이 브라우저에 남기려면 key를, 서버나 DB에 남기려면 서버 주소나 함수들을 준다. 생략하면 버튼이 보이지 않는다. 저장할 때 saveVersion()을 부른다. */
+  versions?: string | VersionsOptions | VersionStore;
   /** 레이아웃 버튼으로 고를 단 나누기. 생략하면 NeoEditor.defaultLayouts, 빈 배열이면 버튼이 보이지 않는다. */
   layouts?: readonly Template[];
   /** 서명을 서버에 저장하거나 사용자마다 따로 둔다. 생략하면 이 브라우저에 저장한다. */
@@ -114,6 +118,13 @@ export type Design = (typeof DESIGNS)[number];
 export type Theme = 'light' | 'dark' | 'auto';
 export type EditorView = 'edit' | 'source' | 'preview';
 
+const PAGE_CSS = 'body{margin:0;padding:12px 14px}';
+/** 이전 버전과 비교한 곳의 표시. 색을 구분하지 못해도 알 수 있게 밑줄, 취소선, 왼쪽 선을 함께 쓴다. */
+const DIFF_CSS = `.oe-content{padding-left:6px}.oe-content [data-diff=insert]{background-color:#dff5e3!important}.oe-content [data-diff=delete]{background-color:#fde4e1!important;color:#a32116;text-decoration:line-through}.oe-content [data-diff=format]{background-color:#fff3d6!important}
+.oe-content :is(p,h1,h2,h3,h4,pre,ul,ol,blockquote,table,hr)[data-diff]{box-shadow:-4px 0 #d9a514}.oe-content [data-diff=insert]:not(ins,span){box-shadow:-4px 0 #2f9e4f}.oe-content [data-diff=delete]:not(del,span){box-shadow:-4px 0 #d6473a}
+.oe-content img[data-diff=insert],.oe-content ins[data-diff] img{outline:3px solid #2f9e4f}.oe-content img[data-diff=delete],.oe-content del[data-diff] img{outline:3px dashed #d6473a;opacity:.6}`;
+const formatTime = (time: number, language: Language) => new Date(time).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' });
+
 /** 툴바를 포함한 완성형 편집기 */
 export class NeoEditor {
   static readonly defaultToolbar: readonly ToolbarItem[] = DEFAULT_TOOLBAR;
@@ -135,6 +146,7 @@ export class NeoEditor {
   private readonly draftBar = document.createElement('div');
   private readonly saved = document.createElement('div');
   private readonly drafts?: DraftKeeper;
+  private readonly versions: VersionKeeper | null;
   private hasDraft = false;
   private readonly toolbar: ReturnType<typeof createToolbar>;
   private readonly selectionBar: ReturnType<typeof createSelectionBar> | null;
@@ -176,15 +188,16 @@ export class NeoEditor {
       width = sizeFrom(dataset.width), minWidth = sizeFrom(dataset.minWidth), maxWidth = sizeFrom(dataset.maxWidth),
       toolbarCollapsible = flagFrom(dataset.toolbarCollapsible) ?? true, toolbarCollapsed = flagFrom(dataset.toolbarCollapsed) ?? false,
       colors = { accent: dataset.accentColor, toolbar: dataset.toolbarColor, footer: dataset.footerColor, border: dataset.borderColor }, radius = dataset.radius ? Number(dataset.radius) : undefined,
-      design = dataset.design as Design | undefined, theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, templates = DEFAULT_TEMPLATES[language] ?? DEFAULT_TEMPLATES.ko, userTemplates, layouts = DEFAULT_LAYOUTS[language] ?? DEFAULT_LAYOUTS.ko, signature, ocr, ...rest
+      design = dataset.design as Design | undefined, theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, templates = DEFAULT_TEMPLATES[language] ?? DEFAULT_TEMPLATES.ko, userTemplates, versions, layouts = DEFAULT_LAYOUTS[language] ?? DEFAULT_LAYOUTS.ko, signature, ocr, ...rest
     } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
     const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], selectionToolbar, imageToolbar = toolbar !== false, ...coreOptions } = rest;
     // 올릴 곳이 없으면 파일을 첨부할 수 없다.
     const shown: readonly ToolbarItem[] = (toolbar || []).filter(
-      (item) => (item !== 'file' || options.uploadFile) && (item !== 'ocr' || ocr) && (item !== 'template' || templates.length || userTemplates) && (item !== 'layout' || layouts.length) && (item !== 'variable' || options.variables?.length),
+      (item) => (item !== 'file' || options.uploadFile) && (item !== 'ocr' || ocr) && (item !== 'versions' || versions) && (item !== 'template' || templates.length || userTemplates) && (item !== 'layout' || layouts.length) && (item !== 'variable' || options.variables?.length),
     );
     const selectionItems = selectionToolbar ?? DEFAULT_SELECTION_TOOLBAR.filter((item) => item === '|' || shown.includes(item));
+    this.versions = versions ? new VersionKeeper(versions, options.author) : null;
     this.nonce = options.nonce;
     this.messages = MESSAGES[language] ?? MESSAGES.ko;
     injectStyle(options.nonce);
@@ -260,6 +273,9 @@ export class NeoEditor {
         variables: options.variables ?? [],
         openCrop: () => this.cropper.open(),
         ocr: ocr ? toOcrReader(ocr) : null,
+        versions: this.versions,
+        versionPage: (html) => this.page(PAGE_CSS + DIFF_CSS, '', true, html),
+        formatTime: (time) => formatTime(time, language),
         custom: Object.fromEntries(
           Object.entries(customTools).map(([name, tool]) => [name, { ...tool, run: () => tool.run(this) }]),
         ),
@@ -387,6 +403,15 @@ export class NeoEditor {
   async clearDraft(savedHTML?: string): Promise<void> {
     this.saved.textContent = '';
     await this.drafts?.clear(savedHTML);
+  }
+
+  /**
+   * 지금 글을 버전으로 남긴다. 서버에 저장한 뒤 부른다. 비었거나 마지막 버전과 같으면 남기지 않고 false를 돌려준다.
+   * versions 옵션이 있어야 한다. 남기지 못하면 오류를 던진다.
+   */
+  async saveVersion(name?: string): Promise<boolean> {
+    if (!this.versions) throw new Error('NeoEditor: versions option is required');
+    return this.versions.save(this.getHTML(), name);
   }
 
   getText(): string {
@@ -713,16 +738,16 @@ export class NeoEditor {
   }
 
   private getPreviewHTML(): string {
-    return this.page('body{margin:0;padding:12px 14px}', '<base target="_blank">', true);
+    return this.page(PAGE_CSS, '<base target="_blank">', true);
   }
 
   /** framed: srcdoc로 여는 문서. 이때 #으로 시작하는 주소는 바깥 페이지를 가리킨다. */
-  private page(css: string, head: string, framed: boolean): string {
+  private page(css: string, head: string, framed: boolean, html = this.getHTML({ changes: 'accept', comments: 'remove' })): string {
     const title = document.title.replace(/[<>&]/g, '');
     const nonce = this.nonce ? ` nonce="${this.nonce.replace(/[^\w+/=-]/g, '')}"` : '';
     // 여기서는 스크립트가 막혀 재생할 수 없으므로 링크로 보여준다.
     const content = document.createElement('template');
-    content.innerHTML = this.getHTML({ changes: 'accept', comments: 'remove' });
+    content.innerHTML = html;
     replaceVideos(content.content);
     if (framed) {
       for (const link of content.content.querySelectorAll('nav[data-toc] a')) {
@@ -738,8 +763,7 @@ export class NeoEditor {
     this.draftBar.hidden = !draft || this.core.isReadOnly();
     if (!draft) return this.draftBar.replaceChildren();
     const text = document.createElement('span');
-    const time = new Date(draft.savedAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' });
-    text.textContent = format(this.messages.draftFound, time);
+    text.textContent = format(this.messages.draftFound, formatTime(draft.savedAt, language));
     const add = (label: string, run: () => void) => {
       const el = document.createElement('button');
       el.type = 'button';

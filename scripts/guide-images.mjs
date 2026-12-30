@@ -162,6 +162,15 @@ await start('<p></p>', 560);
 await start('<p></p>', 480);
 await tool('레이아웃').click();
 await shot('32-layout');
+{
+  const draft = (day, place) => `<h2>상반기 워크숍 안내</h2><p>참석 여부는 6월 ${day}일까지 알려 주세요.</p><p>${place}</p>${TABLE}`;
+  await start(draft(20, '장소는 추후 알려드립니다.'), 560);
+  await page.evaluate(() => window.editor.saveVersion('팀장 검토본'));
+  await start(draft(25, '준비물은 편한 옷과 운동화입니다.').replace('227', '231'), 560);
+  await tool('이전 버전').click();
+  await page.frameLocator('.oe-versions iframe').locator('ins').first().waitFor();
+  await shot('36-versions');
+}
 await start('<nav data-toc></nav><h1>워크숍 안내</h1><p>일정을 알려드립니다.</p><h2>일정</h2><p>6월 27일과 28일</p><h2>준비물</h2><p>편한 옷</p>', 400);
 await shot('29-toc');
 await start('<p>확인 부탁드립니다.</p><p></p><p><strong>김하늘</strong> 드림</p><p><span style="color: #5c6370">호수상사 영업팀</span></p>', 330);
