@@ -243,6 +243,10 @@
 .oe-signature .oe-thumb .oe-content { width: 440px; padding: 14px 16px; transform: scale(0.5); }
 /* 받는 사람마다 바뀔 자리 */
 .oe-area .oe-variable { border-radius: calc(4 * var(--oe-r)); background: var(--oe-a-soft); box-shadow: 0 0 0 1px var(--oe-a-ring); }
+/* 자동으로 계산하는 칸의 모서리 표시. 편집할 때만 보인다. */
+@media screen {
+  .oe-area .oe-content :is(td, th)[data-total] { background-image: linear-gradient(225deg, var(--oe-a) 5px, transparent 5.5px); background-repeat: no-repeat; }
+}
 .oe-area .oe-content nav[data-toc].ProseMirror-selectednode { outline: 2px solid var(--oe-a); }
 .oe-area .oe-content .oe-toc-empty { color: var(--oe-muted); }
 /* 이미지 자르기 */

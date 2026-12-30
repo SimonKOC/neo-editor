@@ -94,7 +94,7 @@ function splitOne(tr: Transaction, tablePos: number, rect: Rect, rows: number, c
         rowspan: y.cuts[r + 1] - top,
         colwidth: targetWidths?.slice(left - rect.left, x.cuts[c + 1] - rect.left) ?? null,
       };
-      return { top, attrs, node: target.type.createAndFill(attrs)! };
+      return { top, attrs, node: target.type.createAndFill({ ...attrs, total: null })! };
     }),
   );
   const at = (row: number) => pieces.filter((piece) => piece.top === row);

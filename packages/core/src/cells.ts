@@ -4,6 +4,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import type { Node } from '@tiptap/pm/model';
 import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { addColumn, cellAround, CellSelection, isInTable, rowIsHeader, selectedRect, splitCell, TableMap, tableNodeTypes, type TableRect } from '@tiptap/pm/tables';
+import { readAuto } from './table-total';
 import { safeCss } from './safe-css';
 import { isSuggestChangesEnabled } from './track';
 
@@ -157,6 +158,12 @@ const cellAttributes = {
         ? SIDES.map((side) => `border-${side}: ${attrs.borders[side]}`).join('; ')
         : `border: ${DEFAULT_LINE}`,
     }),
+  },
+  /** 합계나 평균을 자동으로 계산하는 방법. table-total.ts의 AUTO */
+  total: {
+    default: null,
+    parseHTML: (el: HTMLElement) => (readAuto(el.dataset.total) ? el.dataset.total : null),
+    renderHTML: (attrs: Record<string, any>) => (readAuto(attrs.total) ? { 'data-total': attrs.total } : {}),
   },
   verticalAlign: {
     default: 'top',

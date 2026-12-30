@@ -22,7 +22,7 @@ import { drawTableLine, planTableLine, type TableLine } from './draw-line';
 import { splitCells, splitSize } from './split-cells';
 import type { TableAlign } from './table-align';
 import { moveLines, sortRows, type MoveDirection, type SortDirection } from './table-order';
-import { insertTotals, readTotals, type TotalMode } from './table-total';
+import { insertTotals, isAutoTotals, readTotals, type TotalMode } from './table-total';
 import { BORDER, columnWidths, equalWidths, fitWidths, setColumnWidths, shareWidths, stretchTables, tableAt } from './table-width';
 import { fillToc } from './toc';
 import { editImage, type CropArea, type ImageEdit } from './image-edit';
@@ -575,8 +575,13 @@ export class EditorCore {
   }
 
   /**
+  /** insertTableTotal()로 넣을 값이 표를 고칠 때마다 다시 계산되는지. 아니면 지금 값만 넣는다. */
+  isTableTotalAuto(mode: TotalMode): boolean {
+    return isAutoTotals(this.engine.state, mode);
+  }
+
    * 선택한 칸의 합계나 평균을 아래(한 행이면 오른쪽)에 넣는다. 셀 하나에 커서가 있으면 위나 왼쪽의 수로 계산해 그 셀에 넣는다.
-   * 자리가 없어 새 행을 만들면 첫 칸에 label을 적는다. 넣은 값은 글자라서 표를 고쳐도 다시 계산하지 않는다.
+   * 자리가 없어 새 행을 만들면 첫 칸에 label을 적는다. 숫자나 행을 고치면 다시 계산하고, 그 셀을 직접 고치면 멈춘다.
    */
   insertTableTotal(mode: TotalMode, label?: string): boolean {
     return this.changeTable((state, tr) => insertTotals(state, tr, mode, label));

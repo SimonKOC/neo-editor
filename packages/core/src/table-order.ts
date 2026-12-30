@@ -1,7 +1,7 @@
 import type { Node } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { CellSelection, isInTable, selectedRect, TableMap } from '@tiptap/pm/tables';
-import { cellText, isTotalLabel, toNumber } from './table-total';
+import { cellText, isTotalLabel, readAuto, toNumber } from './table-total';
 
 export type MoveDirection = 'up' | 'down' | 'left' | 'right';
 export type SortDirection = 'asc' | 'desc';
@@ -146,7 +146,9 @@ function sortRange(state: EditorState): { top: number; bottom: number; column: n
   const partial = selection instanceof CellSelection && selection.$anchorCell.pos !== selection.$headCell.pos && bottom - top > 1;
   const range = partial ? { top, bottom, column: left } : { top: 0, bottom: map.height, column: left };
   if (!partial) {
-    while (range.bottom > 1 && isTotalLabel(cellText(table.nodeAt(map.map[(range.bottom - 1) * map.width])!))) range.bottom--;
+    const isTotalRow = (row: number) =>
+      isTotalLabel(cellText(table.nodeAt(map.map[row * map.width])!)) || table.child(row).children.some((cell) => readAuto(cell.attrs.total)?.direction === 'up');
+    while (range.bottom > 1 && isTotalRow(range.bottom - 1)) range.bottom--;
   }
   const isHeader = (row: number) => table.child(row).children.every((cell) => cell.type.name === 'tableHeader');
   while (range.top < range.bottom && isHeader(range.top)) range.top++;

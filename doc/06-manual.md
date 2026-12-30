@@ -160,6 +160,7 @@ const published = editor.getHTML({ changes: 'accept', comments: 'remove' });
 | `<a>`의 `download`, `data-attachment` | 첨부 파일 |
 | `<nav data-toc>`, 제목의 `id` | 목차 |
 | `<ol data-numbering="multi">` | 다단계 번호 |
+| 표 셀의 `data-total` | 합계와 평균의 자동 계산. 지우면 값만 남고 다시 계산하지 않음 |
 | `data-align`, `colwidth` | 이미지 위치, 표의 열 너비 |
 
 ## 화면 맞추기
@@ -978,7 +979,8 @@ node examples/mail-server/server.mjs
 | `core.distributeColumns()`, `core.distributeRows()` | 열 너비, 행 높이를 같게 맞추기 |
 | `core.setTableAlign(align)`, `core.getTableAlign()` | 표 위치. `left`, `center`, `right` |
 | `core.sortTable(direction)` | 커서가 있는 열로 행 정렬. `asc`, `desc`. 정렬할 수 없으면 `false` |
-| `core.getTableTotal(mode)`, `core.insertTableTotal(mode, label)` | 합계(`sum`)나 평균(`average`)을 얻거나 넣기. `label`은 새 행을 만들 때 첫 칸에 적을 글 |
+| `core.getTableTotal(mode)`, `core.insertTableTotal(mode, label)` | 합계(`sum`)나 평균(`average`)을 얻거나 넣기. `label`은 새 행을 만들 때 첫 칸에 적을 글. 넣은 값은 편집할 때 자동으로 다시 계산되고, 글을 불러오기만 할 때는 바뀌지 않음 |
+| `core.isTableTotalAuto(mode)` | 지금 넣으면 자동으로 다시 계산되는지. `false`면 값만 들어감 |
 
 ### 변경 추적과 댓글
 

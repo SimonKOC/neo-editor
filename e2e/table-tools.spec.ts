@@ -108,11 +108,45 @@ test('선택한 칸의 합계를 미리 보여주고 새 행에 넣는다', asyn
   await tool(page, '합계와 평균').click();
   const sum = page.locator('.oe-list:visible button').first();
   await expect(sum).toHaveText('합계2,950 / 3,180');
+  await expect(page.locator('.oe-list:visible')).toContainText('자동으로 다시 계산합니다');
   await shot(page, 'table-total');
   await axe(page);
   await sum.click();
   expect((await rows(page)).at(-1)).toEqual(['합계', '2,950', '3,180']);
   await shot(page, 'table-total-done');
+  await cells(page).nth(4).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('0');
+  const changed = (await rows(page)).at(-1)![1];
+  expect(changed).not.toBe('2,950');
+  const mail = await page.evaluate(async () => (await (window as any).editor.exportEmail()).html);
+  expect(mail).toContain(changed!);
+  expect(mail).not.toContain('data-total');
+  await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
   expect(await rows(page)).toHaveLength(4);
+});
+
+test('숫자 칸에 한글을 조합해도 글자가 깨지지 않고, 조합이 끝나면 합계를 고친다', async ({ page }) => {
+  await drag(page, 4, 11);
+  await tool(page, '합계와 평균').click();
+  await page.locator('.oe-list:visible button').first().click();
+  const cdp = await page.context().newCDPSession(page);
+  const compose = async (index: number, steps: string[]) => {
+    await cells(page).nth(index).click();
+    await page.keyboard.press('End');
+    for (const text of steps) await cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+    await cdp.send('Input.insertText', { text: steps.at(-1)! });
+  };
+  await compose(4, ['ㅁ', '미', '미저', '미정']);
+  await expect(cells(page).nth(4)).toHaveText('1,200미정');
+  await expect(cells(page).nth(13)).toHaveText('1,750');
+  await page.keyboard.press('Control+z');
+  await expect(cells(page).nth(4)).toHaveText('1,200');
+  await expect(cells(page).nth(13)).toHaveText('2,950');
+  // 합계 칸에 직접 적으면 자동 계산을 멈춘다
+  await compose(13, ['ㅇ', '우', '원']);
+  await expect(cells(page).nth(13)).toHaveText('2,950원');
+  await expect(cells(page).nth(13)).not.toHaveAttribute('data-total');
+  await expect(cells(page).nth(14)).toHaveAttribute('data-total', /^sum up/);
 });

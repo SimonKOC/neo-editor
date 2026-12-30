@@ -1339,7 +1339,6 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     return popup(ICONS.total, t.total, (panel, close) => {
       panel.classList.add('oe-list');
       const hint = document.createElement('p');
-      hint.textContent = t.totalHint;
       const item = (mode: TotalMode, name: string) => {
         const el = document.createElement('button');
         const value = document.createElement('b');
@@ -1360,8 +1359,9 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
           const texts = core.getTableTotal(mode);
           el.disabled = !texts;
           value.textContent = texts?.join(' / ') ?? '';
-          hint.hidden = !!texts;
         }
+        const mode = items.find(({ el }) => !el.disabled)?.mode;
+        hint.textContent = !mode ? t.totalHint : core.isTableTotalAuto(mode) ? t.totalAuto : t.totalFixed;
       });
     });
   }

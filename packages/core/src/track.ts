@@ -12,6 +12,7 @@ import { Fragment, Mark as PMMark, type MarkType, type Node, type Schema } from 
 import { Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { TableMap } from '@tiptap/pm/tables';
 import { AddMarkStep, AttrStep, RemoveMarkStep, ReplaceAroundStep, ReplaceStep, Transform, type Step } from '@tiptap/pm/transform';
+import { updateTotalsIn } from './table-total';
 
 export interface TrackedChange {
   id: string;
@@ -522,6 +523,8 @@ function markEnd(doc: Node, pos: number, mark: PMMark): number {
 export function resolveDoc(doc: Node, mode: 'accept' | 'reject'): Node {
   const tr = new Transform(doc);
   resolveChanges(tr, mode);
+  // 자동 합계는 기록하지 않으므로, 변경을 취소한 숫자에 맞춰 다시 계산한다.
+  if (mode === 'reject') updateTotalsIn(tr, [{ from: 0, to: tr.doc.content.size }]);
   return tr.doc;
 }
 

@@ -102,8 +102,9 @@ export async function toEmail(html: string, options: EmailOptions = {}): Promise
   for (const table of body.querySelectorAll('table')) convertTable(table, contentWidth);
   for (const quote of [...body.querySelectorAll('blockquote')].reverse()) convertQuote(quote);
   for (const img of body.querySelectorAll('img')) convertImage(img);
-  for (const el of body.querySelectorAll('[colwidth],[class],[data-file]')) {
+  for (const el of body.querySelectorAll('[colwidth],[class],[data-file],[data-total]')) {
     el.removeAttribute('data-file');
+    el.removeAttribute('data-total');
     el.removeAttribute('colwidth');
     el.removeAttribute('class');
   }

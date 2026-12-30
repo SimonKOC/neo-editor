@@ -132,7 +132,7 @@ export function drawTableLine(tr: Transaction, { tablePos, axis, index, split, c
         : { ...cell.attrs, rowspan: to - from };
     const isCut = crossed.has(pos) && first < index && index < last;
     if (isCut) {
-      const piece = cell.type.createAndFill(part(index, last))!;
+      const piece = cell.type.createAndFill({ ...part(index, last), total: null })!;
       if (isColumn) insert(pos + cell.nodeSize, piece);
       else if (split) below.push(piece);
       else insert(map.positionAt(index, left, table), piece);

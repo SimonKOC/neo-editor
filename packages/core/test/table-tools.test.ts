@@ -279,6 +279,152 @@ describe('합계와 평균', () => {
   });
 });
 
+describe('합계 자동 계산', () => {
+  const type = (editor: EditorCore, index: number, text: string) => {
+    const pos = cells(editor)[index];
+    const cell = editor.engine.state.doc.nodeAt(pos)!;
+    editor.engine.view.dispatch(editor.engine.state.tr.insertText(text, pos + 2, pos + cell.nodeSize - 2));
+  };
+  const last = (editor: EditorCore) => show(editor).at(-1);
+  const SALES = table([[th('지점'), th('1월'), th('2월')], ['나', '1,000', '10'], ['가', '2,000', '20']]);
+  const withTotal = (enabled = false) => {
+    const editor = open(SALES);
+    select(editor, 4, 8);
+    expect(editor.isTableTotalAuto('sum')).toBe(true);
+    editor.insertTableTotal('sum', '합계');
+    if (enabled) editor.setTracking(true);
+    return editor;
+  };
+
+  it('숫자를 고치면 다시 계산하고, 한 번에 실행 취소한다', () => {
+    const editor = withTotal();
+    type(editor, 4, '1,500');
+    expect(last(editor)).toEqual(['합계', '3,500', '30']);
+    editor.engine.commands.undo();
+    expect(last(editor)).toEqual(['합계', '3,000', '30']);
+    expect(show(editor)[1][1]).toBe('1,000');
+    editor.engine.commands.redo();
+    expect(last(editor)).toEqual(['합계', '3,500', '30']);
+    type(editor, 4, '미정');
+    expect(last(editor)![1]).toBe('2,000');
+    type(editor, 7, '');
+    expect(last(editor)![1]).toBe('0');
+    type(editor, 7, '7');
+    expect(last(editor)![1]).toBe('7');
+  });
+
+  it('행을 넣고 지우고 옮기고 정렬해도 맞는다', () => {
+    const editor = withTotal();
+    cursor(editor, 7);
+    editor.engine.commands.addRowAfter();
+    type(editor, 10, '500');
+    expect(last(editor)![1]).toBe('3,500');
+    cursor(editor, 4);
+    editor.sortTable('asc');
+    expect(show(editor).map((row) => row[1])).toEqual(['1월', '500', '1,000', '2,000', '3,500']);
+    cursor(editor, 4);
+    editor.engine.commands.deleteRow();
+    expect(last(editor)![1]).toBe('3,000');
+    cursor(editor, 4);
+    editor.moveTableLine('right');
+    expect(last(editor)).toEqual(['합계', '30', '3,000']);
+  });
+
+  it('저장하고 다시 열어도 이어서 계산하고, 열기만 해서는 바꾸지 않는다', () => {
+    const html = withTotal().getHTML();
+    const editor = open(html);
+    expect(editor.getHTML()).toBe(html);
+    type(editor, 4, '0');
+    expect(last(editor)![1]).toBe('2,000');
+    expect(open(html.replace(/data-total="sum up/g, 'data-total="x')).getHTML()).not.toContain('data-total');
+  });
+
+  it('합계를 직접 고치거나 지우면 그 칸만 멈춘다', () => {
+    const editor = withTotal();
+    type(editor, 10, '약 3천');
+    type(editor, 4, '1');
+    type(editor, 5, '1');
+    expect(last(editor)).toEqual(['합계', '약 3천', '21']);
+    type(editor, 11, '');
+    type(editor, 5, '2');
+    expect(last(editor)![2]).toBe('');
+  });
+
+  it('행과 열의 합계가 이어지고, 서식은 그대로 둔다', () => {
+    const editor = open(table([['1', '2', ''], ['3', '4', '']]));
+    select(editor, 0, 5);
+    editor.insertTableTotal('sum');
+    select(editor, 0, 5);
+    editor.insertTableTotal('sum');
+    expect(last(editor)).toEqual(['4', '6', '10']);
+    select(editor, 8, 8);
+    editor.engine.commands.toggleBold();
+    type(editor, 0, '11');
+    expect(show(editor)).toEqual([['11', '2', '13'], ['3', '4', '7'], ['14', '6', '20']]);
+    expect(editor.getHTML()).toContain('<strong>20</strong>');
+  });
+
+  it('소계는 자기 묶음만, 마지막 합계는 소계를 빼고 모두 더한다', () => {
+    const editor = open(table([['가', '1'], ['나', '2'], ['소계', ''], ['다', '3'], ['라', '4'], ['소계', ''], ['총계', '']]));
+    select(editor, 1, 5);
+    editor.insertTableTotal('sum');
+    select(editor, 7, 11);
+    expect(editor.isTableTotalAuto('sum')).toBe(true);
+    editor.insertTableTotal('sum');
+    select(editor, 1, 13);
+    editor.insertTableTotal('sum');
+    type(editor, 1, '10');
+    type(editor, 7, '30');
+    expect(show(editor).map((row) => row[1])).toEqual(['10', '2', '12', '30', '4', '34', '46']);
+  });
+
+  it('방향으로 나타낼 수 없는 칸은 값만 넣는다', () => {
+    const editor = open(table([['1'], ['2'], ['3'], ['']]));
+    select(editor, 1, 3);
+    expect(editor.getTableTotal('sum')).toEqual(['5']);
+    expect(editor.isTableTotalAuto('sum')).toBe(false);
+    editor.insertTableTotal('sum');
+    type(editor, 2, '9');
+    expect(last(editor)).toEqual(['5']);
+  });
+
+  it('추적 중에는 합계를 기록하지 않고, 적용하거나 취소한 숫자에 맞춘다', () => {
+    const editor = withTotal(true);
+    const before = editor.getHTML();
+    type(editor, 4, '5,000');
+    expect(editor.getHTML({ changes: 'accept' })).toContain('7,000');
+    expect(editor.getHTML({ changes: 'reject' })).toBe(before);
+    editor.rejectChange();
+    expect(editor.getHTML()).toBe(before);
+    cursor(editor, 7);
+    editor.engine.commands.deleteRow();
+    expect(shape(editor.getHTML({ changes: 'accept' })).at(-1)![1]).toBe('1,000');
+    expect(editor.getHTML({ changes: 'reject' })).toBe(before);
+  });
+
+  it('합계 칸을 나누면 새 칸에는 넣지 않고, 다른 곳에 붙여넣으면 값을 남긴다', () => {
+    const editor = withTotal();
+    cursor(editor, 10);
+    editor.splitCells(1, 2);
+    type(editor, 4, '1');
+    expect(last(editor)).toEqual(['합계', '2,001', '', '30']);
+    const copy = open('<table><tbody><tr><td data-total="sum up all:30"><p>30</p></td></tr></tbody></table><p></p>');
+    copy.engine.commands.addColumnAfter();
+    type(copy, 1, '5');
+    expect(show(copy)).toEqual([['30', '5']]);
+  });
+
+  it('다른 확장이 같은 편집에 이어서 문서를 고쳐도 계산한다', () => {
+    const editor = withTotal();
+    const { state, view } = editor.engine;
+    const size = state.doc.content.size;
+    const pos = cells(editor)[4];
+    // 마지막 문단을 지우면 표 뒤에 빈 문단을 다시 넣는 확장이 이어서 실행된다.
+    view.dispatch(state.tr.delete(size - 2, size).insertText('9', pos + 2, pos + 7));
+    expect(last(editor)![1]).toBe('2,009');
+  });
+});
+
 describe('변경 추적', () => {
   const HTML = table([[th('이름'), th('값')], ['다', '3'], ['가', '1'], ['나', '2']]);
   it.each<[string, (editor: EditorCore) => void]>([

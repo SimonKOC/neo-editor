@@ -11,6 +11,7 @@ import { TextStyleKit } from '@tiptap/extension-text-style';
 import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { Attachment } from './attachment';
+import { AutoTotal } from './auto-total';
 import { Cell, CellCommands, HeaderCell } from './cells';
 import { Caption } from './caption';
 import { Comment } from './comments';
@@ -198,6 +199,7 @@ export function createExtensions({ placeholder = '', captionPlaceholder = '', to
     OfficeFormatting,
     OfficeParagraph,
     TableOfContents.configure({ empty: tocPlaceholder }),
+    AutoTotal,
     Variables.configure({ names: variables }),
     EnterOverBlocks,
     Placeholder.configure({ placeholder: ({ node }) => (node.attrs.caption ? captionPlaceholder : placeholder) }),
