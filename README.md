@@ -8,8 +8,6 @@ React나 Vue 없이 동작합니다.
 - **[사용 설명서](doc/07-user-guide.md):** 글을 쓰는 사람용. 그림을 보며 따라 할 수 있습니다.
 - **[사용 매뉴얼](doc/06-manual.md):** 페이지에 에디터를 넣는 개발자용
 
-> **계획한 6단계까지 구현했습니다.** 실제 메일 수신과 한글 키보드 입력은 확인이 남아 있습니다. 아직 npm에 배포하지 않았고, API는 바뀔 수 있습니다.
-
 ## 실행 방법
 
 ### 1. 준비
@@ -24,7 +22,7 @@ corepack --version
 ### 2. 패키지 설치 (처음 한 번)
 
 ```powershell
-cd C:\MyCoding\my-editor
+cd C:\MyCoding\neo-editor
 corepack pnpm install
 ```
 
