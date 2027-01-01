@@ -42,7 +42,7 @@ corepack pnpm dev
 1. **표**: 툴바의 `표`에서 크기를 고릅니다. 셀을 드래그해 선택하면 병합할 수 있고, 열 경계를 끌면 너비가 바뀝니다. 배경색은 페인트 통 아이콘에서 추천 색이나 전체 색을 고르고 `적용`을 누릅니다.
 2. **이미지**: 붙여넣거나 끌어다 놓고, 모서리를 끌어 크기를 바꿉니다. 파일은 `examples/image-server/out` 폴더에 저장됩니다.
 3. **아래쪽 탭**: `HTML`에서 소스를 고치고, `미리보기`에서 결과를 봅니다. `편집`으로 돌아오면 고친 소스가 반영됩니다.
-4. **Word 열기 / Word 저장**: `.docx` 파일을 불러오거나 내려받습니다.
+4. **파일 열기 / Word 저장**: `.docx`나 `.md` 파일을 불러오고, `.docx`로 내려받습니다.
 5. **변경 추적**: 켜고 편집하면 추가와 삭제가 표시되고, 목록에서 적용하거나 취소합니다.
 6. **인쇄**: 인쇄 창에서 `PDF로 저장`을 고르면 PDF가 됩니다.
 
@@ -61,6 +61,7 @@ corepack pnpm dev
 - **메일:** 메일용 HTML과 텍스트 본문 변환, 이미지 CID 첨부, 받는 사람마다 `{이름}` 바꾸기, `.eml` 내보내기
 - **붙여넣기:** Word, Excel, 한글에서 서식, 목록, 표를 유지. Word 그림도 유지 (한글 문서 속 그림은 따로 넣어야 함)
 - **Word 파일:** `.docx` 불러오기와 내보내기
+- **Markdown 파일:** `.md` 불러오기. Mermaid 도표는 그림으로 바꿈
 - **협업:** 댓글, 변경 추적, 여러 명이 함께 편집
 - **보기:** 사이트에 맞춘 툴바 색과 모서리, 디자인 10가지(`modern`, `classic`, `minimal`, `raised`, `simple`, `soft`, `navy`, `aurora`, `paper`, `bold`), 어두운 화면, 휴대폰 화면, 인쇄와 PDF 저장, 전체 화면, 글자 수, 키보드만으로 툴바 사용 (본문에서 `Alt+F10`, 이동은 화살표)
 
@@ -104,6 +105,7 @@ JSP, PHP, 일반 HTML 어디서나 `<script>` 하나로 쓸 수 있습니다.
 | `packages/mail-server` | Node용 메일 발송 모듈 |
 | `packages/react`, `packages/vue` | React, Vue 컴포넌트 |
 | `packages/docx` | `.docx` 불러오기와 내보내기 |
+| `packages/markdown` | `.md` 불러오기 |
 | `packages/ocr` | 이미지와 PDF에서 글자 읽기 |
 | `packages/collab`, `packages/collab-server` | 공동 편집 연결과 서버 |
 | `apps/demo` | 데모 페이지 |

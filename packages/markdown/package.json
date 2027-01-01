@@ -1,0 +1,21 @@
+{
+  "name": "@neo-editor/markdown",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@neo-editor/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "marked": "^18.4.5",
+    "mermaid": "^13.0.0"
+  }
+}

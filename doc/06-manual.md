@@ -31,7 +31,7 @@
 | `content.css` | 저장한 글을 보여주는 페이지용 스타일 |
 | `THIRD-PARTY-LICENSES.txt` | 포함된 오픈소스의 라이선스. 배포할 때 함께 넣음 |
 
-`neo-editor.js`에는 Word 파일, 브라우저에서 글자 읽기, 공동 편집, 메일 서버가 들어 있지 않습니다. `@neo-editor/docx`처럼 따로 있는 패키지이며, 필요한 곳에서만 넣습니다.
+`neo-editor.js`에는 Word와 Markdown 파일, 브라우저에서 글자 읽기, 공동 편집, 메일 서버가 들어 있지 않습니다. `@neo-editor/docx`처럼 따로 있는 패키지이며, 필요한 곳에서만 넣습니다.
 
 ### 2. 페이지에 넣기
 
@@ -91,6 +91,7 @@ const editor = NeoEditor.create('#editor', {
 | 추가한 템플릿을 서버에 저장 | `userTemplates` | [템플릿 저장](#템플릿-저장) |
 | 받는 사람마다 이름 바꾸기 | `variables` | [메일 보내기](#메일-보내기) |
 | Word 열기와 저장 버튼 | `customTools` | [Word 파일](#word-파일) |
+| Markdown 불러오기 | `customTools` | [Markdown 파일](#markdown-파일) |
 | 여러 명이 함께 편집 | `collaboration` | [공동 편집](#공동-편집) |
 
 ## 본문 저장하고 불러오기
@@ -714,6 +715,22 @@ NeoEditor.create('#editor', {
 ### 옮기지 않는 것
 
 예전 `.doc` 파일, 머리글/바닥글, 수식, 도형은 옮기지 않습니다. 각주와 미주는 글자만 옮기고 모두 각주가 됩니다. 줄간격은 배수를 그대로 옮기므로 Word에서 조금 더 넓게 보입니다.
+
+## Markdown 파일
+
+```js
+import { importMarkdown } from '@neo-editor/markdown';
+
+const { html, lost } = await importMarkdown(file); // 파일이나 글자. lost: 옮기지 못한 그림(images)과 도표(diagrams)의 개수
+editor.setHTML(html);
+await editor.uploadEmbeddedImages(); // uploadImage를 연결했을 때. 도표 그림도 서버에 저장
+```
+
+- 툴바 버튼은 [Word 버튼](#툴바에-word-버튼-넣기)처럼 `customTools`로 넣습니다. `accept`는 `.md,.markdown`으로 합니다.
+- `html`에는 파일 속 HTML이 거르지 않은 채 들어 있습니다. `setHTML()`은 위험한 태그를 거르지만, 다른 곳에 바로 쓰려면 먼저 거르세요.
+- 글자가 아닌 파일이나 10MB가 넘는 파일이면 `MarkdownError`가 발생합니다.
+- 코드 블록의 언어가 `mermaid`이면 PNG 그림으로 바꿉니다. 브라우저에서만 됩니다. 그리는 프로그램은 도표가 있는 파일을 처음 열 때 받습니다.
+- 글을 Markdown으로 저장하는 기능은 없습니다.
 
 ## 공동 편집
 

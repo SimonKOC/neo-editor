@@ -23,6 +23,7 @@
     "@neo-editor/docx": "workspace:*",
     "@neo-editor/email": "workspace:*",
     "@neo-editor/mail-server": "workspace:*",
+    "@neo-editor/markdown": "workspace:*",
     "@neo-editor/ocr": "workspace:*",
     "@neo-editor/paste": "workspace:*",
     "@neo-editor/react": "workspace:*",

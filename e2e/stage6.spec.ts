@@ -54,7 +54,7 @@ test('Word로 저장하고 다시 연다', async ({ page }) => {
   const file = process.env.SHOTS ? `${process.env.SHOTS}/export.docx` : await download.path();
   if (process.env.SHOTS) await download.saveAs(file);
   const open = async (path: string) => {
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(page, 'Word 열기').click()]);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(page, '파일 열기').click()]);
     await chooser.setFiles(path);
   };
   await page.evaluate(() => (window as any).editor.setHTML(''));

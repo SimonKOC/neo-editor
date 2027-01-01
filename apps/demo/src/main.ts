@@ -1,14 +1,15 @@
 import { exportDocx, importDocx } from '@neo-editor/docx';
+import { importMarkdown } from '@neo-editor/markdown';
 import { createOcr } from '@neo-editor/ocr';
 import { NeoEditor, toEml, type Design, type EditorColors } from '@neo-editor/ui';
 
-const LOST = { images: '그림', shapes: '도형', notes: '각주', equations: '수식' };
-/** 문서 앞에 W를 붙인 아이콘. 화살표는 열기는 위, 저장은 아래 */
-const wordIcon = (arrow: string) =>
-  `<svg viewBox="0 0 20 20"><path d="M6.5 4.5v-1a1 1 0 0 1 1-1h6l4 4v3M13.5 2.5v4h4"/><rect x="1.5" y="6.5" width="11" height="10" rx="1.5" fill="#2b5fb8" stroke="none"/><path stroke="#fff" stroke-width="1.3" d="m3.8 9 1.6 5L7 9.6 8.6 14l1.6-5"/><path class="oe-i-accent" stroke-width="1.2" d="${arrow}"/></svg>`;
+const LOST = { images: '그림', shapes: '도형', notes: '각주', equations: '수식', diagrams: '도표' };
+/** 문서 앞에 표시를 붙인 아이콘. 화살표는 열기는 위, 저장은 아래 */
+const fileIcon = (color: string, mark: string, arrow: string) =>
+  `<svg viewBox="0 0 20 20"><path d="M6.5 4.5v-1a1 1 0 0 1 1-1h6l4 4v3M13.5 2.5v4h4"/><rect x="1.5" y="6.5" width="11" height="10" rx="1.5" fill="${color}" stroke="none"/><path stroke="#fff" stroke-width="1.3" d="${mark}"/><path class="oe-i-accent" stroke-width="1.2" d="${arrow}"/></svg>`;
 const editor = NeoEditor.create('#editor', {
   // 너비 1000에서 두 줄에 들어가도록 이전 버전을 자리가 남는 첫 줄로 옮긴다.
-  toolbar: ['undo', 'redo', 'versions', ...NeoEditor.defaultToolbar.slice(2).filter((item) => item !== 'versions'), '|', 'custom:openDocx', 'custom:saveDocx'],
+  toolbar: ['undo', 'redo', 'versions', ...NeoEditor.defaultToolbar.slice(2).filter((item) => item !== 'versions'), '|', 'custom:openFile', 'custom:saveDocx'],
   characterCount: true,
   uploadImage: '/api/images', // vite.config.ts가 받아 서버 폴더에 저장한다
   uploadFile: '/api/files',
@@ -20,16 +21,17 @@ const editor = NeoEditor.create('#editor', {
   variables: ['이름', '회사', '직책'],
   theme: 'auto',
   customTools: {
-    openDocx: {
-      label: 'Word 열기',
-      icon: wordIcon('M16 17.5v-6M13.9 13.6l2.1-2.1 2.1 2.1'),
+    openFile: {
+      label: '파일 열기',
+      icon: fileIcon('#4b5563', 'M4 9.5h6M4 11.5h6M4 13.5h4', 'M16 17.5v-6M13.9 13.6l2.1-2.1 2.1 2.1'),
       run: (editor) => {
-        const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.docx' });
+        const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.docx,.md,.markdown' });
         input.onchange = async () => {
+          const file = input.files![0];
           try {
-            const { html, lost } = await importDocx(input.files![0]);
+            const { html, lost } = await (/\.(md|markdown)$/i.test(file.name) ? importMarkdown(file) : importDocx(file));
             editor.setHTML(html);
-            void editor.uploadEmbeddedImages(); // Word 파일 속 그림도 서버에 저장한다
+            void editor.uploadEmbeddedImages(); // 파일 속 그림도 서버에 저장한다
             const names = Object.entries(lost).map(([kind, count]) => `${LOST[kind as keyof typeof LOST]} ${count}개`);
             result.replaceChildren(...(names.length ? [paragraph(`옮기지 못한 항목이 있습니다. ${names.join(', ')}`)] : []));
           } catch (error) {
@@ -41,7 +43,7 @@ const editor = NeoEditor.create('#editor', {
     },
     saveDocx: {
       label: 'Word 저장',
-      icon: wordIcon('M16 11.5v6M13.9 15.4l2.1 2.1 2.1-2.1'),
+      icon: fileIcon('#2b5fb8', 'm3.8 9 1.6 5L7 9.6 8.6 14l1.6-5', 'M16 11.5v6M13.9 15.4l2.1 2.1 2.1-2.1'),
       run: async (editor) => save(await exportDocx(editor.getHTML({ changes: 'accept' })), 'neo-editor.docx'),
     },
   },
