@@ -26,7 +26,7 @@ test('글자를 선택하면 메뉴가 뜨고, 크기와 서식을 이어서 바
   expect(menu.y + menu.height).toBeLessThanOrEqual(line.y);
   // 글을 덜 가리도록 툴바보다 작다.
   expect(menu.height).toBeLessThanOrEqual(30);
-  expect(menu.width).toBeLessThanOrEqual(410);
+  expect(menu.width).toBeLessThanOrEqual(460);
   await shot(page, 'selection-bar');
   const { violations } = await new AxeBuilder({ page }).include('.oe-selection-bar').analyze();
   expect(violations.map((v) => v.id)).toEqual([]);

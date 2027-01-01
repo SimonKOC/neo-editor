@@ -330,6 +330,7 @@ await page.evaluate(() => {
   const id = core.addComment('하루만 더 늦출 수 있을까요?');
   core.options.author = '박바다';
   core.replyComment(id, '네, 21일로 바꾸겠습니다.');
+  core.engine.commands.setTextSelection(1); // 선택 메뉴가 아래 문단을 가리지 않게 한다
 });
 await editor.locator('p').last().click();
 await page.locator('[data-comment]').first().click();

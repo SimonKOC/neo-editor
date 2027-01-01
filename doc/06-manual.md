@@ -890,7 +890,7 @@ node examples/mail-server/server.mjs
 | 묶음 | 이름 |
 |---|---|
 | 되돌리기 | `undo` 실행 취소, `redo` 다시 실행 |
-| 글자 | `block` 문단 종류, `font` 글꼴, `size` 크기, `bold` 굵게, `italic` 기울임, `underline` 밑줄, `strike` 취소선, `superscript` 위 첨자, `subscript` 아래 첨자, `color` 글자색, `background` 배경색, `copyFormat` 서식 복사, `clear` 서식 지우기 |
+| 글자 | `block` 문단 종류, `font` 글꼴, `size` 크기, `sizeUp` 글자 크게, `sizeDown` 글자 작게, `bold` 굵게, `italic` 기울임, `underline` 밑줄, `strike` 취소선, `superscript` 위 첨자, `subscript` 아래 첨자, `color` 글자색, `background` 배경색, `copyFormat` 서식 복사, `clear` 서식 지우기 |
 | 문단 | `alignLeft` `alignCenter` `alignRight` `alignJustify` 정렬, `lineHeight` 줄간격, `spacing` 문단 간격, `letterSpacing` 자간 |
 | 목록 | `bulletList` 글머리 목록, `orderedList` 번호 목록, `multilevelList` 다단계 번호, `outdent` 내어쓰기, `indent` 들여쓰기 |
 | 넣기 | `quote` 인용, `hr` 구분선, `link` 링크, `image` 이미지, `imageBeside` 나란히 넣기, `caption` 캡션, `video` 동영상, `file` 파일 첨부, `table` 표, `symbol` 특수문자 |

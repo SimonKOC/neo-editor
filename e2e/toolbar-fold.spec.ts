@@ -68,7 +68,8 @@ test('너비가 바뀌어도 맨 윗줄만 남고, 그 자리는 펼쳤을 때�
     await unfold(page).click();
     const all = await tools();
     expect(all.length).toBeGreaterThan(folded.length);
-    expect(all.filter(([, top]) => top === 5)).toEqual(folded);
+    // 펼치면 더보기 버튼의 자리가 비어 맨 윗줄에 도구가 더 들어갈 수 있다.
+    expect(all.slice(0, folded.length)).toEqual(folded);
     await fold(page).click();
   }
   expect(counts[2]).toBeGreaterThan(counts[0]);

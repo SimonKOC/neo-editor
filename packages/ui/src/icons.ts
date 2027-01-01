@@ -53,6 +53,8 @@ export const ICONS = {
   undo: [ink('M6.5 3.5l-3 3 3 3M3.5 6.5h8a4.5 4.5 0 0 1 0 9h-4', 1.25)],
   redo: [ink('M13.5 3.5l3 3-3 3M16.5 6.5h-8a4.5 4.5 0 0 0 0 9h4', 1.25)],
 
+  sizeUp: [ink('m2.5 16.5 4.5-12 4.5 12M4 12.5h6', LETTER), accent('m13 7.5 2.5-3 2.5 3', LETTER)],
+  sizeDown: [ink('m3.5 16.5 3.5-9 3.5 9M4.7 13.5h4.6', LETTER), accent('m13 4.5 2.5 3 2.5-3', LETTER)],
   bold: [ink('M6 4h4.5a3 3 0 0 1 0 6H6zM6 10h5.5a3 3 0 0 1 0 6H6z', 2)],
   italic: [ink('M8.5 3.5h6M5.5 16.5h6M11.5 3.5l-3 13', LETTER)],
   underline: [ink('M5.5 2.5v6.5a4.5 4.5 0 0 0 9 0V2.5', LETTER), accent('M4.5 17.5h11')],

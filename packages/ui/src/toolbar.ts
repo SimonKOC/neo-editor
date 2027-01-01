@@ -1,6 +1,7 @@
 import { MAX_SPACING, MAX_SPLIT, sanitizeHTML, MIN_ROW_HEIGHT, TABLE_STYLES, tableStyleCell, type BorderLine, type BorderMode, type CopiedFormat, type EditorCore, type MoveDirection, type TableAlign, type TableStyle, type TotalMode } from '@neo-editor/core';
 import { commentField, createNoteForm, createThreads } from './comments';
 import { createBorderPen, type PenMode } from './border-pen';
+import { createFontSizeKeys, SIZES, stepFontSize, toPt } from './font-size';
 import { canReadLocalFonts, findFont, firstFamily, isLocalFontsAllowed, readLocalFonts, type Font } from './fonts';
 import { format, type Messages } from './i18n';
 import { drawIcon, ICONS, type Icon } from './icons';
@@ -43,12 +44,10 @@ interface Actions {
   custom: Record<string, { label: string; title?: string; icon?: string; run: () => void }>;
 }
 
-/** Word, 한글과 같은 pt */
-const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48];
 const LINE_HEIGHTS = ['1', '1.2', '1.5', '1.6', '1.8', '2', '2.5'];
 
 const ITEMS = [
-  'undo', 'redo', 'block', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear',
+  'undo', 'redo', 'block', 'font', 'size', 'sizeUp', 'sizeDown', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'spacing', 'letterSpacing', 'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent',
   'quote', 'hr', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', 'template', 'layout', 'toc', 'footnote', 'signature', 'variable', 'ocr', 'find', 'track', 'comment', 'versions', 'newTab', 'print', 'fullscreen', 'source',
 ] as const;
@@ -56,7 +55,7 @@ type ItemName = (typeof ITEMS)[number];
 export type ToolbarItem = ItemName | '|' | `custom:${string}`;
 
 export const DEFAULT_TOOLBAR: ToolbarItem[] = [
-  'undo', 'redo', '|', 'block', 'font', 'size', '|',
+  'undo', 'redo', '|', 'block', 'font', 'size', 'sizeUp', 'sizeDown', '|',
   'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'color', 'background', 'copyFormat', 'clear', '|',
   'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'lineHeight', 'spacing', 'letterSpacing', '|',
   'bulletList', 'orderedList', 'multilevelList', 'outdent', 'indent', '|', 'quote', 'hr', '|', 'link', 'image', 'imageBeside', 'caption', 'video', 'file', 'table', 'symbol', '|', 'template', 'layout', 'toc', 'footnote', 'signature', 'variable', 'ocr', '|', 'find', 'track', 'comment', 'versions', 'newTab', 'print', 'fullscreen',
@@ -64,7 +63,7 @@ export const DEFAULT_TOOLBAR: ToolbarItem[] = [
 
 /** 글자를 선택하면 뜨는 메뉴 */
 export const DEFAULT_SELECTION_TOOLBAR: ToolbarItem[] = [
-  'font', 'size', '|', 'bold', 'italic', 'underline', 'strike', '|', 'color', 'background', '|', 'link', 'comment', 'clear',
+  'font', 'size', 'sizeUp', 'sizeDown', '|', 'bold', 'italic', 'underline', 'strike', '|', 'color', 'background', '|', 'link', 'comment', 'clear',
 ];
 
 const SYMBOLS = [
@@ -113,15 +112,6 @@ function toHref(input: string): string | null {
   return `https://${value}`;
 }
 
-/** 저장된 글자 크기를 pt로 바꾼다. 정수로 반올림해 저장한 px(10pt -> 13px)는 원래 pt로 본다. */
-function toPt(value: unknown): number | null {
-  const match = /^([\d.]+)(px|pt)$/.exec(typeof value === 'string' ? value : '');
-  if (!match || !Number(match[1])) return null;
-  const size = Number(match[1]);
-  if (match[2] === 'pt') return size;
-  return SIZES.find((pt) => Math.round((pt * 4) / 3) === size) ?? Math.round(size * 7.5) / 10;
-}
-
 /** 저장된 색(rgb(), 색 이름 등)을 #rrggbb로 바꾼다. 읽을 수 없으면 null */
 function toHexColor(value: unknown): string | null {
   const context = document.createElement('canvas').getContext('2d');
@@ -146,7 +136,7 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   /** 테두리 창에서 고른 선. 창을 닫아도 남아 있고, 선 그리기에도 쓴다. */
   const borderLine: BorderLine = { width: 1, style: 'solid', color: '#1f2328' };
   const pen = createBorderPen(core, borderLine, () => refresh());
-  cleanups.push(pen.destroy, createRowResize(core), createTouchDrag(engine.view.dom as HTMLElement));
+  cleanups.push(pen.destroy, createRowResize(core), createFontSizeKeys(core), createTouchDrag(engine.view.dom as HTMLElement));
 
   const main = row();
   const tableRow = row();
@@ -265,6 +255,8 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
       ),
     font: fontSelect,
     size: sizeSelect,
+    sizeUp: () => button(ICONS.sizeUp, t.sizeUp, () => stepFontSize(core, 1)),
+    sizeDown: () => button(ICONS.sizeDown, t.sizeDown, () => stepFontSize(core, -1)),
     bold: () => button(ICONS.bold, t.bold, () => chain().toggleBold().run(), mark('bold')),
     italic: () => button(ICONS.italic, t.italic, () => chain().toggleItalic().run(), mark('italic')),
     underline: () => button(ICONS.underline, t.underline, () => chain().toggleUnderline().run(), mark('underline')),

@@ -20,5 +20,5 @@ test('글자 크기는 pt로 고르고, 다른 단위와 목록에 없는 크기
     expect(await page.evaluate(() => (window as any).editor.getHTML())).not.toContain(stored === '13px' ? '10pt' : 'NaN');
   }
   // 목록에 없던 크기는 다른 곳으로 옮기면 목록에서 빠진다.
-  await expect(size.locator('option')).toHaveCount(14);
+  await expect(size.locator('option')).toHaveCount(18);
 });
