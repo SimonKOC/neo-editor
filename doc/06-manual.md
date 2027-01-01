@@ -92,6 +92,7 @@ const editor = NeoEditor.create('#editor', {
 | 받는 사람마다 이름 바꾸기 | `variables` | [메일 보내기](#메일-보내기) |
 | Word 열기와 저장 버튼 | `customTools` | [Word 파일](#word-파일) |
 | Markdown 불러오기 | `customTools` | [Markdown 파일](#markdown-파일) |
+| Markdown 붙여넣기 | `pasteMarkdown` | [Markdown 붙여넣기](#markdown-붙여넣기) |
 | 여러 명이 함께 편집 | `collaboration` | [공동 편집](#공동-편집) |
 
 ## 본문 저장하고 불러오기
@@ -732,6 +733,18 @@ await editor.uploadEmbeddedImages(); // uploadImage를 연결했을 때. 도표 
 - 코드 블록의 언어가 `mermaid`이면 PNG 그림으로 바꿉니다. 브라우저에서만 됩니다. 그리는 프로그램은 도표가 있는 파일을 처음 열 때 받습니다.
 - 글을 Markdown으로 저장하는 기능은 없습니다.
 
+### Markdown 붙여넣기
+
+```js
+NeoEditor.create('#editor', { pasteMarkdown: importMarkdown });
+```
+
+서식 없이 복사한 글자가 Markdown이면 서식으로 바꿔 넣습니다. 이 옵션이 없으면 글자 그대로 들어갑니다.
+
+- `importMarkdown` 대신 `async (text) => ({ html, lost })` 함수를 줄 수 있습니다. `lost`는 생략할 수 있고, `html`은 에디터가 거릅니다.
+- 제목(`##`), 표, 코드 블록, 굵은 글자, 링크, 할 일 목록 중 하나가 있거나, 목록과 `` `코드` ``처럼 흔한 표시가 두 가지 이상 있으면 Markdown으로 봅니다. VS Code의 Markdown 파일에서 복사한 글은 항상 바꿉니다.
+- 코드 블록 안에 붙여넣은 글은 바꾸지 않습니다. 표 안에 표가 든 글을 붙여넣을 때도 글자 그대로 둡니다.
+
 ## 공동 편집
 
 직접 실행해 보려면 터미널 두 개가 필요합니다.
@@ -864,6 +877,7 @@ node examples/mail-server/server.mjs
 | `imageWidth` | `240` | 새로 넣는 이미지의 최대 너비(px). `'full'`이면 본문 너비까지. 이보다 작은 이미지는 키우지 않음 |
 | `uploadFile` | 없음 | 첨부 파일을 받을 서버 주소(`'/api/files'`) 또는 `async (file) => ({ url })`. 없으면 `파일 첨부` 버튼이 보이지 않음. [파일 첨부](#파일-첨부) 참고 |
 | `ocr` | 없음 | 이미지와 PDF에서 글자를 읽을 방법. `createOcr({ files })`, 서버 주소(`'/api/ocr'`), 또는 `async (file, { onProgress, signal }) => ({ text })`. 없으면 `글자 읽기` 버튼이 보이지 않음. [글자 읽기 연결](#글자-읽기-연결) 참고 |
+| `pasteMarkdown` | 없음 | Markdown으로 적힌 글자를 붙여넣을 때 서식으로 바꿀 함수. `@neo-editor/markdown`의 `importMarkdown`. 없으면 글자 그대로 넣음. [Markdown 붙여넣기](#markdown-붙여넣기) 참고 |
 
 ### 글 보관
 

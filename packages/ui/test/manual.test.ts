@@ -16,7 +16,7 @@ const section = (title: string) => manual.split(`\n## ${title}\n`)[1]?.split('\n
 const missing = (text: string, all: string[]) => all.filter((name) => !new RegExp(`\`${name}[\`(]`).test(text));
 
 it('매뉴얼에 모든 옵션이 있다', () => {
-  const hidden = ['onError', 'transformPaste', 'captionPlaceholder', 'tocPlaceholder']; // UI가 직접 쓰는 옵션
+  const hidden = ['onError', 'transformPaste', 'convertPastedText', 'captionPlaceholder', 'tocPlaceholder']; // UI가 직접 쓰는 옵션
   const options = [
     ...names(block(ui, 'export interface NeoEditorOptions'), /^  (\w+)\?:/gm),
     ...names(block(read('packages/core/src/index.ts'), 'export interface EditorCoreOptions'), /^  (\w+)\?:/gm),
@@ -62,7 +62,7 @@ it('사용 매뉴얼의 그림과 버튼 이름이 실제와 같다', () => {
   const images = names(guide, /images\/guide\/([\w-]+\.png)/g);
   expect([...new Set(images)].sort()).toEqual(readdirSync('doc/images/guide').sort());
   // `이름`으로 적은 버튼은 화면에 있는 이름이어야 한다.
-  const other = ['HTML', '파일 열기', 'Word 저장', 'PDF로 저장', 'Esc', 'Enter', 'Shift+Enter', 'Backspace', '.docx', '.md', 'Alt+F10', 'Alt+Shift+화살표', 'Alt+Shift+좌우 화살표', 'Tab', 'Shift+Tab', 'Home', 'End', 'F2', 'Delete'];
+  const other = ['HTML', '파일 열기', 'Word 저장', 'PDF로 저장', 'Esc', 'Enter', 'Shift+Enter', 'Backspace', '.docx', '.md', '## 제목', '**굵게**', '-', 'Alt+F10', 'Alt+Shift+화살표', 'Alt+Shift+좌우 화살표', 'Tab', 'Shift+Tab', 'Home', 'End', 'F2', 'Delete'];
   const shown = Object.values(MESSAGES.ko).flatMap((text) => [text.replace(/ \([^)]*\)$/, ''), ...text.split(',')]);
   const used = names(guide, /`([^`]+)`/g).filter((name) => !other.includes(name) && !name.startsWith('Ctrl+'));
   expect(used.filter((name) => !shown.includes(name))).toEqual([]);

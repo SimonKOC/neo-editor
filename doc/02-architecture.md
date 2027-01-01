@@ -21,7 +21,7 @@ neo-editor/
   packages/
     core/         편집 엔진, 스키마, 명령, 공개 API (UI 없음)
     ui/           툴바, 대화상자, 컨텍스트 메뉴, 테마
-    paste/          Word / Excel / HWP 붙여넣기 정리
+    paste/          Word / Excel / HWP 붙여넣기 정리, Markdown 글자 알아보기
     email/          메일용 HTML 변환
     mail-server/    Node 발송 모듈 (SMTP)
     react/, vue/    얇은 래퍼
@@ -34,7 +34,7 @@ neo-editor/
   doc/            설계 문서
 ```
 
-`docx`, `markdown`, `ocr`, `collab`, 서버 패키지는 필요한 곳에서만 설치한다. `ui`는 이들에 의존하지 않으며, 버튼은 `customTools`로, `ocr`는 같은 이름의 옵션으로 연결한다. `<script>`용 단일 파일에도 들어 있지 않다.
+`docx`, `markdown`, `ocr`, `collab`, 서버 패키지는 필요한 곳에서만 설치한다. `ui`는 이들에 의존하지 않으며, 버튼은 `customTools`로, `ocr`는 같은 이름의 옵션으로, Markdown 붙여넣기는 `pasteMarkdown` 옵션으로 연결한다. `<script>`용 단일 파일에도 들어 있지 않다.
 
 ## 제공 방식
 

@@ -31,3 +31,40 @@ test('Markdown 파일을 열고 도표를 그림으로 바꿔 서버에 저장�
   await expect(content.locator('pre')).toHaveText('도표가 아님');
   await expect(page.locator('#result')).toContainText('도표 1개');
 });
+
+test('복사한 Markdown을 붙여넣으면 서식이 되고, 실행 취소하면 글자로 돌아간다', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  const content = page.locator('.oe-content');
+  const copy = (text: string) => page.evaluate((value) => navigator.clipboard.writeText(value), text);
+  await content.click();
+  await copy('## 요약\n\n- **신청(온라인)**은 *오늘*까지\n- 문의: [안내](https://example.com/)\n\n| 단계 | 기한 |\n|---|--:|\n| 접수 | 3일 |\n\n```mermaid\nflowchart LR\n  A[접수] --> B[완료]\n```\n');
+  await page.keyboard.press('Control+v');
+  await expect(content.locator('h2')).toHaveText('요약');
+  await expect(content.locator('li')).toHaveCount(2);
+  await expect(content.locator('strong').first()).toHaveText('신청(온라인)');
+  await expect(content.locator('th')).toHaveCount(2);
+  await expect(content.getByRole('img', { name: '도표' })).toHaveAttribute('src', /^\/uploads\//);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/markdown-paste.png` });
+
+  await page.evaluate(() => (window as any).editor.setHTML(''));
+  await content.click();
+  await copy('## 제목\n\n본문');
+  await page.keyboard.press('Control+v');
+  await expect(content.locator('h2')).toHaveText('제목');
+  await page.keyboard.type('입니다');
+  await expect(content).toContainText('본문입니다');
+  await page.evaluate(() => (window as any).editor.setHTML(''));
+  await content.click();
+  await page.keyboard.press('Control+v');
+  await expect(content.locator('h2')).toHaveText('제목');
+  await page.keyboard.press('Control+z');
+  await expect(content.locator('h2')).toHaveCount(0);
+  await expect(content).toContainText('## 제목');
+
+  await page.evaluate(() => (window as any).editor.setHTML(''));
+  await content.click();
+  await page.keyboard.press('Control+Shift+v');
+  await expect(content).toContainText('## 제목');
+  await expect(content.locator('h2')).toHaveCount(0);
+});

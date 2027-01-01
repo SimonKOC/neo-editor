@@ -8,7 +8,7 @@ import {
   type SetHTMLResult,
 } from '@neo-editor/core';
 import { fillVariables, replaceVideos, toEmail, toEml, type EmailContent, type EmailOptions } from '@neo-editor/email';
-import { cleanOfficeHTML } from '@neo-editor/paste';
+import { cleanOfficeHTML, isMarkdown } from '@neo-editor/paste';
 import { DraftKeeper, type AutosaveOptions, type Draft } from './drafts';
 import { paint, type EditorColors } from './colors';
 import { createCropper } from './crop';
@@ -45,7 +45,7 @@ export type { FontOption } from './fonts';
 export type { DocumentTabsOptions, EditorTab, EditorTabs, EditorTabsOptions, TabDocument, TabEditorOptions, TabsEvent } from './tabs';
 export type { NewVersion, Version, VersionStore, VersionsOptions } from './versions';
 
-export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 'transformPaste' | 'captionPlaceholder' | 'tocPlaceholder'> {
+export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 'transformPaste' | 'convertPastedText' | 'captionPlaceholder' | 'tocPlaceholder'> {
   language?: Language;
   /** 보여줄 도구와 순서. '|'는 구분선, false는 툴바 없음 */
   toolbar?: ToolbarItem[] | false;
@@ -85,6 +85,8 @@ export interface NeoEditorOptions extends Omit<EditorCoreOptions, 'onError' | 't
   signature?: SignatureOptions;
   /** 이미지나 PDF에서 글자를 읽어 줄 서버 주소, 또는 직접 읽는 함수. @neo-editor/ocr의 createOcr()를 주면 브라우저 안에서 읽는다. 생략하면 버튼이 보이지 않는다. */
   ocr?: string | OcrReader;
+  /** Markdown으로 적힌 글자를 붙여넣으면 서식으로 바꿀 함수. @neo-editor/markdown의 importMarkdown을 준다. 생략하면 글자 그대로 붙여넣는다. */
+  pasteMarkdown?: (text: string) => Promise<{ html: string; lost?: { images?: number; diagrams?: number } }>;
   /** 글꼴 목록. 생략하면 NeoEditor.defaultFonts */
   fonts?: readonly FontOption[];
   /** 글꼴 목록에서 이 PC에 설치된 글꼴을 불러올 수 있게 한다. 기본은 true. 지원하지 않는 브라우저에서는 보이지 않는다. */
@@ -202,7 +204,7 @@ export class NeoEditor {
       width = sizeFrom(dataset.width), minWidth = sizeFrom(dataset.minWidth), maxWidth = sizeFrom(dataset.maxWidth),
       toolbarCollapsible = flagFrom(dataset.toolbarCollapsible) ?? true, toolbarCollapsed = flagFrom(dataset.toolbarCollapsed) ?? false,
       colors = { accent: dataset.accentColor, toolbar: dataset.toolbarColor, footer: dataset.footerColor, border: dataset.borderColor }, radius = dataset.radius ? Number(dataset.radius) : undefined,
-      design = dataset.design as Design | undefined, theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, templates = DEFAULT_TEMPLATES[language] ?? DEFAULT_TEMPLATES.ko, userTemplates, versions, documentTabs, layouts = DEFAULT_LAYOUTS[language] ?? DEFAULT_LAYOUTS.ko, signature, ocr, ...rest
+      design = dataset.design as Design | undefined, theme = dataset.theme as Theme | undefined, language = 'ko', tabs = true, heightIncludesToolbar = false, resizable = true, customTools = {}, characterCount = false, autosave, fonts = DEFAULT_FONTS, localFonts = true, templates = DEFAULT_TEMPLATES[language] ?? DEFAULT_TEMPLATES.ko, userTemplates, versions, documentTabs, layouts = DEFAULT_LAYOUTS[language] ?? DEFAULT_LAYOUTS.ko, signature, ocr, pasteMarkdown, ...rest
     } = options;
     // 탭이 없으면 소스 보기 버튼을 툴바에 넣는다.
     const { toolbar = tabs ? DEFAULT_TOOLBAR : [...DEFAULT_TOOLBAR, 'source' as const], selectionToolbar, imageToolbar = toolbar !== false, ...coreOptions } = rest;
@@ -260,6 +262,15 @@ export class NeoEditor {
         const result = cleanOfficeHTML(html, rtf);
         if (result.lostImages) this.showNotice(format(this.messages.lostImages, result.lostImages));
         return result.html;
+      },
+      convertPastedText: (text, language) => {
+        // VS Code에서 복사한 다른 언어의 코드는 Markdown처럼 보여도 코드다.
+        if (!pasteMarkdown || !(language ? language === 'markdown' : isMarkdown(text))) return null;
+        return pasteMarkdown(text).then(({ html, lost = {} }) => {
+          const messages = [lost.images && format(this.messages.markdownImages, lost.images), lost.diagrams && format(this.messages.markdownDiagrams, lost.diagrams)].filter(Boolean);
+          if (messages.length && !this.destroyed) this.showNotice(messages.join(' '));
+          return html;
+        });
       },
     });
     const body = this.core.engine.view.dom;

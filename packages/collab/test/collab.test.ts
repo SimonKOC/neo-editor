@@ -92,3 +92,14 @@ it('행 높이, 글 흘리기, 첨부 파일, 동영상, 겹친 댓글이 상대
   for (const part of ['height: 80px', 'wrap-left', 'data-attachment="5"', '<iframe']) expect(b.getHTML()).toContain(part);
   expect(b.getHTML({ comments: 'remove' })).toBe(a.getHTML({ comments: 'remove' }));
 });
+
+it('글자를 서식으로 바꿔 붙여넣은 것을 취소하면 글자로 돌아간다', async () => {
+  const [a, b] = pair({ convertPastedText: async () => '<h2>가</h2>' });
+  const event = Object.assign(new Event('paste', { bubbles: true, cancelable: true }), { clipboardData: { files: [], types: ['text/plain'], getData: (type: string) => (type === 'text/plain' ? '## 가' : '') } });
+  a.engine.view.dom.dispatchEvent(event);
+  await new Promise((r) => setTimeout(r, 5));
+  expect(b.getHTML()).toContain('<h2>가</h2>');
+  a.engine.commands.undo();
+  expect(a.getHTML()).toContain('<p>## 가</p>');
+  expect(b.getHTML()).toBe(a.getHTML());
+});

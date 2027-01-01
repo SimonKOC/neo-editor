@@ -6,7 +6,7 @@ import { compareHTML, type Comparison } from './diff';
 import { applyFormat, copyFormat, type CopiedFormat } from './copy-format';
 import { Editor, type Extensions } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
-import { DOMParser as SchemaParser, DOMSerializer, Fragment, Slice, type Node } from '@tiptap/pm/model';
+import { DOMParser as SchemaParser, DOMSerializer, Fragment, Slice, type Mark, type Node, type Schema } from '@tiptap/pm/model';
 import { EditorState, NodeSelection, Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { CellSelection, isInTable, selectedRect } from '@tiptap/pm/tables';
 import { Transform } from '@tiptap/pm/transform';
@@ -28,6 +28,7 @@ import { BORDER, columnWidths, equalWidths, fitWidths, setColumnWidths, shareWid
 import { fillToc } from './toc';
 import { editImage, type CropArea, type ImageEdit } from './image-edit';
 import { isMultilevelList, paragraphSpacing } from './paragraph';
+import { pasteConverted } from './paste-text';
 import { readVideo, VIDEO_WIDTH } from './video';
 import { hasUploads, insertBlock, selectAfter, uploadKey, uploadPosition } from './uploads';
 
@@ -84,6 +85,8 @@ export interface EditorCoreOptions {
   onError?: (error: unknown) => void;
   /** 붙여넣은 HTML을 XSS 필터 전에 바꾼다. */
   transformPaste?: (html: string, rtf: string) => string;
+  /** 서식 없이 붙여넣은 글자를 HTML로 바꾼다. 바꾸지 않을 글이면 null. language는 VS Code에서 복사한 글의 언어 */
+  convertPastedText?: (text: string, language: string) => Promise<string> | null;
 }
 
 /** 너비(px), 본문이나 칸을 채우는 full, 원래 크기인 original. 모두 놓인 자리를 넘지 않는다. */
@@ -123,6 +126,8 @@ export class EditorCore {
   readonly engine: Editor;
   private readonly options: EditorCoreOptions;
   private pastedRtf = '';
+  /** Shift를 누르고 있는지. Ctrl+Shift+V는 글자 그대로 붙여넣는다. */
+  private shift = false;
   /** 올리는 중인 base64 이미지 */
   private readonly embedded = new Map<string, Promise<void>>();
   /** 돌리거나 자른 이미지를 만들어 올리는 중인 개수 */
@@ -150,13 +155,21 @@ export class EditorCore {
             this.pastedRtf = event.clipboardData?.getData('text/rtf') ?? '';
             return false;
           },
+          keydown: (_view, event) => {
+            this.shift = event.shiftKey && event.key !== 'Insert'; // Shift+Insert는 보통 붙여넣기다
+            return false;
+          },
+          keyup: (_view, event) => {
+            this.shift = event.shiftKey;
+            return false;
+          },
+          blur: () => {
+            this.shift = false;
+            return false;
+          },
         },
         // 엔진은 이어진 줄바꿈을 하나로 합쳐 빈 줄을 없애므로, 줄마다 문단을 만든다.
-        clipboardTextParser: (text, $context, _plain, { state: { schema } }) => {
-          const marks = $context.marks();
-          const lines = text.split(/\r\n?|\n/).map((line) => schema.nodes.paragraph.create(null, line ? schema.text(line, marks) : null));
-          return Slice.maxOpen(Fragment.from(lines));
-        },
+        clipboardTextParser: (text, $context, _plain, { state: { schema } }) => textSlice(schema, text, $context.marks()),
         transformPastedHTML: (html) => {
           const rtf = this.pastedRtf;
           this.pastedRtf = '';
@@ -175,7 +188,7 @@ export class EditorCore {
           view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));
           return true;
         },
-        handlePaste: (_view, event) => this.takeImages(event, event.clipboardData),
+        handlePaste: (_view, event) => this.takeImages(event, event.clipboardData) || this.takeText(event.clipboardData),
         handleDrop: (view, event, _slice, moved) => {
           if (moved || !droppedFiles(event.dataTransfer).length) return false;
           const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
@@ -993,6 +1006,35 @@ export class EditorCore {
     return width > 0 ? width : 640;
   }
 
+  /** 서식 없는 글자를 바꿀 수 있으면 직접 넣는다. */
+  private takeText(data: DataTransfer | null): boolean {
+    const { engine, options } = this;
+    const { selection } = engine.state;
+    const text = data?.getData('text/plain');
+    if (!text || this.shift || !options.convertPastedText || selection instanceof CellSelection || !selection.$from.parent.inlineContent || selection.$from.parent.type.spec.code) return false;
+    let language = '';
+    try {
+      language = String(JSON.parse(data!.getData('vscode-editor-data') || '{}').mode ?? '');
+    } catch {
+      // 다른 프로그램이 넣은 값
+    }
+    // VS Code는 글자의 색을 HTML로 함께 넣는다. 그 밖의 HTML은 이미 서식이 있는 글이다.
+    if (!language && data!.getData('text/html')) return false;
+    const converted = options.convertPastedText(text, language);
+    if (!converted) return false;
+    const inTable = isInTable(engine.state);
+    const ready = converted.then((html) => {
+      const container = document.createElement('template');
+      container.innerHTML = prepare(html);
+      // 표 안에 표를 넣지 않는다.
+      return inTable && container.content.querySelector('table') ? null : SchemaParser.fromSchema(engine.schema).parse(container.content);
+    });
+    void pasteConverted(engine, textSlice(engine.schema, text, selection.$from.marks()), ready).then((done) => {
+      if (done && options.uploadImage && this.embeddedSources().length) void this.uploadEmbeddedImages();
+    });
+    return true;
+  }
+
   private takeImages(event: Event, data: DataTransfer | null): boolean {
     const files = droppedFiles(data);
     if (!files.length) return false;
@@ -1011,6 +1053,12 @@ export class EditorCore {
 function isEmptyDoc(doc: Node): boolean {
   const only = doc.firstChild;
   return doc.childCount === 1 && only?.type.name === 'paragraph' && only.childCount === 0;
+}
+
+/** 줄마다 한 문단인 글 */
+function textSlice(schema: Schema, text: string, marks: readonly Mark[]): Slice {
+  const lines = text.split(/\r\n?|\n/).map((line) => schema.nodes.paragraph.create(null, line ? schema.text(line, marks) : null));
+  return Slice.maxOpen(Fragment.from(lines));
 }
 
 function prepare(html: string): string {

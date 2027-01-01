@@ -1,6 +1,8 @@
 import { parseStyle } from '@neo-editor/email';
 import { extractRtfImages } from './rtf';
 
+export { isMarkdown } from './markdown';
+
 export type OfficeSource = 'word' | 'excel' | 'hwp';
 
 export interface PasteResult {

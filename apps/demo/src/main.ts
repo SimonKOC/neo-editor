@@ -14,6 +14,7 @@ const editor = NeoEditor.create('#editor', {
   uploadImage: '/api/images', // vite.config.ts가 받아 서버 폴더에 저장한다
   uploadFile: '/api/files',
   ocr: createOcr({ files: '/ocr' }), // vite.config.ts가 패키지의 파일을 보여준다
+  pasteMarkdown: importMarkdown,
   autosave: { key: 'demo' },
   versions: { key: 'demo' }, // 저장할 때마다 saveVersion()으로 남긴다
   documentTabs: { key: 'demo' }, // 탭 추가 버튼으로 다른 글을 함께 연다
