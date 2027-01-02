@@ -238,6 +238,9 @@ const commands: Record<string, () => unknown> = {
     showTitle();
     return tabs.getActive().editor.print();
   },
+  waiting: async () => {
+    for (const path of await invoke<string[]>('take_waiting')) await openFile(path);
+  },
   image: insertImages,
   'view-edit': () => tabs.getActive().editor.setView('edit'),
   'view-source': () => tabs.getActive().editor.setView('source'),
@@ -254,10 +257,11 @@ const commands: Record<string, () => unknown> = {
   exit,
 };
 let isBusy = false;
+const isBlocked = () => isBusy || !!document.querySelector('dialog[open]');
 
 /** 창이 떠 있는 동안 다시 누른 것은 무시한다. */
 async function run(name: string): Promise<void> {
-  if (isBusy || document.querySelector('dialog[open]')) return;
+  if (isBlocked()) return;
   isBusy = true;
   try {
     if (name.startsWith('recent:')) await openFile(name.slice(7));
@@ -268,6 +272,12 @@ async function run(name: string): Promise<void> {
   } finally {
     isBusy = false;
   }
+}
+
+/** 탐색기에서 연 파일은 묻는 창이 떠 있어도 잊지 않고, 닫힌 뒤에 연다. */
+function openWaiting(): void {
+  if (isBlocked()) setTimeout(openWaiting, 300);
+  else void run('waiting');
 }
 
 async function report(error: unknown): Promise<false> {
@@ -314,6 +324,7 @@ for (const id of files.keys()) if (!open.has(id)) files.delete(id);
 keepFiles();
 showTitle();
 if (zoom !== 1) void setZoom(zoom);
-await listen<string>('menu', ({ payload }) => void run(payload));
+await listen<string>('menu', ({ payload }) => (payload === 'waiting' ? openWaiting() : void run(payload)));
 await invoke('ask_before_close');
 tabs.getActive().editor.focus();
+openWaiting();

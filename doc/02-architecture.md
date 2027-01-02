@@ -91,6 +91,8 @@ neo-editor/
 
 - PDF는 인쇄용 HTML을 보이지 않는 창에 띄워 WebView2의 `PrintToPdf`로 만든다(`pdf.rs`). 그 창은 스크립트를 끄고, 글은 `print://` 주소로 그 창에만 준다.
 - 새로고침 같은 브라우저 단축키는 끈다.
+- 탐색기에서 연 파일은 명령줄로 받아 Rust가 보관하고(`files.rs`의 `waiting`), 화면이 준비되거나 묻는 창이 닫히면 가져간다.
+- 설치 프로그램은 NSIS다. 파일 연결은 `src-tauri/windows/hooks.nsh`에서 등록한다.
 
 ## 패키지 해석
 

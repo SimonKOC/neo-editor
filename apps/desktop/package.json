@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "tauri dev",
-    "build": "tauri build --no-bundle"
+    "build": "tauri build --no-bundle",
+    "bundle": "tauri build"
   },
   "dependencies": {
     "@neo-editor/docx": "workspace:*",

@@ -17,6 +17,7 @@ use tauri_plugin_dialog::DialogExt;
 
 /// 다시 열 수 있게 기억하는 파일의 수. 메뉴에는 앞의 것만 보여준다.
 const MAX_KNOWN: usize = 50;
+const DOCUMENTS: &[&str] = &["html", "htm", "docx", "md", "markdown"];
 
 /// 사용자가 고른 파일. 최근 것이 앞에 온다.
 #[derive(Default)]
@@ -25,6 +26,8 @@ pub struct Known {
     recent: Mutex<Vec<String>>,
     /// 이번에만 쓰는 파일 (내보내기)
     once: Mutex<Vec<String>>,
+    /// 탐색기에서 열라고 했지만 화면이 아직 가져가지 않은 파일
+    waiting: Mutex<Vec<String>>,
 }
 
 fn same(a: &str, b: &str) -> bool {
@@ -37,7 +40,7 @@ impl Known {
             .and_then(|file| fs::read(file).ok())
             .and_then(|data| serde_json::from_slice(&data).ok())
             .unwrap_or_default();
-        Self { recent: Mutex::new(recent), once: Mutex::default() }
+        Self { recent: Mutex::new(recent), once: Mutex::default(), waiting: Mutex::default() }
     }
 
     pub fn recent(&self) -> Vec<String> {
@@ -51,6 +54,15 @@ impl Known {
         } else {
             Err("not-allowed".into())
         }
+    }
+
+    /// 탐색기에서 더블클릭했거나 명령줄에 적은 파일. 하나라도 있으면 true
+    pub fn receive(&self, arguments: impl IntoIterator<Item = String>, folder: &Path) -> bool {
+        let paths = documents_in(arguments, folder);
+        self.once.lock().unwrap().extend(paths.iter().cloned());
+        let has_any = !paths.is_empty();
+        self.waiting.lock().unwrap().extend(paths);
+        has_any
     }
 
     fn update(&self, app: &AppHandle, change: impl FnOnce(&mut Vec<String>)) {
@@ -80,6 +92,21 @@ impl Known {
 
 fn list_file(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_config_dir().ok().map(|dir| dir.join("recent.json"))
+}
+
+fn documents_in(arguments: impl IntoIterator<Item = String>, folder: &Path) -> Vec<String> {
+    arguments
+        .into_iter()
+        .map(|argument| folder.join(argument))
+        .filter(|path| path.extension().is_some_and(|found| DOCUMENTS.iter().any(|extension| found.eq_ignore_ascii_case(extension))) && path.is_file())
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// 탐색기에서 열라고 한 파일을 한 번만 돌려준다.
+#[tauri::command]
+pub async fn take_waiting(app: AppHandle) -> Vec<String> {
+    std::mem::take(&mut *app.state::<Known>().waiting.lock().unwrap())
 }
 
 /// 다른 프로그램이 파일을 고쳤는지 비교할 값. 파일이 없으면 None
@@ -112,7 +139,7 @@ fn replace_file(path: &Path, data: &[u8]) -> std::io::Result<()> {
 pub async fn pick_open(app: AppHandle, kind: String) -> Vec<String> {
     let (title, label, extensions): (_, _, &[&str]) = match kind.as_str() {
         "image" => ("이미지 넣기", "이미지", &["png", "jpg", "jpeg", "gif", "webp"]),
-        _ => ("열기", "문서", &["html", "htm", "docx", "md", "markdown"]),
+        _ => ("열기", "문서", DOCUMENTS),
     };
     let mut dialog = app.dialog().file().set_title(title).add_filter(label, extensions);
     if let Some(window) = app.get_webview_window("main") {
@@ -244,6 +271,17 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(fs::read_to_string(&file).unwrap(), "원본");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn takes_only_existing_documents_from_arguments() {
+        let dir = folder("arguments");
+        fs::write(dir.join("내 글 1.HTML"), "글").unwrap();
+        fs::write(dir.join("program.exe"), "x").unwrap();
+        let full = dir.join("내 글 1.HTML").to_string_lossy().into_owned();
+        let arguments = ["--flag", "내 글 1.HTML", &full, "없음.html", "program.exe"].map(String::from);
+        assert_eq!(documents_in(arguments, &dir), [full.clone(), full]);
         fs::remove_dir_all(dir).unwrap();
     }
 

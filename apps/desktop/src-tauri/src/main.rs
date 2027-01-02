@@ -65,7 +65,10 @@ fn disable_browser_keys(window: &WebviewWindow) -> tauri::Result<()> {
 fn main() {
     tauri::Builder::default()
         // 두 번 켜면 같은 임시 저장을 함께 쓰게 되므로 이미 켜진 창을 보여준다. 가장 먼저 등록해야 한다.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        .plugin(tauri_plugin_single_instance::init(|app, arguments, folder| {
+            if app.state::<files::Known>().receive(arguments.into_iter().skip(1), folder.as_ref()) {
+                let _ = app.emit("menu", "waiting");
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
@@ -85,6 +88,7 @@ fn main() {
             files::read_file,
             files::file_stamp,
             files::write_file,
+            files::take_waiting,
             files::add_recent,
             files::remove_recent,
             pdf::save_pdf,
@@ -101,6 +105,8 @@ fn main() {
         .setup(|app| {
             let known = files::Known::load(app.handle());
             let menu = menu::create(app.handle(), &known.recent())?;
+            let arguments = std::env::args_os().skip(1).map(|argument| argument.to_string_lossy().into_owned());
+            known.receive(arguments, &std::env::current_dir().unwrap_or_default());
             app.manage(known);
             let (navigate, popup) = (app.handle().clone(), app.handle().clone());
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
