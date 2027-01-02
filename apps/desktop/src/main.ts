@@ -1,0 +1,239 @@
+import { exportDocx, importDocx } from '@neo-editor/docx';
+import { importMarkdown } from '@neo-editor/markdown';
+import { createOcr } from '@neo-editor/ocr';
+import { NeoEditor, type EditorTab } from '@neo-editor/ui';
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { ask } from './ask';
+import { fromFile, toFile } from './document';
+
+/** 탭이 저장될 파일. stamp는 마지막으로 읽거나 쓴 때의 파일 상태다. */
+interface SavedFile {
+  path: string;
+  stamp: string | null;
+}
+const KEY = 'desktop';
+const FILES = 'neo-editor-desktop:files';
+const LOST = { images: '그림', shapes: '도형', notes: '각주', equations: '수식', diagrams: '도표' };
+const files = new Map<string, SavedFile>(Object.entries(JSON.parse(localStorage.getItem(FILES) ?? '{}')));
+const keepFiles = () => localStorage.setItem(FILES, JSON.stringify(Object.fromEntries(files)));
+
+const fileName = (path: string) => path.split(/[\\/]/).pop()!;
+const baseName = (path: string) => fileName(path).replace(/\.[^.]+$/, '');
+const samePath = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+/** 파일 이름에 쓸 수 없는 글자를 바꾼다. */
+const safeName = (title: string) => title.replace(/[\\/:*?"<>|]/g, '_').replace(/[. ]+$/, '') || '새 글';
+const icon = (body: string) => `<svg viewBox="0 0 20 20">${body}</svg>`;
+
+const tabs = await NeoEditor.createTabs('#editor', {
+  key: KEY, // 갑자기 꺼져도 열었던 탭과 쓰던 글이 돌아온다
+  confirmClose: (tab) => confirmClose(tab).catch(report),
+  // 이미지는 올릴 서버가 없으므로 문서 안에 넣는다 (uploadImage 생략).
+  editor: {
+    // 전체 화면은 창 최대화와 겹치므로 뺀다.
+    toolbar: ['custom:open', 'custom:save', '|', ...NeoEditor.defaultToolbar.filter((name) => name !== 'fullscreen')],
+    customTools: {
+      open: { label: '열기', title: '열기 (Ctrl+O)', icon: icon('<path d="M2.5 15.5v-11h5l1.5 2h7v2.5"/><path class="oe-i-accent" d="M2.5 15.5 5 9h13l-2.5 6.5z"/>'), run: () => void run('open') },
+      save: { label: '저장', title: '저장 (Ctrl+S)', icon: icon('<path d="M3.5 3.5h10.5l2.5 2.5v10.5h-13z"/><path class="oe-i-accent" d="M6.5 3.5v4h6v-4M6 16.5v-5.5h8v5.5"/>'), run: () => void run('save') },
+    },
+    height: '100vh',
+    heightIncludesToolbar: true,
+    resizable: false,
+    radius: 0,
+    theme: 'auto',
+    characterCount: true,
+    ocr: createOcr({ files: '/ocr' }),
+    pasteMarkdown: importMarkdown,
+  },
+});
+
+function showTitle(): void {
+  const { title } = tabs.getActive();
+  document.title = title; // PDF로 저장할 때의 이름이 된다
+  void invoke('set_title', { title: `${title} - Neo Editor` });
+}
+
+/** 저장했으면 true. 취소했거나 저장하지 못했으면 false */
+async function save(id: string, asNew = false): Promise<boolean> {
+  tabs.activate(id);
+  const { title, html, editor } = tabs.getActive();
+  if (editor.isUploading()) {
+    await ask('이미지를 넣는 중입니다. 잠시 뒤에 다시 저장해 주세요.');
+    return false;
+  }
+  let file = asNew ? undefined : files.get(id);
+  if (!file) {
+    const path = await pickSave(title, 'html');
+    if (!path) return false;
+    const other = tabs.getTabs().find((tab) => tab.id !== id && samePath(files.get(tab.id)?.path ?? '', path));
+    if (other) {
+      await ask(`'${fileName(path)}'은 다른 탭에 열려 있습니다. 다른 이름을 쓰거나 그 탭을 먼저 닫아 주세요.`);
+      return false;
+    }
+    file = { path, stamp: null };
+  }
+  const { path } = file;
+  const name = baseName(path);
+  const data = new TextEncoder().encode(toFile(name, html));
+  let stamp: string | null;
+  try {
+    stamp = await write(path, data, file.stamp);
+  } catch (error) {
+    if (error === 'not-allowed') return save(id, true); // 오래되어 잊은 파일이므로 다시 고르게 한다
+    if (error !== 'changed') throw error;
+    const answer = await ask(`'${fileName(path)}'을 연 뒤에 다른 프로그램이 고쳤습니다. 덮어쓰면 그 내용이 사라집니다.`, ['다른 이름으로 저장', '덮어쓰기', '취소']);
+    if (answer === 0) return save(id, true);
+    if (answer === 2) return false;
+    stamp = await write(path, data, null);
+  }
+  files.set(id, { path, stamp });
+  keepFiles();
+  tabs.rename(id, name);
+  tabs.markSaved(id, html);
+  showTitle();
+  await invoke('add_recent', { path });
+  return true;
+}
+
+function write(path: string, data: Uint8Array, expected: string | null): Promise<string | null> {
+  return invoke('write_file', data, { headers: { path: encodeURIComponent(path), ...(expected && { expected }) } });
+}
+
+async function pickSave(title: string, kind: 'html' | 'docx'): Promise<string | null> {
+  try {
+    return await invoke<string | null>('pick_save', { name: safeName(title), kind });
+  } catch (error) {
+    if (error !== 'exists') throw error;
+    await ask('같은 이름의 파일이 이미 있습니다. 다른 이름을 써 주세요.');
+    return null;
+  }
+}
+
+async function openFile(path: string): Promise<void> {
+  const opened = tabs.getTabs().find(({ id }) => samePath(files.get(id)?.path ?? '', path));
+  if (opened) return void tabs.activate(opened.id);
+  let data: ArrayBuffer;
+  let stamp: string | null;
+  try {
+    stamp = await invoke<string | null>('file_stamp', { path }); // 읽는 사이에 바뀌면 저장할 때 알 수 있게 먼저 확인한다
+    data = await invoke<ArrayBuffer>('read_file', { path });
+  } catch (error) {
+    if (error !== 'not-found') throw error;
+    await invoke('remove_recent', { path });
+    await ask(`파일을 찾을 수 없습니다. 옮기거나 지웠을 수 있습니다.\n${path}`);
+    return;
+  }
+  const kind = path.split('.').pop()!.toLowerCase();
+  const notes: string[] = [];
+  let html: string;
+  let isOurs = false;
+  if (kind === 'docx' || kind === 'md' || kind === 'markdown') {
+    const file = new File([data], fileName(path));
+    const result = await (kind === 'docx' ? importDocx(file) : importMarkdown(file));
+    html = result.html;
+    const lost = Object.entries(result.lost).filter(([, count]) => count).map(([name, count]) => `${LOST[name as keyof typeof LOST]} ${count}개`);
+    if (lost.length) notes.push(`옮기지 못한 항목이 있습니다: ${lost.join(', ')}`);
+  } else {
+    ({ html, isOurs } = fromFile(data));
+    if (!isOurs) notes.push('다른 프로그램이 만든 HTML이라 모양이 다르거나 빠진 내용이 있을 수 있습니다. 저장할 때는 원본을 두고 새 파일로 저장합니다.');
+  }
+  const before = tabs.getActive();
+  const tab = tabs.open({ title: baseName(path), html });
+  if (!tab) return void (await ask('탭을 더 열 수 없습니다. 쓰지 않는 탭을 닫아 주세요.'));
+  // 우리 파일만 그 자리에 저장한다. 나머지는 원본을 지키도록 처음 저장할 때 이름을 묻는다.
+  if (isOurs) {
+    files.set(tab.id, { path, stamp });
+    keepFiles();
+  }
+  if (!before.html && !before.isDirty && !files.has(before.id)) tabs.close(before.id); // 켤 때 나온 빈 글
+  await invoke('add_recent', { path });
+  if (notes.length) await ask(notes.join('\n'));
+}
+
+async function exportWord(): Promise<void> {
+  const { title, editor } = tabs.getActive();
+  const path = await pickSave(title, 'docx');
+  if (!path) return;
+  const blob = await exportDocx(editor.getHTML({ changes: 'accept', comments: 'remove' }));
+  await write(path, new Uint8Array(await blob.arrayBuffer()), null);
+}
+
+async function confirmClose({ id, title }: EditorTab): Promise<boolean> {
+  tabs.activate(id);
+  const answer = await ask(`'${title}'의 바뀐 내용을 저장할까요?`, ['저장', '저장 안 함', '취소']);
+  return answer === 0 ? save(id) : answer === 1;
+}
+
+async function exit(): Promise<void> {
+  for (const { id } of tabs.getTabs()) {
+    const tab = tabs.getTabs().find((item) => item.id === id)!;
+    if (tab.isDirty && !(await confirmClose(tab))) return;
+  }
+  // 다음에는 빈 글로 시작한다. 여기까지 오지 못하고 꺼졌을 때만 탭이 돌아온다.
+  for (const { id } of tabs.getTabs()) tabs.close(id);
+  tabs.destroy();
+  // 브라우저 저장소에 다 남길 때까지 기다린다.
+  for (let i = 0; i < 30 && localStorage.getItem(`neo-editor-tabs:${KEY}`); i++) await new Promise((done) => setTimeout(done, 50));
+  await invoke('close_window');
+}
+
+const commands: Record<string, () => unknown> = {
+  new: async () => tabs.open() ?? ask('탭을 더 열 수 없습니다. 쓰지 않는 탭을 닫아 주세요.'),
+  open: async () => {
+    for (const path of await invoke<string[]>('pick_open')) await openFile(path);
+  },
+  save: () => save(tabs.getActive().id),
+  'save-as': () => save(tabs.getActive().id, true),
+  'export-docx': exportWord,
+  'close-tab': async () => {
+    const tab = tabs.getActive();
+    if (!tab.isDirty || (await confirmClose(tab))) tabs.close(tab.id);
+  },
+  exit,
+};
+let isBusy = false;
+
+/** 창이 떠 있는 동안 다시 누른 것은 무시한다. */
+async function run(name: string): Promise<void> {
+  if (isBusy || document.querySelector('dialog[open]')) return;
+  isBusy = true;
+  try {
+    await (name.startsWith('recent:') ? openFile(name.slice(7)) : commands[name]?.());
+  } catch (error) {
+    await report(error);
+  } finally {
+    isBusy = false;
+  }
+}
+
+async function report(error: unknown): Promise<false> {
+  console.error(error);
+  await ask(`하지 못했습니다.\n${error instanceof Error ? error.message : error}`);
+  return false;
+}
+
+const SHORTCUTS: Record<string, string> = { KeyN: 'new', KeyO: 'open', KeyS: 'save', KeyW: 'close-tab' };
+window.addEventListener(
+  'keydown',
+  (event) => {
+    const isPlainCtrl = event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey;
+    const name = event.key === 'F12' ? 'save-as' : isPlainCtrl ? SHORTCUTS[event.code] : undefined;
+    if (!name) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) void run(name);
+  },
+  true,
+);
+tabs.on('activate', showTitle);
+tabs.on('close', ({ id }) => {
+  files.delete(id);
+  keepFiles();
+});
+const open = new Set(tabs.getTabs().map(({ id }) => id));
+for (const id of files.keys()) if (!open.has(id)) files.delete(id);
+keepFiles();
+showTitle();
+await listen<string>('menu', ({ payload }) => void run(payload));
+await invoke('ask_before_close');
+tabs.getActive().editor.focus();

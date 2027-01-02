@@ -1,0 +1,21 @@
+{
+  "name": "@neo-editor/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build --no-bundle"
+  },
+  "dependencies": {
+    "@neo-editor/docx": "workspace:*",
+    "@neo-editor/markdown": "workspace:*",
+    "@neo-editor/ocr": "workspace:*",
+    "@neo-editor/ui": "workspace:*",
+    "@tauri-apps/api": "^2.13.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

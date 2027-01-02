@@ -6,3 +6,5 @@ playwright-report/
 examples/mail-server/out/
 examples/collab/out/
 examples/image-server/out/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/

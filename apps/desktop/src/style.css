@@ -1,0 +1,13 @@
+html, body { height: 100%; margin: 0; overflow: hidden; background: #f1f2f5; }
+.ask { box-sizing: border-box; width: min(440px, calc(100vw - 32px)); padding: 22px; border: 1px solid #c9ced6; border-radius: 10px; background: #fff; color: #1b1f27; font: 14px/1.6 'Malgun Gothic', sans-serif; box-shadow: 0 12px 40px rgb(0 0 0 / 22%); }
+.ask::backdrop { background: rgb(20 22 26 / 35%); }
+.ask p { margin: 0 0 18px; white-space: pre-line; overflow-wrap: anywhere; }
+.ask div { display: flex; justify-content: flex-end; gap: 8px; }
+.ask button { min-width: 76px; height: 34px; padding: 0 14px; border: 1px solid #c9ced6; border-radius: 7px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.ask button:first-child { border-color: #2b5bd7; background: #2b5bd7; color: #fff; }
+.ask button:focus-visible { outline: 2px solid #2b5bd7; outline-offset: 2px; }
+@media (prefers-color-scheme: dark) {
+  html, body { background: #14161a; }
+  .ask { border-color: #474d58; background: #1f2228; color: #e6e8ec; }
+  .ask button { border-color: #474d58; }
+}

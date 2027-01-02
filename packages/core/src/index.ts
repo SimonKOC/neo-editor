@@ -198,6 +198,7 @@ export class EditorCore {
       },
     });
     this.engine.view.setProps({ clipboardSerializer: clipboardSerializer(this.engine.schema) });
+    this.engine.on('focus', () => this.restoreCursor());
     // 읽기 전용으로 만들면 열 너비 조절 플러그인이 빠져 나중에 켤 수 없으므로, 만든 뒤에 바꾼다.
     if (options.readOnly) this.setReadOnly(true);
     if (options.trackChanges?.enabled) this.setTracking(true);
@@ -410,6 +411,17 @@ export class EditorCore {
 
   focus(): void {
     this.engine.commands.focus();
+  }
+
+  /** 사이트의 <dialog>가 닫히면 포커스는 돌아오는데 커서는 본문 밖에 남아, 글자를 쳐도 들어가지 않는다. 원래 자리로 되돌린다. */
+  private restoreCursor(): void {
+    const { view } = this.engine;
+    // 눌러서 들어온 것이면 브라우저가 커서를 옮길 때까지 기다린다.
+    setTimeout(() => {
+      if (this.engine.isDestroyed || !view.editable || !view.hasFocus() || view.composing) return;
+      const anchor = (view.root as Document).getSelection()?.anchorNode;
+      if (!anchor || !view.dom.contains(anchor)) view.focus();
+    }, 30);
   }
 
   isReadOnly(): boolean {

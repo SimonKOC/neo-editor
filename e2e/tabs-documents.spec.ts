@@ -195,6 +195,35 @@ test('코드로 열고 저장하고 닫는다', async ({ page }) => {
   });
 });
 
+test('confirmClose를 주면 기본 안내 대신 부르고, 답에 따라 닫는다', async ({ page }) => {
+  await page.evaluate(async () => {
+    const w = window as any;
+    const NeoEditor = w.tabs.getActive().editor.constructor;
+    w.tabs.destroy();
+    w.asked = [];
+    w.tabs = await NeoEditor.createTabs('#editor', {
+      documents: [{ id: '1', title: '하나', html: '<p>1</p>' }, { id: '2', title: '둘', html: '<p>2</p>' }],
+      confirmClose: (tab: { id: string }) => new Promise((resolve) => w.asked.push([tab.id, resolve])),
+    });
+    w.tabs.getActive().editor.core.insertHTML('<p>고침</p>');
+  });
+  const close = tab(page, '하나').locator('.oe-doc-close');
+  const asked = () => page.evaluate(() => (window as any).asked.map(([id]: [string]) => id));
+  const answer = (value: boolean) => page.evaluate((v) => (window as any).asked.at(-1)[1](v), value);
+  await close.click();
+  await close.click(); // 답을 기다리는 동안에는 다시 묻지 않는다
+  expect(await asked()).toEqual(['1']);
+  await expect(page.locator('.oe-doc-ask')).toHaveCount(0);
+  await answer(false);
+  await expect(page.locator('.oe-doc')).toHaveCount(2);
+  await close.click();
+  expect(await asked()).toEqual(['1', '1']);
+  await answer(true);
+  await expect(page.locator('.oe-doc')).toHaveCount(1);
+  await tab(page, '둘').locator('.oe-doc-close').click(); // 고치지 않은 글은 묻지 않는다
+  expect(await asked()).toHaveLength(2);
+});
+
 test.describe('휴대폰', () => {
   test.use({ viewport: { width: 380, height: 760 }, hasTouch: true, isMobile: true });
   test('탭 줄이 화면을 넘지 않는다', async ({ page }) => {

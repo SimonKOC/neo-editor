@@ -616,7 +616,7 @@ tabs.markSaved(id, html);
 
 `editor`는 언제나 처음 글입니다. **추가한 탭의 글은 `editor.getHTML()`에 들어 있지 않으므로** 저장 버튼을 위처럼 고치세요. 폼의 `textarea`와 React/Vue의 값에도 처음 글만 들어갑니다.
 
-- `title`은 처음 글의 탭 이름입니다. `key`, `max`, `editor`는 아래 `createTabs()`의 옵션과 같습니다.
+- `title`은 처음 글의 탭 이름입니다. `key`, `max`, `editor`, `confirmClose`는 아래 `createTabs()`의 옵션과 같습니다.
 - `key`는 추가한 탭만 남깁니다. 처음 글은 사이트나 `autosave`가 맡습니다.
 - 추가한 탭은 처음 에디터의 옵션을 그대로 씁니다. 다르게 할 것만 `editor`에 적습니다. `setDesign()`, `setTheme()`, `setColors()`, `setRadius()`는 모든 탭에 적용됩니다.
 - `versions`가 `{ key }`면 탭마다 따로 남습니다. 서버 주소나 함수면 추가한 탭에서는 꺼지므로 `editor: (tab) => ({ versions: '/api/versions?post=' + tab.id })`처럼 주세요.
@@ -645,6 +645,7 @@ tabs.markSaved(id, html); // 저장하지 않았다는 점을 없앤다. 저장�
 | `editor` | 없음 | 에디터 [옵션](#옵션). 탭마다 다르게 하려면 `(tab) => 옵션` 함수. `content`, `autosave`, `collaboration`, `documentTabs`, `language`는 쓸 수 없음 |
 | `key` | 없음 | 탭과 글을 이 브라우저에 남길 이름. 사용자마다 달라야 함. 없으면 새로고침할 때 사라짐 |
 | `max` | `20` | 열 수 있는 탭의 수 |
+| `confirmClose` | 기본 안내 | 저장하지 않은 탭을 사용자가 닫을 때 부를 함수. `async (tab) => true`면 닫고 `false`면 둠. 저장할지 직접 물을 때 씀. `close()`로 닫을 때는 부르지 않음 |
 | `language` | `'ko'` | 탭과 에디터의 언어. `'ko'`, `'en'` |
 
 | 메서드 | 설명 |

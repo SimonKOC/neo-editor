@@ -28,6 +28,8 @@ export interface EditorTabsOptions {
   key?: string;
   /** 열 수 있는 탭의 수. 기본 20 */
   max?: number;
+  /** 저장하지 않은 탭을 사용자가 닫을 때 기본 안내 대신 부른다. true면 닫는다. close()는 부르지 않는다. */
+  confirmClose?: (tab: EditorTab) => boolean | Promise<boolean>;
   language?: Language;
 }
 /** NeoEditor.create()의 documentTabs 옵션. 처음 글은 닫을 수 없는 첫 탭이 된다. */
@@ -86,6 +88,8 @@ export class EditorTabs {
   private tabs: Tab[] = [];
   private active: Tab | null = null;
   private closeAsk = () => {};
+  /** confirmClose의 답을 기다리는 중 */
+  private isConfirming = false;
   /** 아직 이 브라우저에 남기지 않은 글 */
   private readonly pending = new Set<string>();
   private readonly removed = new Set<string>();
@@ -505,6 +509,7 @@ export class EditorTabs {
       if (hadFocus) this.focusActive();
       return;
     }
+    if (this.options.confirmClose) return void this.confirmClose(tab);
     const ask = document.createElement('div');
     ask.className = 'oe-panel oe-doc-ask';
     ask.setAttribute('role', 'alertdialog');
@@ -546,6 +551,19 @@ export class EditorTabs {
     const [outer, box] = [this.bar.getBoundingClientRect(), tab.element.getBoundingClientRect()];
     ask.style.left = `${Math.max(6, Math.min(box.left - outer.left, outer.width - ask.offsetWidth - 6))}px`;
     no.focus();
+  }
+
+  private async confirmClose(tab: Tab): Promise<void> {
+    if (this.isConfirming) return;
+    this.isConfirming = true;
+    try {
+      const isAgreed = await this.options.confirmClose!(this.describe(tab));
+      if (!isAgreed || this.destroyed || this.find(tab.id) !== tab) return;
+      this.close(tab.id);
+      this.focusActive();
+    } finally {
+      this.isConfirming = false;
+    }
   }
 
   private focusActive(): void {
