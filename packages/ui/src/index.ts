@@ -131,6 +131,17 @@ const DIFF_CSS = `.oe-content{padding-left:6px}.oe-content [data-diff=insert]{ba
 .oe-content img[data-diff=insert],.oe-content ins[data-diff] img{outline:3px solid #2f9e4f}.oe-content img[data-diff=delete],.oe-content del[data-diff] img{outline:3px dashed #d6473a;opacity:.6}`;
 const formatTime = (time: number, language: Language) => new Date(time).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' });
 
+/** 종이보다 넓은 표는 오른쪽이 잘리므로 열의 비율을 지키며 줄어들게 한다. 좁은 표는 그대로다. */
+function shrinkToPage(table: HTMLTableElement): void {
+  const columns = [...table.querySelectorAll<HTMLElement>(':scope > colgroup > col')];
+  const widths = columns.map((column) => parseFloat(column.style.width));
+  const total = widths.reduce((sum, width) => sum + width, 0);
+  if (!(total > 0) || columns.some((column) => !column.style.width.endsWith('px'))) return;
+  columns.forEach((column, index) => (column.style.width = `${(widths[index] / total) * 100}%`));
+  table.style.width = `${total}px`;
+  table.style.maxWidth = '100%';
+}
+
 /** 툴바를 포함한 완성형 편집기 */
 export class NeoEditor {
   static readonly defaultToolbar: readonly ToolbarItem[] = DEFAULT_TOOLBAR;
@@ -535,7 +546,7 @@ export class NeoEditor {
 
   private printPage(framed: boolean): string {
     const page = '@page{margin:15mm}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0}tr,img{break-inside:avoid}h1,h2,h3,h4{break-after:avoid}.oe-content{overflow:visible}';
-    return this.page(page, '', framed);
+    return this.page(page, '', framed, undefined, true);
   }
 
   /** 인쇄 창을 연다. 여기서 'PDF로 저장'을 고르면 PDF가 된다. */
@@ -650,6 +661,14 @@ export class NeoEditor {
   setToolbarCollapsed(collapsed: boolean): void {
     this.toolbar.setCollapsed(collapsed);
     this.showToolbar();
+  }
+
+  /**
+   * 툴바의 도구를 누른 것과 같다. 창이 열리는 도구면 열고 커서를 옮긴다. 직접 만든 메뉴나 단축키에서 쓴다.
+   * 툴바에 없거나 지금 쓸 수 없는 도구면 false
+   */
+  useTool(name: ToolbarItem): boolean {
+    return this.toolbar.use(name);
   }
 
   isToolbarCollapsed(): boolean {
@@ -813,13 +832,14 @@ export class NeoEditor {
   }
 
   /** framed: srcdoc로 여는 문서. 이때 #으로 시작하는 주소는 바깥 페이지를 가리킨다. */
-  private page(css: string, head: string, framed: boolean, html = this.getHTML({ changes: 'accept', comments: 'remove' })): string {
+  private page(css: string, head: string, framed: boolean, html = this.getHTML({ changes: 'accept', comments: 'remove' }), fitTables = false): string {
     const title = document.title.replace(/[<>&]/g, '');
     const nonce = this.nonce ? ` nonce="${this.nonce.replace(/[^\w+/=-]/g, '')}"` : '';
     // 여기서는 스크립트가 막혀 재생할 수 없으므로 링크로 보여준다.
     const content = document.createElement('template');
     content.innerHTML = html;
     replaceVideos(content.content);
+    if (fitTables) content.content.querySelectorAll('table').forEach(shrinkToPage);
     if (framed) {
       for (const link of content.content.querySelectorAll('nav[data-toc] a, sup[data-footnote] a, section[data-footnotes] a[id]')) {
         link.setAttribute('href', `about:srcdoc${link.getAttribute('href')}`);

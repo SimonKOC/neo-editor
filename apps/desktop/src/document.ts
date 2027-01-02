@@ -13,7 +13,7 @@ export function toFile(title: string, html: string): string {
 <meta name="generator" content="${GENERATOR}">
 <title>${escape(title)}</title>
 <style>
-body { max-width: 900px; margin: 0 auto; padding: 24px; }
+body { max-width: 680px; margin: 0 auto; padding: 24px; }
 ${contentCss.trim()}
 </style>
 </head>

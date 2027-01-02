@@ -375,7 +375,9 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
   const corner = document.createElement('div');
   corner.className = 'oe-corner';
   const pinFullscreen = items.some((item) => item !== '|' && item !== 'fullscreen');
+  const tools = new Map<ToolbarItem, HTMLElement>();
   fill(main, items, (item, el) => {
+    tools.set(item, el);
     if (item === 'source') sourceButton = el;
     if (item === 'source' || item === 'fullscreen' || item === 'print') viewTools.add(el);
     if (item !== 'fullscreen' || !pinFullscreen) return false;
@@ -2139,6 +2141,25 @@ export function createToolbar(core: EditorCore, items: ToolbarItem[], t: Message
     setCollapsed,
     refresh,
     focus: () => (tabStop ?? stops()[0])?.focus(),
+    /** 도구를 누른 것과 같다. 창이 열리는 도구면 첫 칸에 커서를 둔다. */
+    use(item: ToolbarItem): boolean {
+      const tool = tools.get(item);
+      const control = tool?.matches('button, select') ? tool : tool?.querySelector<HTMLElement>('button, select');
+      refresh();
+      if (!tool || !control || tool.inert || (control as HTMLButtonElement).disabled || element.hidden) return false;
+      const opens = control.classList.contains('oe-has-panel');
+      if (opens || control instanceof HTMLSelectElement) {
+        if (tool.closest('.oe-folded')) setExpanded(true);
+        if (control.getAttribute('aria-expanded') !== 'true' && opens) control.click();
+        const panel = tool.querySelector<HTMLElement>('.oe-panel');
+        if (!opens) control.focus();
+        else if (!panel?.contains(document.activeElement)) {
+          const first = [...(panel?.querySelectorAll<HTMLElement>('input:not([type=file]), textarea, select, button') ?? [])].find((el) => !(el as HTMLButtonElement).disabled && el.offsetParent);
+          (first ?? control).focus();
+        }
+      } else control.click();
+      return true;
+    },
     /** 편집 화면이 아니면 보기와 관련된 도구만 남긴다. */
     setView(view: 'edit' | 'source' | 'preview') {
       sourceButton?.setAttribute('aria-pressed', String(view === 'source'));

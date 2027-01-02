@@ -11,3 +11,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #f1f2f5; }
   .ask { border-color: #474d58; background: #1f2228; color: #e6e8ec; }
   .ask button { border-color: #474d58; }
 }
+.busy, .busy * { cursor: progress !important; }
+/* A4에서 여백 15mm를 뺀 너비(180mm)로 보여줘 줄바꿈과 표의 너비가 인쇄한 것과 같게 한다. */
+.oe-area { background: #e6e8ec; }
+.oe-area > .oe-content.oe-content { box-sizing: border-box; width: calc(180mm + 96px); max-width: calc(100% - 24px); min-height: calc(100% - 32px) !important; margin: 16px auto; padding: 48px; background: #fff; box-shadow: 0 1px 4px rgb(27 31 39 / 18%); }
+.oe-dark .oe-area { background: #101216; }
+.oe-dark .oe-area > .oe-content.oe-content { background: #1f2228; }

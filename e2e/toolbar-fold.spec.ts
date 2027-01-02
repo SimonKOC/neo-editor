@@ -282,3 +282,25 @@ test('키보드로 접고 펴며, 열린 패널은 닫힌다', async ({ page }) 
   await call(page, 'setToolbarCollapsed', false);
   await expect(page.locator('.oe-symbols')).toBeHidden();
 });
+
+test('useTool로 접힌 도구까지 이름으로 쓰고, 쓸 수 없으면 false를 돌려준다', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.oe-content').click();
+  const use = (name: string) => page.evaluate((item) => (window as any).editor.useTool(item), name);
+  expect(await use('bold')).toBe(true);
+  await page.keyboard.type('굵게');
+  await expect(page.locator('.oe-content strong')).toHaveText('굵게');
+  await page.evaluate(() => (window as any).editor.setToolbarCollapsed(true));
+  expect(await use('link')).toBe(true);
+  await expect(page.locator('.oe-panel:visible')).toHaveCount(1);
+  await expect(page.locator('.oe-panel:visible input').first()).toBeFocused(); // 바로 주소를 적을 수 있다
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.oe-panel:visible')).toHaveCount(0);
+  expect(await use('table')).toBe(true);
+  await expect(page.locator('.oe-panel:visible button').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => (window as any).editor.setView('source'));
+  expect(await use('bold')).toBe(false);
+  await page.evaluate(() => (window as any).editor.setView('edit'));
+  expect(await use('variable2')).toBe(false);
+});

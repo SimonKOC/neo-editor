@@ -3,6 +3,7 @@
 
 mod files;
 mod menu;
+mod pdf;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -44,6 +45,23 @@ fn set_title(window: WebviewWindow, title: String) -> Result<(), String> {
     window.set_title(&title).map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+fn set_zoom(window: WebviewWindow, factor: f64) -> Result<(), String> {
+    window.set_zoom(factor.clamp(0.5, 3.0)).map_err(|error| error.to_string())
+}
+
+/// 새로고침(F5)이나 내려받기 목록(Ctrl+J) 같은 브라우저의 단축키를 끈다. 복사와 붙여넣기는 그대로다.
+fn disable_browser_keys(window: &WebviewWindow) -> tauri::Result<()> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
+    use windows::core::Interface;
+    window.with_webview(|webview| {
+        let result = unsafe { webview.controller().CoreWebView2().and_then(|core| core.Settings()).and_then(|settings| settings.cast::<ICoreWebView2Settings3>()).and_then(|settings| settings.SetAreBrowserAcceleratorKeysEnabled(false)) };
+        if let Err(error) = result {
+            eprintln!("브라우저 단축키를 끄지 못했습니다: {error}");
+        }
+    })
+}
+
 fn main() {
     tauri::Builder::default()
         // 두 번 켜면 같은 임시 저장을 함께 쓰게 되므로 이미 켜진 창을 보여준다. 가장 먼저 등록해야 한다.
@@ -56,6 +74,8 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(AsksBeforeClose::default())
+        .manage(pdf::Page::default())
+        .register_uri_scheme_protocol(pdf::SCHEME, pdf::serve)
         .invoke_handler(tauri::generate_handler![
             ask_before_close,
             close_window,
@@ -67,10 +87,12 @@ fn main() {
             files::write_file,
             files::add_recent,
             files::remove_recent,
+            pdf::save_pdf,
+            set_zoom,
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.state::<AsksBeforeClose>().0.load(Ordering::Relaxed) {
+                if window.label() == "main" && window.state::<AsksBeforeClose>().0.load(Ordering::Relaxed) {
                     api.prevent_close();
                     let _ = window.emit("menu", "exit");
                 }
@@ -81,7 +103,7 @@ fn main() {
             let menu = menu::create(app.handle(), &known.recent())?;
             app.manage(known);
             let (navigate, popup) = (app.handle().clone(), app.handle().clone());
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Neo Editor")
                 .inner_size(1200.0, 850.0)
                 .min_inner_size(480.0, 400.0)
@@ -101,6 +123,7 @@ fn main() {
                     NewWindowResponse::Deny
                 })
                 .build()?;
+            disable_browser_keys(&window)?;
             Ok(())
         })
         .run(tauri::generate_context!())

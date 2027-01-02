@@ -8,7 +8,7 @@
 - 로드맵 0~6단계 구현 완료 (2026-12-26). 원격은 GitHub 공개 저장소 `SimonKOC/neo-editor`. npm에 배포하지 않음
 - 사용자와 함께 할 확인: 실제 한글 키보드 입력, Word/Excel/한글에서 실제 복사/붙여넣기, 메일 프로그램과 Gmail/Outlook/네이버 수신 화면
 - 사용자가 정할 것: 저작권자 표기, 배포 전 npm `neo-editor` 조직과 상표 확인
-- Windows 프로그램(`apps/desktop`, Tauri)은 2단계(파일 열기와 저장)까지 됨 (2027-01-02). 설치 프로그램은 아직 없음. 단계는 `doc/04-roadmap.md`
+- Windows 프로그램(`apps/desktop`, Tauri)은 3단계(메뉴, 단축키, PDF)까지 됨 (2027-01-02). 설치 프로그램은 아직 없음. 단계는 `doc/04-roadmap.md`
 - 만들지 않은 기능은 `doc/01-features.md`에 있음
 
 ## 명령

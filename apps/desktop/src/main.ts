@@ -1,7 +1,7 @@
 import { exportDocx, importDocx } from '@neo-editor/docx';
 import { importMarkdown } from '@neo-editor/markdown';
 import { createOcr } from '@neo-editor/ocr';
-import { NeoEditor, type EditorTab } from '@neo-editor/ui';
+import { NeoEditor, type EditorTab, type ToolbarItem } from '@neo-editor/ui';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { ask } from './ask';
@@ -99,7 +99,7 @@ function write(path: string, data: Uint8Array, expected: string | null): Promise
   return invoke('write_file', data, { headers: { path: encodeURIComponent(path), ...(expected && { expected }) } });
 }
 
-async function pickSave(title: string, kind: 'html' | 'docx'): Promise<string | null> {
+async function pickSave(title: string, kind: 'html' | 'docx' | 'pdf'): Promise<string | null> {
   try {
     return await invoke<string | null>('pick_save', { name: safeName(title), kind });
   } catch (error) {
@@ -158,6 +158,50 @@ async function exportWord(): Promise<void> {
   await write(path, new Uint8Array(await blob.arrayBuffer()), null);
 }
 
+/** 인쇄 창과 달리 묻지 않고 A4 PDF를 만든다. */
+async function exportPdf(): Promise<void> {
+  showTitle(); // 탭의 이름을 바꿨을 수 있다
+  const { title, editor } = tabs.getActive();
+  const path = await pickSave(title, 'pdf');
+  if (!path) return;
+  document.body.classList.add('busy');
+  try {
+    await invoke('save_pdf', new TextEncoder().encode(editor.getPrintHTML()), { headers: { path: encodeURIComponent(path) } });
+  } finally {
+    document.body.classList.remove('busy');
+  }
+}
+
+/** 메뉴에서는 브라우저가 파일 창을 막으므로 앱의 창으로 고른다. */
+async function insertImages(): Promise<void> {
+  const { editor } = tabs.getActive();
+  editor.setView('edit');
+  const paths = await invoke<string[]>('pick_open', { kind: 'image' });
+  const types: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg' };
+  const images = await Promise.all(
+    paths.map(async (path) => {
+      const extension = path.split('.').pop()!.toLowerCase();
+      return new File([await invoke<ArrayBuffer>('read_file', { path })], fileName(path), { type: types[extension] ?? `image/${extension}` });
+    }),
+  );
+  if (images.length) await editor.core.insertImages(images);
+  editor.focus();
+}
+
+function moveTab(step: number): void {
+  const all = tabs.getTabs();
+  const at = all.findIndex(({ id }) => id === tabs.getActive().id);
+  tabs.activate(all[(at + step + all.length) % all.length].id);
+}
+
+const ZOOM = 'neo-editor-desktop:zoom';
+let zoom = Number(localStorage.getItem(ZOOM)) || 1;
+function setZoom(next: number): Promise<void> {
+  zoom = Math.min(3, Math.max(0.5, Math.round(next * 10) / 10));
+  localStorage.setItem(ZOOM, String(zoom));
+  return invoke('set_zoom', { factor: zoom });
+}
+
 async function confirmClose({ id, title }: EditorTab): Promise<boolean> {
   tabs.activate(id);
   const answer = await ask(`'${title}'의 바뀐 내용을 저장할까요?`, ['저장', '저장 안 함', '취소']);
@@ -180,7 +224,7 @@ async function exit(): Promise<void> {
 const commands: Record<string, () => unknown> = {
   new: async () => tabs.open() ?? ask('탭을 더 열 수 없습니다. 쓰지 않는 탭을 닫아 주세요.'),
   open: async () => {
-    for (const path of await invoke<string[]>('pick_open')) await openFile(path);
+    for (const path of await invoke<string[]>('pick_open', { kind: 'document' })) await openFile(path);
   },
   save: () => save(tabs.getActive().id),
   'save-as': () => save(tabs.getActive().id, true),
@@ -189,6 +233,24 @@ const commands: Record<string, () => unknown> = {
     const tab = tabs.getActive();
     if (!tab.isDirty || (await confirmClose(tab))) tabs.close(tab.id);
   },
+  'export-pdf': exportPdf,
+  print: () => {
+    showTitle();
+    return tabs.getActive().editor.print();
+  },
+  image: insertImages,
+  'view-edit': () => tabs.getActive().editor.setView('edit'),
+  'view-source': () => tabs.getActive().editor.setView('source'),
+  'view-preview': () => tabs.getActive().editor.setView('preview'),
+  toolbar: () => {
+    const { editor } = tabs.getActive();
+    editor.setToolbarCollapsed(!editor.isToolbarCollapsed());
+  },
+  'zoom-in': () => setZoom(zoom + 0.1),
+  'zoom-out': () => setZoom(zoom - 0.1),
+  'zoom-reset': () => setZoom(1),
+  'next-tab': () => moveTab(1),
+  'previous-tab': () => moveTab(-1),
   exit,
 };
 let isBusy = false;
@@ -198,7 +260,9 @@ async function run(name: string): Promise<void> {
   if (isBusy || document.querySelector('dialog[open]')) return;
   isBusy = true;
   try {
-    await (name.startsWith('recent:') ? openFile(name.slice(7)) : commands[name]?.());
+    if (name.startsWith('recent:')) await openFile(name.slice(7));
+    else if (name.startsWith('tool:')) tabs.getActive().editor.useTool(name.slice(5) as ToolbarItem);
+    else await commands[name]?.();
   } catch (error) {
     await report(error);
   } finally {
@@ -212,16 +276,31 @@ async function report(error: unknown): Promise<false> {
   return false;
 }
 
-const SHORTCUTS: Record<string, string> = { KeyN: 'new', KeyO: 'open', KeyS: 'save', KeyW: 'close-tab' };
-window.addEventListener(
-  'keydown',
-  (event) => {
-    const isPlainCtrl = event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey;
-    const name = event.key === 'F12' ? 'save-as' : isPlainCtrl ? SHORTCUTS[event.code] : undefined;
-    if (!name) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (!event.repeat) void run(name);
+const SHORTCUTS: Record<string, string> = {
+  'Ctrl+KeyN': 'new', 'Ctrl+KeyO': 'open', 'Ctrl+KeyS': 'save', 'Ctrl+KeyW': 'close-tab', 'Ctrl+KeyP': 'print', F12: 'save-as',
+  'Ctrl+Tab': 'next-tab', 'Ctrl+Shift+Tab': 'previous-tab',
+  'Ctrl+Equal': 'zoom-in', 'Ctrl+Shift+Equal': 'zoom-in', 'Ctrl+NumpadAdd': 'zoom-in', 'Ctrl+Minus': 'zoom-out', 'Ctrl+NumpadSubtract': 'zoom-out', 'Ctrl+Digit0': 'zoom-reset', 'Ctrl+Numpad0': 'zoom-reset',
+};
+/** 본문에서만 쓰는 단축키. 주소를 적는 칸 등에서는 동작하지 않는다. */
+const TEXT_SHORTCUTS: Record<string, string> = {
+  'Ctrl+KeyK': 'tool:link', 'Ctrl+KeyL': 'tool:alignLeft', 'Ctrl+KeyE': 'tool:alignCenter', 'Ctrl+KeyR': 'tool:alignRight', 'Ctrl+KeyJ': 'tool:alignJustify',
+};
+function onKeyDown(event: KeyboardEvent): void {
+  if (event.altKey || event.metaKey) return;
+  const key = `${event.ctrlKey ? 'Ctrl+' : ''}${event.shiftKey ? 'Shift+' : ''}${event.code}`;
+  const isText = (event.target as Element).closest?.('.ProseMirror');
+  const name = SHORTCUTS[key] ?? (isText ? TEXT_SHORTCUTS[key] : undefined);
+  if (!name) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.repeat || name.startsWith('zoom')) void run(name);
+}
+window.addEventListener('keydown', onKeyDown, true);
+// 미리보기는 따로 된 문서라 거기서 누른 키는 여기까지 오지 않는다.
+document.addEventListener(
+  'load',
+  ({ target }) => {
+    if (target instanceof HTMLIFrameElement && target.matches('.oe-preview')) target.contentWindow?.addEventListener('keydown', onKeyDown, true);
   },
   true,
 );
@@ -234,6 +313,7 @@ const open = new Set(tabs.getTabs().map(({ id }) => id));
 for (const id of files.keys()) if (!open.has(id)) files.delete(id);
 keepFiles();
 showTitle();
+if (zoom !== 1) void setZoom(zoom);
 await listen<string>('menu', ({ payload }) => void run(payload));
 await invoke('ask_before_close');
 tabs.getActive().editor.focus();

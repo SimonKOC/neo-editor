@@ -107,10 +107,14 @@ fn replace_file(path: &Path, data: &[u8]) -> std::io::Result<()> {
     result
 }
 
-/// 열 파일을 고른다. 취소하면 빈 목록
+/// 열 문서나 넣을 이미지를 고른다. 취소하면 빈 목록
 #[tauri::command]
-pub async fn pick_open(app: AppHandle) -> Vec<String> {
-    let mut dialog = app.dialog().file().set_title("열기").add_filter("문서", &["html", "htm", "docx", "md", "markdown"]);
+pub async fn pick_open(app: AppHandle, kind: String) -> Vec<String> {
+    let (title, label, extensions): (_, _, &[&str]) = match kind.as_str() {
+        "image" => ("이미지 넣기", "이미지", &["png", "jpg", "jpeg", "gif", "webp"]),
+        _ => ("열기", "문서", &["html", "htm", "docx", "md", "markdown"]),
+    };
+    let mut dialog = app.dialog().file().set_title(title).add_filter(label, extensions);
     if let Some(window) = app.get_webview_window("main") {
         dialog = dialog.set_parent(&window);
     }
@@ -125,6 +129,7 @@ pub async fn pick_open(app: AppHandle) -> Vec<String> {
 pub async fn pick_save(app: AppHandle, name: String, kind: String) -> Result<Option<String>, String> {
     let (title, label, extensions): (_, _, &[&str]) = match kind.as_str() {
         "docx" => ("Word 파일로 내보내기", "Word 문서", &["docx"]),
+        "pdf" => ("PDF로 저장", "PDF 문서", &["pdf"]),
         _ => ("다른 이름으로 저장", "Neo Editor 문서 (HTML)", &["html", "htm"]),
     };
     let mut dialog = app.dialog().file().set_title(title).add_filter(label, extensions).set_file_name(format!("{name}.{}", extensions[0]));
@@ -161,17 +166,24 @@ pub async fn file_stamp(app: AppHandle, path: String) -> Result<Option<String>, 
     stamp_of(Path::new(&path))
 }
 
-/// 본문은 그대로 받고 경로는 헤더로 받는다. expected와 지금 파일이 다르면 쓰지 않고 'changed'를 돌려준다.
+/// 경로는 헤더로, 내용은 그대로 받는다. 큰 글을 JSON으로 바꾸면 느리다.
+pub fn path_and_data<'a>(app: &AppHandle, request: &'a Request<'_>) -> Result<(PathBuf, &'a [u8]), String> {
+    let header = request.headers().get("path").and_then(|value| value.to_str().ok()).ok_or("no-path")?;
+    let path = percent_decode_str(header).decode_utf8().map_err(|error| error.to_string())?.into_owned();
+    app.state::<Known>().check(&path)?;
+    match request.body() {
+        InvokeBody::Raw(data) => Ok((path.into(), data)),
+        _ => Err("no-body".into()),
+    }
+}
+
+/// expected를 주었는데 지금 파일이 그와 다르면 쓰지 않고 'changed'를 돌려준다.
 #[tauri::command]
 pub async fn write_file(app: AppHandle, request: Request<'_>) -> Result<Option<String>, String> {
-    let header = |name: &str| request.headers().get(name).and_then(|value| value.to_str().ok());
-    let path = percent_decode_str(header("path").ok_or("no-path")?).decode_utf8().map_err(|error| error.to_string())?.into_owned();
-    app.state::<Known>().check(&path)?;
-    let InvokeBody::Raw(data) = request.body() else {
-        return Err("no-body".into());
-    };
-    let path = Path::new(&path);
-    if let (Some(expected), Some(now)) = (header("expected"), stamp_of(path)?) {
+    let (path, data) = path_and_data(&app, &request)?;
+    let path = path.as_path();
+    let expected = request.headers().get("expected").and_then(|value| value.to_str().ok());
+    if let (Some(expected), Some(now)) = (expected, stamp_of(path)?) {
         if expected != now {
             return Err("changed".into());
         }

@@ -71,3 +71,25 @@ test('일부러 넓힌 표는 열을 추가해도 줄이지 않고, 한 번에 �
     expect(await html()).toBe(before);
   }
 });
+
+test('종이보다 넓은 표는 인쇄할 때 비율대로 줄고, 좁은 표는 그대로다', async ({ page }) => {
+  await page.goto('/');
+  const widths = await page.evaluate(async () => {
+    const { editor } = window as any;
+    const table = (...cols: number[]) => `<table style="width:${cols.reduce((a, b) => a + b)}px;border-collapse:collapse"><colgroup>${cols.map((w) => `<col style="width:${w}px">`).join('')}</colgroup><tbody><tr>${cols.map((w) => `<td colwidth="${w}">칸</td>`).join('')}</tr></tbody></table>`;
+    editor.setHTML(table(300, 900) + '<p>사이</p>' + table(100, 200));
+    const before = editor.getHTML();
+    const frame = document.createElement('iframe');
+    frame.style.width = '680px';
+    document.body.append(frame);
+    await new Promise((done) => ((frame.onload = done), (frame.srcdoc = editor.getPrintHTML())));
+    const cells = [...frame.contentDocument!.querySelectorAll('td')].map((cell) => Math.round(cell.getBoundingClientRect().width));
+    return { cells, scroll: frame.contentDocument!.documentElement.scrollWidth, isSame: editor.getHTML() === before };
+  });
+  expect(widths.scroll).toBeLessThanOrEqual(680);
+  expect(widths.cells[1] / widths.cells[0]).toBeCloseTo(3, 1);
+  expect(widths.cells[0] + widths.cells[1]).toBeGreaterThan(670);
+  expect(Math.abs(widths.cells[2] - 100)).toBeLessThanOrEqual(1);
+  expect(Math.abs(widths.cells[3] - 200)).toBeLessThanOrEqual(1);
+  expect(widths.isSame).toBe(true); // 저장하는 글은 바뀌지 않는다
+});

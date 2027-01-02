@@ -967,6 +967,7 @@ node examples/mail-server/server.mjs
 | `setView('edit')`, `getView()` | 화면 전환. `'edit'`, `'source'`, `'preview'` |
 | `setFullscreen(true)`, `isFullscreen()` | 전체 화면 전환, 전체 화면인지 확인 |
 | `setToolbarCollapsed(true)`, `isToolbarCollapsed()` | 툴바를 맨 윗줄만 남기고 접기/펴기, 접혀 있는지 확인 |
+| `useTool(name)` | 툴바의 도구를 누른 것과 같음. 창이 열리는 도구면 열고 커서를 옮김. 직접 만든 메뉴나 단축키에서 `editor.useTool('link')`처럼 씀. `toolbar`에 없거나 지금 쓸 수 없는 도구면 `false`. `image`와 `file`은 브라우저가 파일 창을 막지 않도록 누르거나 키를 친 직후에 불러야 함 |
 | `setHeight(height)`, `getHeight()` | 높이 바꾸기(숫자는 px, `null`이면 내용에 맞춤), 지금 높이(px) 얻기 |
 | `setWidth(width)`, `getWidth()` | 너비 바꾸기(숫자는 px, `null`이면 놓인 자리를 채움), 지금 너비(px) 얻기 |
 | `setDesign(design)` | 화면의 모양 바꾸기. 이름 목록은 `NeoEditor.designs` |

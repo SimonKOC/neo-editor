@@ -89,6 +89,9 @@ neo-editor/
 - Tauri의 끌어 놓기 처리는 끈다. 켜면 본문에 이미지를 끌어 놓을 수 없다.
 - 글자 읽기(OCR) 파일도 실행 파일에 넣어 인터넷 없이 쓴다.
 
+- PDF는 인쇄용 HTML을 보이지 않는 창에 띄워 WebView2의 `PrintToPdf`로 만든다(`pdf.rs`). 그 창은 스크립트를 끄고, 글은 `print://` 주소로 그 창에만 준다.
+- 새로고침 같은 브라우저 단축키는 끈다.
+
 ## 패키지 해석
 
 저장소 안에서는 `@neo-editor/source` 조건으로 다른 패키지의 소스를 바로 쓰고, 배포본에서는 `dist`를 쓴다. 설정은 `scripts/conditions.ts`에 있다. 새 패키지의 `package.json`에도 같은 `exports`를 넣어야 한다.
