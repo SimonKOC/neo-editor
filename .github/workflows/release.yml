@@ -29,7 +29,6 @@ jobs:
       - run: corepack pnpm --filter @neo-editor/desktop run release
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
       - run: cargo test --release --locked
         working-directory: apps/desktop/src-tauri
       - run: gh release create "$GITHUB_REF_NAME" apps/desktop/release/* --draft --verify-tag --title "Neo Editor ${GITHUB_REF_NAME#desktop-v}" --generate-notes

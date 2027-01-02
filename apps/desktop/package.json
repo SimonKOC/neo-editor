@@ -8,7 +8,7 @@
     "dev": "tauri dev",
     "build": "tauri build --no-bundle",
     "bundle": "tauri build",
-    "release": "tauri build --config src-tauri/tauri.release.json && node release.mjs"
+    "release": "node release.mjs"
   },
   "dependencies": {
     "@neo-editor/docx": "workspace:*",
