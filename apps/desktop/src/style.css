@@ -2,6 +2,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #f1f2f5; }
 .ask { box-sizing: border-box; width: min(440px, calc(100vw - 32px)); padding: 22px; border: 1px solid #c9ced6; border-radius: 10px; background: #fff; color: #1b1f27; font: 14px/1.6 'Malgun Gothic', sans-serif; box-shadow: 0 12px 40px rgb(0 0 0 / 22%); }
 .ask::backdrop { background: rgb(20 22 26 / 35%); }
 .ask p { margin: 0 0 18px; white-space: pre-line; overflow-wrap: anywhere; }
+.ask pre { height: 50vh; margin: 0 0 18px; padding: 12px; overflow: auto; border: 1px solid #c9ced6; border-radius: 7px; font: 12px/1.5 Consolas, 'Malgun Gothic', monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ask:has(pre) { width: min(760px, calc(100vw - 32px)); }
 .ask div { display: flex; justify-content: flex-end; gap: 8px; }
 .ask button { min-width: 76px; height: 34px; padding: 0 14px; border: 1px solid #c9ced6; border-radius: 7px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .ask button:first-child { border-color: #2b5bd7; background: #2b5bd7; color: #fff; }
@@ -9,7 +11,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #f1f2f5; }
 @media (prefers-color-scheme: dark) {
   html, body { background: #14161a; }
   .ask { border-color: #474d58; background: #1f2228; color: #e6e8ec; }
-  .ask button { border-color: #474d58; }
+  .ask button, .ask pre { border-color: #474d58; }
 }
 .busy, .busy * { cursor: progress !important; }
 /* A4에서 여백 15mm를 뺀 너비(180mm)로 보여줘 줄바꿈과 표의 너비가 인쇄한 것과 같게 한다. */

@@ -8,7 +8,7 @@
 - 로드맵 0~6단계 구현 완료 (2026-12-26). 원격은 GitHub 공개 저장소 `SimonKOC/neo-editor`. npm에 배포하지 않음
 - 사용자와 함께 할 확인: 실제 한글 키보드 입력, Word/Excel/한글에서 실제 복사/붙여넣기, 메일 프로그램과 Gmail/Outlook/네이버 수신 화면
 - 사용자가 정할 것: 저작권자 표기, 배포 전 npm `neo-editor` 조직과 상표 확인
-- Windows 프로그램(`apps/desktop`, Tauri)은 4단계(설치 프로그램)까지 됨 (2027-01-02). 코드 서명과 자동 업데이트는 아직 없음. 단계는 `doc/04-roadmap.md`
+- Windows 프로그램(`apps/desktop`, Tauri)은 5단계(자동 업데이트, 라이선스 고지)까지 됨 (2027-01-02). GitHub에 첫 버전 올리기가 남았고 코드 서명은 하지 않음. 단계는 `doc/04-roadmap.md`
 - 만들지 않은 기능은 `doc/01-features.md`에 있음
 
 ## 명령
@@ -24,6 +24,7 @@ pnpm은 전역 설치하지 않고 corepack으로 실행한다. 현재 corepack�
 - `corepack pnpm --filter @neo-editor/desktop dev`: Windows 프로그램을 개발용으로 실행. Rust와 Visual Studio C++ 빌드 도구가 필요
 - `corepack pnpm --filter @neo-editor/desktop build`: `apps/desktop/src-tauri/target/release/NeoEditor.exe` 생성. 시험할 때는 `exec tauri build --debug --no-bundle`이 훨씬 빠르다
 - `corepack pnpm --filter @neo-editor/desktop run bundle`: 설치 파일을 `apps/desktop/src-tauri/target/release/bundle/nsis/`에 생성
+- `corepack pnpm --filter @neo-editor/desktop run release`: 서명한 설치 파일과 `latest.json`을 `apps/desktop/release/`에 생성. 서명 키가 필요. 배포 순서는 `doc/02-architecture.md`
 - `apps/desktop/src-tauri`에서 `cargo test`: 파일 저장 코드의 테스트
 - `corepack pnpm typecheck`, `corepack pnpm test`, `corepack pnpm e2e` (e2e는 라이브러리와 데모를 빌드한 뒤 설치된 Chrome으로 실행. 서로 독립적이라 동시에 실행 가능)
 

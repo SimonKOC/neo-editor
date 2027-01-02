@@ -1,0 +1,37 @@
+name: Windows 프로그램 배포
+
+# desktop-v0.1.0 같은 태그를 푸시하면 설치 파일을 만들어 초안으로 올린다.
+# 초안을 확인하고 공개해야 내려받기와 자동 업데이트가 된다.
+on:
+  push:
+    tags: ['desktop-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: 태그와 package.json의 버전이 같은지 확인
+        run: test "$GITHUB_REF_NAME" = "desktop-v$(node -p "require('./apps/desktop/package.json').version")"
+      - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm typecheck
+      - run: corepack pnpm --filter @neo-editor/desktop run release
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+      - run: cargo test --release --locked
+        working-directory: apps/desktop/src-tauri
+      - run: gh release create "$GITHUB_REF_NAME" apps/desktop/release/* --draft --verify-tag --title "Neo Editor ${GITHUB_REF_NAME#desktop-v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

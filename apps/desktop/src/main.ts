@@ -2,9 +2,10 @@ import { exportDocx, importDocx } from '@neo-editor/docx';
 import { importMarkdown } from '@neo-editor/markdown';
 import { createOcr } from '@neo-editor/ocr';
 import { NeoEditor, type EditorTab, type ToolbarItem } from '@neo-editor/ui';
+import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { ask } from './ask';
+import { ask, showBusy } from './ask';
 import { fromFile, toFile } from './document';
 
 /** 탭이 저장될 파일. stamp는 마지막으로 읽거나 쓴 때의 파일 상태다. */
@@ -208,11 +209,54 @@ async function confirmClose({ id, title }: EditorTab): Promise<boolean> {
   return answer === 0 ? save(id) : answer === 1;
 }
 
-async function exit(): Promise<void> {
+/** 저장하지 않은 글을 하나씩 묻는다. 취소하면 false */
+async function confirmAll(): Promise<boolean> {
   for (const { id } of tabs.getTabs()) {
     const tab = tabs.getTabs().find((item) => item.id === id)!;
-    if (tab.isDirty && !(await confirmClose(tab))) return;
+    if (tab.isDirty && !(await confirmClose(tab))) return false;
   }
+  return true;
+}
+
+/** 켤 때는 새 버전이 있을 때만 알리고, 메뉴에서 고르면 결과를 늘 알린다. */
+async function checkUpdate(isQuiet: boolean): Promise<void> {
+  let version: string | null;
+  try {
+    version = await invoke<string | null>('check_update');
+  } catch (error) {
+    console.warn(error);
+    if (!isQuiet) await ask('업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤에 다시 해 주세요.');
+    return;
+  }
+  if (!version) return void (!isQuiet && (await ask('지금 쓰는 버전이 가장 새 버전입니다.')));
+  if (isQuiet) whenFree(`update:${version}`);
+  else await update(version);
+}
+
+async function update(version: string): Promise<void> {
+  const answer = await ask(`새 버전 ${version}이 나왔습니다. 지금 설치할까요?\n설치하는 동안 Neo Editor가 꺼졌다가 다시 켜집니다. 열어 둔 탭은 그대로 돌아옵니다.`, ['설치', '나중에'], { focus: 1 });
+  if (answer !== 0 || !(await confirmAll())) return;
+  const close = showBusy('새 버전을 받아 설치하는 중입니다. 잠시 기다려 주세요.');
+  try {
+    await new Promise((done) => setTimeout(done, 1500)); // 탭을 브라우저 저장소에 남기는 1초를 기다린다
+    await invoke('install_update');
+  } finally {
+    close();
+  }
+}
+
+async function showLicenses(): Promise<void> {
+  const response = await fetch('/licenses.txt');
+  const detail = Object.assign(document.createElement('pre'), { tabIndex: 0, textContent: await response.text() });
+  await ask('Neo Editor와, 여기에 든 오픈소스의 라이선스입니다.', ['닫기'], { detail });
+}
+
+async function showAbout(): Promise<void> {
+  await ask(`Neo Editor ${await getVersion()}\nCopyright (c) 2026 Neo Editor contributors\n\nMIT 라이선스로 누구나 제한 없이 쓸 수 있습니다. 보증은 없습니다.\nhttps://github.com/SimonKOC/neo-editor`);
+}
+
+async function exit(): Promise<void> {
+  if (!(await confirmAll())) return;
   // 다음에는 빈 글로 시작한다. 여기까지 오지 못하고 꺼졌을 때만 탭이 돌아온다.
   for (const { id } of tabs.getTabs()) tabs.close(id);
   tabs.destroy();
@@ -254,6 +298,9 @@ const commands: Record<string, () => unknown> = {
   'zoom-reset': () => setZoom(1),
   'next-tab': () => moveTab(1),
   'previous-tab': () => moveTab(-1),
+  update: () => checkUpdate(false),
+  licenses: showLicenses,
+  about: showAbout,
   exit,
 };
 let isBusy = false;
@@ -265,6 +312,7 @@ async function run(name: string): Promise<void> {
   isBusy = true;
   try {
     if (name.startsWith('recent:')) await openFile(name.slice(7));
+    else if (name.startsWith('update:')) await update(name.slice(7));
     else if (name.startsWith('tool:')) tabs.getActive().editor.useTool(name.slice(5) as ToolbarItem);
     else await commands[name]?.();
   } catch (error) {
@@ -274,10 +322,10 @@ async function run(name: string): Promise<void> {
   }
 }
 
-/** 탐색기에서 연 파일은 묻는 창이 떠 있어도 잊지 않고, 닫힌 뒤에 연다. */
-function openWaiting(): void {
-  if (isBlocked()) setTimeout(openWaiting, 300);
-  else void run('waiting');
+/** 묻는 창이 떠 있으면 닫힌 뒤에 한다. 탐색기에서 연 파일처럼 잊으면 안 되는 일에 쓴다. */
+function whenFree(name: string): void {
+  if (isBlocked()) setTimeout(() => whenFree(name), 300);
+  else void run(name);
 }
 
 async function report(error: unknown): Promise<false> {
@@ -324,7 +372,8 @@ for (const id of files.keys()) if (!open.has(id)) files.delete(id);
 keepFiles();
 showTitle();
 if (zoom !== 1) void setZoom(zoom);
-await listen<string>('menu', ({ payload }) => (payload === 'waiting' ? openWaiting() : void run(payload)));
+await listen<string>('menu', ({ payload }) => (payload === 'waiting' ? whenFree(payload) : void run(payload)));
 await invoke('ask_before_close');
 tabs.getActive().editor.focus();
-openWaiting();
+whenFree('waiting');
+void checkUpdate(true);

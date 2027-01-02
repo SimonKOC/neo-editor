@@ -93,6 +93,16 @@ neo-editor/
 - 새로고침 같은 브라우저 단축키는 끈다.
 - 탐색기에서 연 파일은 명령줄로 받아 Rust가 보관하고(`files.rs`의 `waiting`), 화면이 준비되거나 묻는 창이 닫히면 가져간다.
 - 설치 프로그램은 NSIS다. 파일 연결은 `src-tauri/windows/hooks.nsh`에서 등록한다.
+- 새 버전은 GitHub 릴리스의 `latest.json`에서 찾는다(`update.rs`). 받은 파일은 앱에 든 공개 키로 서명을 확인하고, 서명에 적힌 버전이 안내한 버전과 다르면 설치하지 않는다.
+- 오픈소스 고지(`licenses.txt`)는 빌드할 때 `licenses.ts`가 실제로 들어간 npm과 Rust 패키지에서 모은다. 허용 목록에 없는 라이선스나 라이선스 파일이 없는 패키지가 있으면 빌드가 멈춘다. 패키지 안에 미리 합쳐진 C 라이브러리 등의 고지는 `licenses/`에 두고 `EMBEDDED`에 적는다.
+
+### 새 버전 배포
+
+1. `apps/desktop/package.json`의 `version`을 올리고 커밋한다.
+2. `desktop-v0.1.0`처럼 같은 버전의 태그를 푸시한다. `.github/workflows/release.yml`이 설치 파일과 `latest.json`을 만들어 릴리스 초안으로 올린다.
+3. 초안의 설치 파일을 확인하고 공개한다. 공개하면 쓰는 사람에게 업데이트가 안내된다. 이 저장소의 다른 릴리스를 최신으로 표시하면 앱이 `latest.json`을 찾지 못하므로 주의한다.
+
+서명 키는 저장소에 넣지 않는다. 개인 키를 GitHub 저장소의 비밀 값 `TAURI_SIGNING_PRIVATE_KEY`에 넣어 두고 따로 백업한다. 키를 잃으면 이미 설치한 사람에게 업데이트를 보낼 수 없다.
 
 ## 패키지 해석
 

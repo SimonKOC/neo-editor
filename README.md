@@ -8,6 +8,10 @@ React나 Vue 없이 동작합니다.
 - **[사용 매뉴얼](doc/07-user-guide.md):** 글을 쓰는 사람용. 그림을 보며 따라 할 수 있습니다.
 - **[개발자 매뉴얼](doc/06-manual.md):** 페이지에 에디터를 넣는 개발자용
 
+## Windows 프로그램
+
+[릴리스](https://github.com/SimonKOC/neo-editor/releases)에서 설치 파일을 받습니다. 코드 서명이 없어 처음 설치할 때 Windows가 경고할 수 있습니다. 사용법은 [사용 매뉴얼](doc/07-user-guide.md#windows-프로그램)에 있습니다.
+
 ## 실행 방법
 
 ### 1. 준비

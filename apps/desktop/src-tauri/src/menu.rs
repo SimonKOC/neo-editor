@@ -115,12 +115,23 @@ pub fn create(app: &AppHandle, recent: &[String]) -> tauri::Result<Menu<Wry>> {
             &item(app, "previous-tab", "이전 탭(&B)\tCtrl+Shift+Tab")?,
         ],
     )?;
+    let help = Submenu::with_items(
+        app,
+        "도움말(&H)",
+        true,
+        &[
+            &item(app, "update", "업데이트 확인(&U)...")?,
+            &line()?,
+            &item(app, "licenses", "오픈소스 라이선스(&L)...")?,
+            &item(app, "about", "Neo Editor 정보(&A)...")?,
+        ],
+    )?;
     app.manage(RecentMenu(recent_menu));
     show_recent(app, recent);
     app.on_menu_event(|app, event| {
         let _ = app.emit("menu", event.id().as_ref());
     });
-    Menu::with_items(app, &[&file, &edit, &insert, &format, &view])
+    Menu::with_items(app, &[&file, &edit, &insert, &format, &view, &help])
 }
 
 pub fn show_recent(app: &AppHandle, recent: &[String]) {

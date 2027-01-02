@@ -4,6 +4,7 @@
 mod files;
 mod menu;
 mod pdf;
+mod update;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -76,8 +77,10 @@ fn main() {
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AsksBeforeClose::default())
         .manage(pdf::Page::default())
+        .manage(update::Found::default())
         .register_uri_scheme_protocol(pdf::SCHEME, pdf::serve)
         .invoke_handler(tauri::generate_handler![
             ask_before_close,
@@ -93,6 +96,8 @@ fn main() {
             files::remove_recent,
             pdf::save_pdf,
             set_zoom,
+            update::check_update,
+            update::install_update,
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
